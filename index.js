@@ -3,7 +3,6 @@ import "dotenv/config";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { startTicketReminderScheduler } from "./utils/ticketReminder.js";
 import { startTimerScheduler } from "./utils/timerScheduler.js";
 import { refreshDerbyImage } from "./utils/derbyBoard.js";
 import { allBoards, findByMessageId } from "./utils/derbyBoardStore.js";
@@ -59,7 +58,7 @@ async function recacheDerbyBoards(readyClient) {
 
 client.once(Events.ClientReady, async (readyClient) => {
   console.log(`Logged in as ${readyClient.user.tag}`);
-  startTicketReminderScheduler(readyClient);
+  // Automatische 24-h-Erinnerung in Tickets ist abgeschaltet (utils/ticketReminder.js bleibt für späteres Einschalten)
   startTimerScheduler(readyClient);
   await recacheDerbyBoards(readyClient);
 });
