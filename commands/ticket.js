@@ -14,7 +14,7 @@ import {
   MessageFlags,
 } from "discord.js";
 import { TICKET_TYPES } from "../config/ticketTypes.js";
-import { BRAND_COLOR } from "../config/theme.js";
+import { BRAND_COLOR, PANEL_COLOR } from "../config/theme.js";
 import { AUTO_MESSAGE_TYPES } from "../config/autoMessageDefaults.js";
 import { getGuildConfig } from "../utils/configStore.js";
 import { getAutoMessage } from "../utils/autoMessageStore.js";
@@ -36,19 +36,44 @@ export const data = new SlashCommandBuilder()
   .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
   .addSubcommand((sub) => sub.setName("panel").setDescription("Post the ticket panel in the configured Tickets Panel channel"));
 
-function buildPanel() {
-  const embed = new EmbedBuilder()
-    .setTitle("Need help?")
-    .setDescription("Select an option below to open a ticket.")
-    .setColor(BRAND_COLOR);
+// Ticket types with their own panel section (one message each: Discord shows buttons only below all embeds of a message).
+const PANEL_SECTIONS = {
+  "support-services": [
+    "General questions about Bunny Bakers",
+    "Assistance with neighbourhood or derby matters",
+    "Report a member or rule violation",
+    "Suggestions and feedback",
+    "Other enquiries",
+  ],
+};
 
-  const row = new ActionRowBuilder().addComponents(
-    Object.entries(TICKET_TYPES).map(([key, type]) =>
-      new ButtonBuilder().setCustomId(`ticket:create:${key}`).setLabel(type.label).setStyle(ButtonStyle.Primary)
-    )
-  );
+function ticketButton(key) {
+  // Discord has no custom button colours, so the neutral style is used next to the pink embeds.
+  return new ButtonBuilder().setCustomId(`ticket:create:${key}`).setLabel(TICKET_TYPES[key].label).setStyle(ButtonStyle.Secondary);
+}
 
-  return { embeds: [embed], components: [row] };
+export function buildPanelMessages(avatarUrl) {
+  const sections = Object.entries(PANEL_SECTIONS).map(([key, bullets]) => ({
+    embeds: [
+      new EmbedBuilder()
+        .setTitle(TICKET_TYPES[key].label)
+        .setDescription(bullets.map((line) => `- ${line}`).join("\n"))
+        .setThumbnail(avatarUrl)
+        .setColor(PANEL_COLOR),
+    ],
+    components: [new ActionRowBuilder().addComponents(ticketButton(key))],
+  }));
+
+  // Types without their own section yet share one message.
+  const others = Object.keys(TICKET_TYPES).filter((key) => !PANEL_SECTIONS[key]);
+  if (others.length) {
+    sections.push({
+      embeds: [new EmbedBuilder().setTitle("Need help with something else?").setDescription("Select an option below to open a ticket.").setColor(PANEL_COLOR)],
+      components: [new ActionRowBuilder().addComponents(others.map(ticketButton))],
+    });
+  }
+
+  return sections;
 }
 
 function buildApplicationModal() {
@@ -234,8 +259,11 @@ export async function execute(interaction) {
       return;
     }
 
-    await panelChannel.send(buildPanel());
-    await interaction.reply({ content: `Panel posted in ${panelChannel}.`, flags: MessageFlags.Ephemeral });
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    for (const message of buildPanelMessages(interaction.client.user.displayAvatarURL({ size: 256 }))) {
+      await panelChannel.send(message);
+    }
+    await interaction.editReply({ content: `Panel posted in ${panelChannel}.` });
   }
 }
 
