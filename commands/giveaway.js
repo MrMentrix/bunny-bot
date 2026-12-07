@@ -32,8 +32,8 @@ const messageIdOption = (option) =>
   option.setName("message_id").setDescription("Message ID of the giveaway post").setRequired(true);
 
 const DURATION_SUGGESTIONS = [
+  { name: "24 hours", value: "24h" },
   { name: "2 minutes", value: "2m" },
-  { name: "24 hours (default)", value: "24h" },
   { name: "12 hours", value: "12h" },
   { name: "2 days", value: "2d" },
 ];
@@ -60,8 +60,19 @@ export const data = new SlashCommandBuilder()
       .setName("start")
       .setDescription("Start a giveaway")
       .addStringOption((o) => o.setName("prize").setDescription("What can be won").setMaxLength(256).setRequired(true))
-      .addStringOption((o) => o.setName("duration").setDescription("Default 24h. e.g. 2m, 12h, 2d (max 60d)").setAutocomplete(true))
-      .addIntegerOption((o) => o.setName("winners").setDescription("Number of winners (default 1)").setMinValue(1).setMaxValue(20).setAutocomplete(true))
+      .addStringOption((o) => o.setName("duration").setDescription("e.g. 24h, 2m, 12h, 2d (max 60d)").setAutocomplete(true).setRequired(true))
+      .addIntegerOption((o) => o.setName("winners").setDescription("Number of winners").setMinValue(1).setMaxValue(20).setAutocomplete(true).setRequired(true))
+      .addStringOption((o) =>
+        o
+          .setName("participants")
+          .setDescription("Who can enter")
+          .setRequired(true)
+          .addChoices(
+            ...ENTRY_ROLES.map(({ label, id }) => ({ name: label, value: id })),
+            { name: "All of them", value: "all" },
+            { name: "Several (pick from a list)", value: "several" }
+          )
+      )
   )
   .addSubcommand((sub) => sub.setName("end").setDescription("End a giveaway now").addStringOption(messageIdOption))
   .addSubcommand((sub) => sub.setName("reroll").setDescription("Draw one new winner").addStringOption(messageIdOption));
@@ -80,13 +91,22 @@ const pending = new Map(); // interaction id -> settings waiting for the role se
 
 async function start(interaction) {
   const prize = interaction.options.getString("prize", true).trim();
-  const duration = parseDuration(interaction.options.getString("duration") ?? "24h");
+  const duration = parseDuration(interaction.options.getString("duration", true));
 
   if (!prize) return interaction.reply(ephemeral("Please enter a prize."));
   if (!duration) return interaction.reply(ephemeral("Invalid duration. Use e.g. `30m`, `12h`, `2d` or `1d12h` (max 60d)."));
 
-  // Second step: pick who can enter from a drop-down (slash command options allow only one choice).
-  pending.set(interaction.id, { prize, duration, winnerCount: interaction.options.getInteger("winners") ?? 1 });
+  const setup = { prize, duration, winnerCount: interaction.options.getInteger("winners", true) };
+  const participants = interaction.options.getString("participants", true);
+
+  if (participants !== "several") {
+    const roleIds = participants === "all" ? ENTRY_ROLES.map((role) => role.id) : [participants];
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    return postGiveaway(interaction, setup, roleIds);
+  }
+
+  // Slash command options allow only one choice, so several are picked from a drop-down.
+  pending.set(interaction.id, setup);
   setTimeout(() => pending.delete(interaction.id), PENDING_MS).unref();
 
   const menu = new StringSelectMenuBuilder()
@@ -97,7 +117,7 @@ async function start(interaction) {
     .addOptions(ENTRY_ROLES.map(({ label, id }) => ({ label, value: id })));
 
   await interaction.reply({
-    ...ephemeral("Who can enter? Choose their neighbourhood, or several. The giveaway is posted once you close the menu."),
+    ...ephemeral("Who can enter? Tap each one you want. The giveaway is posted once you close the menu."),
     components: [new ActionRowBuilder().addComponents(menu)],
   });
 }
@@ -113,6 +133,11 @@ export async function handleSelect(interaction) {
   }
 
   await interaction.deferUpdate();
+  await postGiveaway(interaction, setup, interaction.values);
+}
+
+// Posts the giveaway; the interaction must already be deferred.
+async function postGiveaway(interaction, setup, roleIds) {
   const channel = await interaction.guild.channels.fetch(GIVEAWAY_CHANNEL_ID).catch(() => null);
   if (!channel?.isTextBased()) {
     return interaction.editReply({ content: "I can't post in the giveaways channel.", components: [] });
@@ -124,7 +149,7 @@ export async function handleSelect(interaction) {
     channelId: channel.id,
     hostId: interaction.user.id,
     prize: setup.prize,
-    roleIds: interaction.values,
+    roleIds,
     winnerCount: setup.winnerCount,
     endsAt: Date.now() + setup.duration,
     status: "active",
