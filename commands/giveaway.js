@@ -1,4 +1,4 @@
-import { SlashCommandBuilder, PermissionFlagsBits, ChannelType, MessageFlags } from "discord.js";
+import { SlashCommandBuilder, PermissionFlagsBits, MessageFlags } from "discord.js";
 import { getAllGiveaways, getGiveaway, saveGiveaway } from "../utils/giveawayStore.js";
 import {
   NO_PINGS,
@@ -11,11 +11,16 @@ import {
 
 const ALLOWED_USER_IDS = ["1229714525859872778"];
 const ALLOWED_ROLE_IDS = [];
+const GIVEAWAY_CHANNEL_ID = "1544946707488444487";
 const MAX_DURATION_MS = 60 * 24 * 60 * 60 * 1000;
 
-// "30m", "12h", "2d", "1d12h" -> milliseconds; null if invalid, zero or longer than 60 days.
+// "30m", "12h", "2d", "1d12h", also "24 hours", "1 day"; a bare number means hours.
+// Returns milliseconds; null if invalid, zero or longer than 60 days.
 export function parseDuration(input) {
-  const match = /^(?:(\d+)d)?(?:(\d+)h)?(?:(\d+)m)?$/.exec(String(input).replace(/\s+/g, "").toLowerCase());
+  let text = String(input).toLowerCase().replace(/\band\b|[\s,]+/g, "");
+  if (/^\d+$/.test(text)) text += "h";
+  text = text.replace(/days?/g, "d").replace(/hours?|hrs?/g, "h").replace(/minutes?|mins?/g, "m");
+  const match = /^(?:(\d+)d)?(?:(\d+)h)?(?:(\d+)m)?$/.exec(text);
   if (!match) return null;
   const [days, hours, minutes] = match.slice(1).map((part) => Number(part ?? 0));
   const ms = ((days * 24 + hours) * 60 + minutes) * 60 * 1000;
@@ -36,12 +41,6 @@ export const data = new SlashCommandBuilder()
       .addStringOption((o) => o.setName("prize").setDescription("What can be won").setMaxLength(256).setRequired(true))
       .addStringOption((o) => o.setName("duration").setDescription("Default 24h. e.g. 30m, 12h, 2d, 1d12h (max 60d)"))
       .addIntegerOption((o) => o.setName("winners").setDescription("Number of winners (default 1)").setMinValue(1).setMaxValue(20))
-      .addChannelOption((o) =>
-        o
-          .setName("channel")
-          .setDescription("Where to post it (default: this channel)")
-          .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
-      )
   )
   .addSubcommand((sub) => sub.setName("end").setDescription("End a giveaway now").addStringOption(messageIdOption))
   .addSubcommand((sub) => sub.setName("reroll").setDescription("Draw one new winner").addStringOption(messageIdOption));
@@ -58,7 +57,7 @@ function mayManage(interaction) {
 async function start(interaction) {
   const prize = interaction.options.getString("prize", true).trim();
   const duration = parseDuration(interaction.options.getString("duration") ?? "24h");
-  const channel = interaction.options.getChannel("channel") ?? interaction.channel;
+  const channel = await interaction.guild.channels.fetch(GIVEAWAY_CHANNEL_ID).catch(() => null);
 
   if (!prize) return interaction.reply(ephemeral("Please enter a prize."));
   if (!duration) return interaction.reply(ephemeral("Invalid duration. Use e.g. `30m`, `12h`, `2d` or `1d12h` (max 60d)."));

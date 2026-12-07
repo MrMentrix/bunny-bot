@@ -105,10 +105,11 @@ async function fetchPost(client, giveaway, messageId) {
 
 const isGone = (error) => error.code === UNKNOWN_CHANNEL || error.code === UNKNOWN_MESSAGE;
 
-function announcement(messageId, content, nonceSuffix) {
+// Announcements are the only messages that ping, and only the given winners.
+function announcement(messageId, content, nonceSuffix, winnerIds) {
   return {
     content,
-    allowedMentions: NO_PINGS,
+    allowedMentions: { parse: [], users: winnerIds },
     reply: { messageReference: messageId, failIfNotExists: false },
     // Discord drops a repeated send with the same nonce (short time window).
     nonce: `${messageId}${nonceSuffix}`.slice(-25),
@@ -145,7 +146,7 @@ export function endGiveaway(client, messageId) {
       const content = giveaway.winners.length
         ? `🎉 Congratulations ${mentions(giveaway.winners)}! You won **${giveaway.prize}**. Please claim your prize in <#${CLAIM_CHANNEL_ID}>.`
         : `The giveaway for **${giveaway.prize}** has ended with no eligible entries.`;
-      await channel.send(announcement(messageId, content, "e"));
+      await channel.send(announcement(messageId, content, "e", giveaway.winners));
       giveaway.announced = true;
       saveGiveaway(messageId, giveaway);
       return "ended";
@@ -174,7 +175,7 @@ export function rerollGiveaway(client, messageId) {
       if (!winnerId) return { result: "no-eligible" };
 
       const content = `🎉 New winner: <@${winnerId}>! You won **${giveaway.prize}**. Please claim your prize in <#${CLAIM_CHANNEL_ID}>.`;
-      await channel.send(announcement(messageId, content, `r${rerolled.length}`));
+      await channel.send(announcement(messageId, content, `r${rerolled.length}`, [winnerId]));
       giveaway.rerolled = [...rerolled, winnerId];
       saveGiveaway(messageId, giveaway);
       await message.edit(buildGiveawayMessage(client, giveaway)).catch((error) => {
