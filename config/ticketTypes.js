@@ -35,6 +35,7 @@ export const TICKET_TYPES = {
   "join-our-staff": {
     label: "Join our staff",
     channelPrefix: "staff",
+    usesModal: true,
     staffRoleSettings: ["moderator-role"],
     pingRoleSettings: ["moderator-role"],
     logSetting: "ticket-log",

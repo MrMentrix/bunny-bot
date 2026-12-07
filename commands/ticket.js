@@ -277,19 +277,49 @@ function buildGuestEmbed(applicant, answers) {
     .setTimestamp();
 }
 
+const STAFF_FIELDS = [
+  { id: "why", key: "why", label: "Why would you like to join our staff team?" },
+  { id: "responsibilities", key: "responsibilities", label: "What responsibilities do you expect?" },
+];
+
+function buildStaffModal() {
+  const rows = STAFF_FIELDS.map(({ id, label }) =>
+    new ActionRowBuilder().addComponents(
+      new TextInputBuilder().setCustomId(id).setLabel(label).setStyle(TextInputStyle.Paragraph).setMaxLength(1000).setRequired(true)
+    )
+  );
+  return new ModalBuilder().setTitle("🐰 Staff Application").addComponents(...rows);
+}
+
+function extractStaffAnswers(fields) {
+  return Object.fromEntries(STAFF_FIELDS.map(({ id, key }) => [key, fields.getTextInputValue(id)]));
+}
+
+function buildStaffEmbed(applicant, answers) {
+  return new EmbedBuilder()
+    .setTitle("🐰 New Staff Application!")
+    .setColor(BRAND_COLOR)
+    .setThumbnail(applicant.displayAvatarURL())
+    .addFields(STAFF_FIELDS.map(({ key, label }) => ({ name: label, value: answers[key] })))
+    .setTimestamp();
+}
+
 const MODAL_BUILDERS = {
+  "join-our-staff": buildStaffModal,
   guest: buildGuestModal,
   application: buildApplicationModal,
   giveaway: buildGiveawayModal,
 };
 
 const ANSWER_EXTRACTORS = {
+  "join-our-staff": extractStaffAnswers,
   guest: extractGuestAnswers,
   application: extractApplicationAnswers,
   giveaway: extractGiveawayAnswers,
 };
 
 const EMBED_BUILDERS = {
+  "join-our-staff": buildStaffEmbed,
   guest: buildGuestEmbed,
   application: buildApplicationEmbed,
   giveaway: buildGiveawayEmbed,

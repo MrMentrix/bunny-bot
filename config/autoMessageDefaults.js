@@ -17,7 +17,7 @@ export const AUTO_MESSAGE_TYPES = {
   "join-our-staff": {
     label: "Join our staff",
     default:
-      "Thanks for your interest in joining our staff team! Please tell us a little about yourself, your experience, and why you'd like to help out — someone from the team will follow up with you soon.",
+      "Thanks for your interest in joining our staff team! Someone from the team will review your answers and follow up with you soon.",
   },
   "derby-announcement": {
     label: "Derby Announcement",
