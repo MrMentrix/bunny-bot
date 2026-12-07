@@ -122,33 +122,65 @@ function announcement(messageId, content, nonceSuffix, userIds) {
   };
 }
 
+const queueClaims = (giveaway, announcementId, winnerIds) => {
+  giveaway.pendingClaims = [...(giveaway.pendingClaims ?? []), ...winnerIds.map((winnerId) => ({ winnerId, announcementId }))];
+};
+
 // One thread per winner in the claim channel: the forwarded announcement plus a ping for winner and host.
-// Best effort: a failure is logged and never repeats the announcement.
-async function openClaimThreads(client, messageId, giveaway, message, winnerIds) {
-  for (const winnerId of winnerIds) {
+// Pending claims and each finished step are saved, so a failure or restart continues where it stopped.
+// Resolves to false if something is still pending.
+async function openClaimThreads(client, messageId, giveaway, channel) {
+  for (const pending of [...(giveaway.pendingClaims ?? [])]) {
+    const { winnerId, announcementId } = pending;
     try {
-      const claimChannel = await client.channels.fetch(CLAIM_CHANNEL_ID);
-      const user = await client.users.fetch(winnerId);
-      const thread = await claimChannel.threads.create({
-        name: `@${user.username}`.slice(0, 100),
-        type: ChannelType.PublicThread,
-        autoArchiveDuration: 10080,
-        reason: "Giveaway prize claim",
-      });
-      await message.forward(thread).catch(async (error) => {
-        console.error("Failed to forward giveaway announcement:", error.message);
-        await thread.send({ content: message.content, allowedMentions: NO_PINGS });
-      });
+      let thread;
+      if (pending.threadId) {
+        thread = await client.channels.fetch(pending.threadId);
+      } else {
+        const claimChannel = await client.channels.fetch(CLAIM_CHANNEL_ID);
+        const user = await client.users.fetch(winnerId);
+        thread = await claimChannel.threads.create({
+          name: `@${user.username}`.slice(0, 100),
+          type: ChannelType.PublicThread,
+          autoArchiveDuration: 10080,
+          reason: "Giveaway prize claim",
+        });
+        pending.threadId = thread.id;
+        saveGiveaway(messageId, giveaway);
+      }
+      if (!pending.forwarded) {
+        const message = await channel.messages.fetch(announcementId);
+        await message.forward(thread).catch(async (error) => {
+          console.error("Failed to forward giveaway announcement:", error.message);
+          await thread.send({ content: message.content, allowedMentions: NO_PINGS });
+        });
+        pending.forwarded = true;
+        saveGiveaway(messageId, giveaway);
+      }
       await thread.send({
         content: `<@${winnerId}> <@${giveaway.hostId}>\nPlease reply here within 24 hours to claim your prize.`,
         allowedMentions: { parse: [], users: [...new Set([winnerId, giveaway.hostId])] },
+        nonce: `${thread.id}c`.slice(-25),
+        enforceNonce: true,
       });
       giveaway.claims = [...(giveaway.claims ?? []), { threadId: thread.id, winnerId, dueAt: Date.now() + CLAIM_DEADLINE_MS }];
+      giveaway.pendingClaims = giveaway.pendingClaims.filter((other) => other !== pending);
       saveGiveaway(messageId, giveaway);
     } catch (error) {
       console.error(`Failed to open a claim thread for ${winnerId}:`, error.message);
     }
   }
+  return !giveaway.pendingClaims?.length;
+}
+
+// Retries claim threads that are still missing.
+export function openPendingClaims(client, messageId) {
+  return withLock(messageId, async () => {
+    const giveaway = getGiveaway(messageId);
+    if (!giveaway?.pendingClaims?.length) return;
+    const channel = await client.channels.fetch(giveaway.channelId);
+    if (!(await openClaimThreads(client, messageId, giveaway, channel))) throw new Error("claim threads still missing");
+  });
 }
 
 // Ends a giveaway. Winners are saved before anything is posted, so a retry never draws again.
@@ -182,8 +214,9 @@ export function endGiveaway(client, messageId) {
         : `The giveaway for **${giveaway.prize}** has ended with no eligible entries. Hosted by <@${giveaway.hostId}>`;
       const sent = await channel.send(announcement(messageId, content, "e", [...giveaway.winners, giveaway.hostId]));
       giveaway.announced = true;
+      queueClaims(giveaway, sent.id, giveaway.winners);
       saveGiveaway(messageId, giveaway);
-      await openClaimThreads(client, messageId, giveaway, sent, giveaway.winners);
+      await openClaimThreads(client, messageId, giveaway, channel);
       return "ended";
     } catch (error) {
       if (!isGone(error)) throw error;
@@ -212,8 +245,9 @@ export function rerollGiveaway(client, messageId) {
       const content = `🎉 New winner: <@${winnerId}>! You won **${giveaway.prize}**. Please claim your prize in <#${CLAIM_CHANNEL_ID}>.\nHosted by <@${giveaway.hostId}>`;
       const sent = await channel.send(announcement(messageId, content, `r${rerolled.length}`, [winnerId, giveaway.hostId]));
       giveaway.rerolled = [...rerolled, winnerId];
+      queueClaims(giveaway, sent.id, [winnerId]);
       saveGiveaway(messageId, giveaway);
-      await openClaimThreads(client, messageId, giveaway, sent, [winnerId]);
+      await openClaimThreads(client, messageId, giveaway, channel);
       await message.edit(buildGiveawayMessage(client, giveaway)).catch((error) => {
         console.error(`Failed to update giveaway ${messageId}:`, error.message);
       });
@@ -261,6 +295,17 @@ export async function checkGiveaways(client) {
   const now = Date.now();
   for (const [messageId, giveaway] of Object.entries(getAllGiveaways())) {
     if (giveaway.claims?.some((claim) => !claim.done && claim.dueAt <= now)) await checkClaims(client, messageId);
+    if (giveaway.pendingClaims?.length && !(retries.get(`claim:${messageId}`)?.nextAt > now)) {
+      const key = `claim:${messageId}`;
+      try {
+        await openPendingClaims(client, messageId);
+        retries.delete(key);
+      } catch (error) {
+        const failures = (retries.get(key)?.failures ?? 0) + 1;
+        retries.set(key, { failures, nextAt: Date.now() + Math.min(CHECK_INTERVAL_MS * 2 ** (failures - 1), MAX_RETRY_DELAY_MS) });
+        console.error(`Failed to open claim threads for ${messageId} (attempt ${failures}):`, error.message);
+      }
+    }
     const due =
       (giveaway.status === "active" && giveaway.endsAt <= now) || (giveaway.status === "ended" && !giveaway.announced);
     if (!due || retries.get(messageId)?.nextAt > now) continue;
