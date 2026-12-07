@@ -20,6 +20,16 @@ import { getGuildConfig } from "../utils/configStore.js";
 import { getAutoMessage } from "../utils/autoMessageStore.js";
 import { createTicket, getTicket, deleteTicket, nextTicketNumber } from "../utils/ticketStore.js";
 
+// Discord channel names: lowercase, no spaces, only a-z 0-9 _ -  (returns null if nothing usable is left)
+function usernameToChannelName(username) {
+  const name = String(username ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 90);
+  return name || null;
+}
+
 export const data = new SlashCommandBuilder()
   .setName("ticket")
   .setDescription("Manage the ticket system")
@@ -279,7 +289,10 @@ async function handleCreate(interaction, typeKey, answers) {
   ];
 
   const number = nextTicketNumber(interaction.guildId, ticketType.channelPrefix);
-  const channelName = `${ticketType.channelPrefix}-${String(number).padStart(6, "0")}`;
+  const numberedName = `${ticketType.channelPrefix}-${String(number).padStart(6, "0")}`;
+  const channelName = ticketType.nameChannelAfterUser
+    ? usernameToChannelName(interaction.user.username) ?? numberedName
+    : numberedName;
 
   const ticketChannel = await interaction.guild.channels.create({
     name: channelName,

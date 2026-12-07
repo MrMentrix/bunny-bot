@@ -10,6 +10,7 @@ export const TICKET_TYPES = {
   application: {
     label: "Join Bunny Bakers",
     channelPrefix: "application",
+    nameChannelAfterUser: true,
     staffRoleSettings: ["moderator-role"],
     pingRoleSettings: ["moderator-role"],
     usesModal: true,

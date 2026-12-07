@@ -7,11 +7,12 @@ import { startTimerScheduler } from "./utils/timerScheduler.js";
 import { refreshDerbyImage } from "./utils/derbyBoard.js";
 import { allBoards, findByMessageId } from "./utils/derbyBoardStore.js";
 import { getNeighborhood } from "./utils/neighborhoodStore.js";
+import { handleThreadsOnlyMessage } from "./utils/threadsOnly.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMessageReactions],
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMessageReactions],
   partials: [Partials.Message, Partials.Reaction, Partials.Channel],
   makeCache: Options.cacheWithLimits({
     MessageManager: 100,        // nur letzte 100 Nachrichten pro Kanal
@@ -75,6 +76,7 @@ async function handleDerbyReactionChange(reaction, user) {
   }
 }
 
+client.on(Events.MessageCreate, handleThreadsOnlyMessage);
 client.on(Events.MessageReactionAdd, handleDerbyReactionChange);
 client.on(Events.MessageReactionRemove, handleDerbyReactionChange);
 
