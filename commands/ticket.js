@@ -61,6 +61,12 @@ const PANEL_SECTIONS = {
       "Interested in becoming a Bunny Bakers neighbourhood member? Create an application ticket below and complete the questionnaire to help us learn more about you, your derby preferences and which neighbourhood would best suit you.",
     image: "application-bunny.png",
   },
+  "join-our-staff": {
+    title: "Staff Applications",
+    description:
+      "If you’re interested in becoming part of the Bunny Bakers staff team, we’d love to hear from you! Please open a ticket below and complete all the application questions for our team to review.",
+    image: "staff-bunny.png",
+  },
 };
 
 const ASSETS_DIR = fileURLToPath(new URL("../assets/", import.meta.url));
