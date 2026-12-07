@@ -156,7 +156,12 @@ async function postGiveaway(interaction, setup, roleIds) {
     entries: [],
     winners: [],
   };
-  const message = await channel.send(buildGiveawayMessage(interaction.client, giveaway));
+  // The only ping of the post: the neighbourhoods that can enter.
+  const message = await channel.send({
+    ...buildGiveawayMessage(interaction.client, giveaway),
+    content: roleIds.map((id) => `<@&${id}>`).join(" "),
+    allowedMentions: { parse: [], roles: roleIds },
+  });
   try {
     saveGiveaway(message.id, giveaway);
   } catch (error) {

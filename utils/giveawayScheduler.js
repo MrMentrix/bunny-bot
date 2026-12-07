@@ -18,6 +18,8 @@ export const ELIGIBLE_ROLE_IDS = ENTRY_ROLES.map((role) => role.id);
 const CLAIM_CHANNEL_ID = "1549587512379310080";
 const CHECK_INTERVAL_MS = 15 * 1000;
 const MAX_RETRY_DELAY_MS = 10 * 60 * 1000;
+const CLAIM_DEADLINE_MS = 24 * 60 * 60 * 1000;
+const UNKNOWN_THREAD_CODES = [10003, 10008];
 const UNKNOWN_CHANNEL = 10003;
 const UNKNOWN_MEMBER = 10007;
 const UNKNOWN_MESSAGE = 10008;
@@ -108,7 +110,7 @@ async function fetchPost(client, giveaway, messageId) {
 
 const isGone = (error) => error.code === UNKNOWN_CHANNEL || error.code === UNKNOWN_MESSAGE;
 
-// Announcements and claim threads are the only messages that ping: the given winners and the host.
+// Announcements ping the given winners and the host.
 function announcement(messageId, content, nonceSuffix, userIds) {
   return {
     content,
@@ -122,7 +124,7 @@ function announcement(messageId, content, nonceSuffix, userIds) {
 
 // One thread per winner in the claim channel: the forwarded announcement plus a ping for winner and host.
 // Best effort: a failure is logged and never repeats the announcement.
-async function openClaimThreads(client, giveaway, message, winnerIds) {
+async function openClaimThreads(client, messageId, giveaway, message, winnerIds) {
   for (const winnerId of winnerIds) {
     try {
       const claimChannel = await client.channels.fetch(CLAIM_CHANNEL_ID);
@@ -138,9 +140,11 @@ async function openClaimThreads(client, giveaway, message, winnerIds) {
         await thread.send({ content: message.content, allowedMentions: NO_PINGS });
       });
       await thread.send({
-        content: `<@${winnerId}> <@${giveaway.hostId}>`,
+        content: `<@${winnerId}> <@${giveaway.hostId}>\nPlease reply here within 24 hours to claim your prize.`,
         allowedMentions: { parse: [], users: [...new Set([winnerId, giveaway.hostId])] },
       });
+      giveaway.claims = [...(giveaway.claims ?? []), { threadId: thread.id, winnerId, dueAt: Date.now() + CLAIM_DEADLINE_MS }];
+      saveGiveaway(messageId, giveaway);
     } catch (error) {
       console.error(`Failed to open a claim thread for ${winnerId}:`, error.message);
     }
@@ -179,7 +183,7 @@ export function endGiveaway(client, messageId) {
       const sent = await channel.send(announcement(messageId, content, "e", [...giveaway.winners, giveaway.hostId]));
       giveaway.announced = true;
       saveGiveaway(messageId, giveaway);
-      await openClaimThreads(client, giveaway, sent, giveaway.winners);
+      await openClaimThreads(client, messageId, giveaway, sent, giveaway.winners);
       return "ended";
     } catch (error) {
       if (!isGone(error)) throw error;
@@ -209,7 +213,7 @@ export function rerollGiveaway(client, messageId) {
       const sent = await channel.send(announcement(messageId, content, `r${rerolled.length}`, [winnerId, giveaway.hostId]));
       giveaway.rerolled = [...rerolled, winnerId];
       saveGiveaway(messageId, giveaway);
-      await openClaimThreads(client, giveaway, sent, [winnerId]);
+      await openClaimThreads(client, messageId, giveaway, sent, [winnerId]);
       await message.edit(buildGiveawayMessage(client, giveaway)).catch((error) => {
         console.error(`Failed to update giveaway ${messageId}:`, error.message);
       });
@@ -221,11 +225,42 @@ export function rerollGiveaway(client, messageId) {
   });
 }
 
+// After the deadline: if the winner never wrote in the claim thread, remind the host to reroll (once).
+export function checkClaims(client, messageId) {
+  return withLock(messageId, async () => {
+    const giveaway = getGiveaway(messageId);
+    for (const claim of giveaway?.claims ?? []) {
+      if (claim.done || claim.dueAt > Date.now()) continue;
+      try {
+        const thread = await client.channels.fetch(claim.threadId);
+        const messages = await thread.messages.fetch({ limit: 100 });
+        const replied = [...messages.values()].some((m) => m.author.id === claim.winnerId);
+        if (!replied) {
+          await thread.send({
+            content: `<@${giveaway.hostId}> the winner has not replied within 24 hours. To draw a new winner: \`/giveaway reroll message_id:${messageId}\``,
+            allowedMentions: { parse: [], users: [giveaway.hostId] },
+          });
+        }
+      } catch (error) {
+        if (!UNKNOWN_THREAD_CODES.includes(error.code)) {
+          console.error(`Failed to check claim thread ${claim.threadId}:`, error.message);
+          claim.dueAt = Date.now() + MAX_RETRY_DELAY_MS;
+          saveGiveaway(messageId, giveaway);
+          continue;
+        }
+      }
+      claim.done = true;
+      saveGiveaway(messageId, giveaway);
+    }
+  });
+}
+
 const retries = new Map(); // messageId -> { failures, nextAt }
 
 export async function checkGiveaways(client) {
   const now = Date.now();
   for (const [messageId, giveaway] of Object.entries(getAllGiveaways())) {
+    if (giveaway.claims?.some((claim) => !claim.done && claim.dueAt <= now)) await checkClaims(client, messageId);
     const due =
       (giveaway.status === "active" && giveaway.endsAt <= now) || (giveaway.status === "ended" && !giveaway.announced);
     if (!due || retries.get(messageId)?.nextAt > now) continue;
