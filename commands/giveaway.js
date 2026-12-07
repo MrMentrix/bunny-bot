@@ -1,0 +1,159 @@
+import { SlashCommandBuilder, PermissionFlagsBits, ChannelType, MessageFlags } from "discord.js";
+import { getAllGiveaways, getGiveaway, saveGiveaway } from "../utils/giveawayStore.js";
+import {
+  NO_PINGS,
+  isEligible,
+  buildGiveawayMessage,
+  buildGiveawayButtons,
+  endGiveaway,
+  rerollGiveaway,
+} from "../utils/giveawayScheduler.js";
+
+const ALLOWED_USER_IDS = ["1229714525859872778"];
+const ALLOWED_ROLE_IDS = [];
+const MAX_DURATION_MS = 60 * 24 * 60 * 60 * 1000;
+
+// "30m", "12h", "2d", "1d12h" -> milliseconds; null if invalid, zero or longer than 60 days.
+export function parseDuration(input) {
+  const match = /^(?:(\d+)d)?(?:(\d+)h)?(?:(\d+)m)?$/.exec(String(input).replace(/\s+/g, "").toLowerCase());
+  if (!match) return null;
+  const [days, hours, minutes] = match.slice(1).map((part) => Number(part ?? 0));
+  const ms = ((days * 24 + hours) * 60 + minutes) * 60 * 1000;
+  return ms > 0 && ms <= MAX_DURATION_MS ? ms : null;
+}
+
+const messageIdOption = (option) =>
+  option.setName("message_id").setDescription("Message ID of the giveaway post").setRequired(true);
+
+export const data = new SlashCommandBuilder()
+  .setName("giveaway")
+  .setDescription("Run giveaways")
+  .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+  .addSubcommand((sub) =>
+    sub
+      .setName("start")
+      .setDescription("Start a giveaway")
+      .addStringOption((o) => o.setName("prize").setDescription("What can be won").setMaxLength(256).setRequired(true))
+      .addStringOption((o) => o.setName("duration").setDescription("e.g. 30m, 12h, 2d, 1d12h (max 60d)").setRequired(true))
+      .addIntegerOption((o) => o.setName("winners").setDescription("Number of winners (default 1)").setMinValue(1).setMaxValue(20))
+      .addChannelOption((o) =>
+        o
+          .setName("channel")
+          .setDescription("Where to post it (default: this channel)")
+          .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
+      )
+  )
+  .addSubcommand((sub) => sub.setName("end").setDescription("End a giveaway now").addStringOption(messageIdOption))
+  .addSubcommand((sub) => sub.setName("reroll").setDescription("Draw one new winner").addStringOption(messageIdOption));
+
+const ephemeral = (content) => ({ content, flags: MessageFlags.Ephemeral, allowedMentions: NO_PINGS });
+
+function mayManage(interaction) {
+  return (
+    ALLOWED_USER_IDS.includes(interaction.user.id) ||
+    ALLOWED_ROLE_IDS.some((roleId) => interaction.member?.roles?.cache?.has(roleId))
+  );
+}
+
+async function start(interaction) {
+  const prize = interaction.options.getString("prize", true).trim();
+  const duration = parseDuration(interaction.options.getString("duration", true));
+  const channel = interaction.options.getChannel("channel") ?? interaction.channel;
+
+  if (!prize) return interaction.reply(ephemeral("Please enter a prize."));
+  if (!duration) return interaction.reply(ephemeral("Invalid duration. Use e.g. `30m`, `12h`, `2d` or `1d12h` (max 60d)."));
+  if (!channel?.isTextBased()) return interaction.reply(ephemeral("I can't post a giveaway in that channel."));
+
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  getAllGiveaways(); // fail before posting if the store is unreadable
+
+  const giveaway = {
+    guildId: interaction.guildId,
+    channelId: channel.id,
+    hostId: interaction.user.id,
+    prize,
+    winnerCount: interaction.options.getInteger("winners") ?? 1,
+    endsAt: Date.now() + duration,
+    status: "active",
+    entries: [],
+    winners: [],
+  };
+  const message = await channel.send(buildGiveawayMessage(interaction.client, giveaway));
+  try {
+    saveGiveaway(message.id, giveaway);
+  } catch (error) {
+    await message.delete().catch(() => null);
+    throw error;
+  }
+  await interaction.editReply({ content: `Giveaway started: ${message.url}`, allowedMentions: NO_PINGS });
+}
+
+const END_REPLIES = {
+  ended: "Giveaway ended.",
+  "already-ended": "That giveaway has already ended.",
+  gone: "The giveaway message or channel no longer exists.",
+  "not-found": "No giveaway found with that message ID.",
+};
+
+const REROLL_REPLIES = {
+  "not-found": END_REPLIES["not-found"],
+  gone: END_REPLIES.gone,
+  "not-ended": "That giveaway hasn't ended yet.",
+  "no-eligible": "There are no other eligible entries to draw from.",
+};
+
+export async function execute(interaction) {
+  if (!mayManage(interaction)) return interaction.reply(ephemeral("You don't have permission to manage giveaways."));
+
+  const subcommand = interaction.options.getSubcommand();
+  if (subcommand === "start") return start(interaction);
+
+  const messageId = interaction.options.getString("message_id", true).trim();
+  const giveaway = getGiveaway(messageId);
+  if (!giveaway || giveaway.guildId !== interaction.guildId) {
+    return interaction.reply(ephemeral(END_REPLIES["not-found"]));
+  }
+
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  let content;
+  if (subcommand === "end") {
+    content = END_REPLIES[await endGiveaway(interaction.client, messageId)];
+  } else {
+    const { result, winnerId } = await rerollGiveaway(interaction.client, messageId);
+    content = result === "rerolled" ? `New winner: <@${winnerId}>` : REROLL_REPLIES[result];
+  }
+  await interaction.editReply({ content, allowedMentions: NO_PINGS });
+}
+
+function participantList(entries) {
+  if (!entries.length) return "Nobody has entered yet.";
+  const shown = entries.slice(0, 70).map((id) => `<@${id}>`).join(", ");
+  const rest = entries.length > 70 ? ` and ${entries.length - 70} more` : "";
+  return `**Participants (${entries.length}):** ${shown}${rest}`;
+}
+
+export async function handleButton(interaction) {
+  const [, action] = interaction.customId.split(":");
+  const messageId = interaction.message.id;
+  const giveaway = getGiveaway(messageId);
+  if (!giveaway) return interaction.reply(ephemeral("This giveaway no longer exists."));
+
+  if (action === "list") return interaction.reply(ephemeral(participantList(giveaway.entries)));
+  if (action !== "enter") return;
+
+  if (giveaway.status !== "active" || giveaway.endsAt <= Date.now()) {
+    return interaction.reply(ephemeral("This giveaway has ended."));
+  }
+
+  const userId = interaction.user.id;
+  const joined = giveaway.entries.includes(userId);
+  if (!joined && !isEligible(interaction.member)) {
+    return interaction.reply(ephemeral("You don't have a role that can enter this giveaway."));
+  }
+
+  giveaway.entries = joined ? giveaway.entries.filter((id) => id !== userId) : [...giveaway.entries, userId];
+  saveGiveaway(messageId, giveaway);
+
+  await interaction.update({ components: [buildGiveawayButtons(giveaway)], allowedMentions: NO_PINGS });
+  await interaction.followUp(ephemeral(joined ? "You left the giveaway." : "You're in! Good luck! Click again to leave."));
+}

@@ -9,6 +9,7 @@ import { allBoards, findByMessageId } from "./utils/derbyBoardStore.js";
 import { getNeighborhood } from "./utils/neighborhoodStore.js";
 import { handleThreadsOnlyMessage } from "./utils/threadsOnly.js";
 import { startRoleCounters } from "./utils/roleCounters.js";
+import { startGiveawayScheduler } from "./utils/giveawayScheduler.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -63,6 +64,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   // Automatische 24-h-Erinnerung in Tickets ist abgeschaltet (utils/ticketReminder.js bleibt für späteres Einschalten)
   startTimerScheduler(readyClient);
   startRoleCounters(readyClient);
+  startGiveawayScheduler(readyClient);
   await recacheDerbyBoards(readyClient);
 });
 

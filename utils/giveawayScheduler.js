@@ -1,0 +1,227 @@
+// Giveaway posts, drawing and the scheduler that ends due giveaways.
+import { randomInt } from "node:crypto";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } from "discord.js";
+import { PANEL_COLOR } from "../config/theme.js";
+import { getAllGiveaways, getGiveaway, saveGiveaway } from "./giveawayStore.js";
+
+// Members need at least one of these roles to enter and to win.
+export const ELIGIBLE_ROLE_IDS = [
+  "1556457667218907216", // Guest
+  "1544221467271761970",
+  "1544222283818737804",
+  "1544222918345629758",
+  "1544223178467835944",
+  "1544223386924753006",
+];
+const CLAIM_CHANNEL_ID = "1549587512379310080";
+const CHECK_INTERVAL_MS = 15 * 1000;
+const MAX_RETRY_DELAY_MS = 10 * 60 * 1000;
+const UNKNOWN_CHANNEL = 10003;
+const UNKNOWN_MEMBER = 10007;
+const UNKNOWN_MESSAGE = 10008;
+const UNKNOWN_USER = 10013;
+
+export const NO_PINGS = { parse: [] };
+
+export function isEligible(member) {
+  return ELIGIBLE_ROLE_IDS.some((roleId) => member?.roles?.cache?.has(roleId));
+}
+
+const mentions = (userIds) => userIds.map((id) => `<@${id}>`).join(", ");
+
+export function buildGiveawayEmbed(giveaway, thumbnailUrl) {
+  const time = Math.floor(giveaway.endsAt / 1000);
+  const ended = giveaway.status === "ended";
+  const lines = [
+    `**Winners:** ${giveaway.winnerCount}`,
+    `**${ended ? "Ended" : "Ends"}:** <t:${time}:F> (<t:${time}:R>)`,
+    `**Hosted by:** <@${giveaway.hostId}>`,
+  ];
+  if (ended) {
+    lines.push("", giveaway.winners.length ? `**Won by:** ${mentions(giveaway.winners)}` : "**No eligible entries.**");
+    if (giveaway.rerolled?.length) lines.push(`**Rerolled winners:** ${mentions(giveaway.rerolled)}`);
+  }
+  return new EmbedBuilder()
+    .setTitle(giveaway.prize)
+    .setDescription(lines.join("\n"))
+    .setThumbnail(thumbnailUrl)
+    .setColor(PANEL_COLOR);
+}
+
+export function buildGiveawayButtons(giveaway) {
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId("giveaway:enter")
+      .setLabel(`Enter (${giveaway.entries.length})`)
+      .setEmoji("🎉")
+      .setStyle(ButtonStyle.Primary)
+      .setDisabled(giveaway.status !== "active"),
+    new ButtonBuilder().setCustomId("giveaway:list").setLabel("Show participants").setStyle(ButtonStyle.Secondary)
+  );
+}
+
+export function buildGiveawayMessage(client, giveaway) {
+  return {
+    embeds: [buildGiveawayEmbed(giveaway, client.user.displayAvatarURL({ size: 256 }))],
+    components: [buildGiveawayButtons(giveaway)],
+    allowedMentions: NO_PINGS,
+  };
+}
+
+// Draws up to `count` users, re-checking each one's roles now. Other errors are thrown so the draw is retried.
+export async function drawWinners(guild, userIds, count) {
+  const pool = [...userIds];
+  const winners = [];
+  while (pool.length && winners.length < count) {
+    const [userId] = pool.splice(randomInt(pool.length), 1);
+    let member;
+    try {
+      member = await guild.members.fetch({ user: userId, force: true });
+    } catch (error) {
+      if (error.code === UNKNOWN_MEMBER || error.code === UNKNOWN_USER) continue; // left the server
+      throw error;
+    }
+    if (isEligible(member)) winners.push(userId);
+  }
+  return winners;
+}
+
+// One end/reroll at a time per giveaway.
+const queues = new Map();
+function withLock(messageId, task) {
+  const result = (queues.get(messageId) ?? Promise.resolve()).then(task);
+  const tail = result.catch(() => {}).then(() => {
+    if (queues.get(messageId) === tail) queues.delete(messageId);
+  });
+  queues.set(messageId, tail);
+  return result;
+}
+
+async function fetchPost(client, giveaway, messageId) {
+  const channel = await client.channels.fetch(giveaway.channelId);
+  const message = await channel.messages.fetch({ message: messageId, force: true });
+  return { channel, message };
+}
+
+const isGone = (error) => error.code === UNKNOWN_CHANNEL || error.code === UNKNOWN_MESSAGE;
+
+function announcement(messageId, content, nonceSuffix) {
+  return {
+    content,
+    allowedMentions: NO_PINGS,
+    reply: { messageReference: messageId, failIfNotExists: false },
+    // Discord drops a repeated send with the same nonce (short time window).
+    nonce: `${messageId}${nonceSuffix}`.slice(-25),
+    enforceNonce: true,
+  };
+}
+
+// Ends a giveaway. Winners are saved before anything is posted, so a retry never draws again.
+// Resolves to "ended", "already-ended", "gone" or "not-found".
+export function endGiveaway(client, messageId) {
+  return withLock(messageId, async () => {
+    const giveaway = getGiveaway(messageId);
+    if (!giveaway) return "not-found";
+    if (giveaway.status === "cancelled") return "gone";
+    if (giveaway.status === "ended" && giveaway.announced) return "already-ended";
+
+    // Closes entries right away; if something fails below, the scheduler picks the giveaway up again.
+    if (giveaway.status === "active" && giveaway.endsAt > Date.now()) {
+      giveaway.endsAt = Date.now();
+      saveGiveaway(messageId, giveaway);
+    }
+
+    try {
+      const { channel, message } = await fetchPost(client, giveaway, messageId);
+
+      if (giveaway.status === "active") {
+        giveaway.winners = await drawWinners(channel.guild, giveaway.entries, giveaway.winnerCount);
+        giveaway.status = "ended";
+        giveaway.announced = false;
+        saveGiveaway(messageId, giveaway);
+      }
+
+      await message.edit(buildGiveawayMessage(client, giveaway));
+      const content = giveaway.winners.length
+        ? `🎉 Congratulations ${mentions(giveaway.winners)}! You won **${giveaway.prize}**. Please claim your prize in <#${CLAIM_CHANNEL_ID}>.`
+        : `The giveaway for **${giveaway.prize}** has ended with no eligible entries.`;
+      await channel.send(announcement(messageId, content, "e"));
+      giveaway.announced = true;
+      saveGiveaway(messageId, giveaway);
+      return "ended";
+    } catch (error) {
+      if (!isGone(error)) throw error;
+      giveaway.status = "cancelled";
+      saveGiveaway(messageId, giveaway);
+      console.error(`Giveaway ${messageId} dropped, its message or channel is gone.`);
+      return "gone";
+    }
+  });
+}
+
+// Draws one additional winner. Resolves to { result, winnerId }.
+export function rerollGiveaway(client, messageId) {
+  return withLock(messageId, async () => {
+    const giveaway = getGiveaway(messageId);
+    if (!giveaway) return { result: "not-found" };
+    if (giveaway.status !== "ended" || !giveaway.announced) return { result: "not-ended" };
+
+    const rerolled = giveaway.rerolled ?? [];
+    const previous = new Set([...giveaway.winners, ...rerolled]);
+    try {
+      const { channel, message } = await fetchPost(client, giveaway, messageId);
+      const [winnerId] = await drawWinners(channel.guild, giveaway.entries.filter((id) => !previous.has(id)), 1);
+      if (!winnerId) return { result: "no-eligible" };
+
+      const content = `🎉 New winner: <@${winnerId}>! You won **${giveaway.prize}**. Please claim your prize in <#${CLAIM_CHANNEL_ID}>.`;
+      await channel.send(announcement(messageId, content, `r${rerolled.length}`));
+      giveaway.rerolled = [...rerolled, winnerId];
+      saveGiveaway(messageId, giveaway);
+      await message.edit(buildGiveawayMessage(client, giveaway)).catch((error) => {
+        console.error(`Failed to update giveaway ${messageId}:`, error.message);
+      });
+      return { result: "rerolled", winnerId };
+    } catch (error) {
+      if (isGone(error)) return { result: "gone" };
+      throw error;
+    }
+  });
+}
+
+const retries = new Map(); // messageId -> { failures, nextAt }
+
+export async function checkGiveaways(client) {
+  const now = Date.now();
+  for (const [messageId, giveaway] of Object.entries(getAllGiveaways())) {
+    const due =
+      (giveaway.status === "active" && giveaway.endsAt <= now) || (giveaway.status === "ended" && !giveaway.announced);
+    if (!due || retries.get(messageId)?.nextAt > now) continue;
+
+    try {
+      await endGiveaway(client, messageId);
+      retries.delete(messageId);
+    } catch (error) {
+      const failures = (retries.get(messageId)?.failures ?? 0) + 1;
+      const delay = Math.min(CHECK_INTERVAL_MS * 2 ** (failures - 1), MAX_RETRY_DELAY_MS);
+      retries.set(messageId, { failures, nextAt: Date.now() + delay });
+      console.error(`Failed to end giveaway ${messageId} (attempt ${failures}):`, error.message);
+    }
+  }
+}
+
+export function startGiveawayScheduler(client) {
+  let running = false;
+  const tick = async () => {
+    if (running) return;
+    running = true;
+    try {
+      await checkGiveaways(client);
+    } catch (error) {
+      console.error("Giveaway check failed:", error.message);
+    } finally {
+      running = false;
+    }
+  };
+  tick();
+  return setInterval(tick, CHECK_INTERVAL_MS);
+}
