@@ -2,6 +2,9 @@ export const TICKET_TYPES = {
   "support-services": {
     label: "Support Services",
     channelPrefix: "ticket",
+    nameChannelAfterUser: true,
+    // Own category; created on the first ticket and remembered under this config key.
+    ownCategory: { setting: "support-tickets-category", name: "・ 𝑺𝑼𝑷𝑷𝑶𝑹𝑻 𝑻𝑰𝑪𝑲𝑬𝑻𝑺 ・" },
     staffRoleSettings: ["supporter-role", "moderator-role"],
     pingRoleSettings: ["supporter-role", "moderator-role"],
     logSetting: "ticket-log",

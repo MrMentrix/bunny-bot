@@ -16,7 +16,7 @@ import {
 import { TICKET_TYPES } from "../config/ticketTypes.js";
 import { BRAND_COLOR, PANEL_COLOR } from "../config/theme.js";
 import { AUTO_MESSAGE_TYPES } from "../config/autoMessageDefaults.js";
-import { getGuildConfig } from "../utils/configStore.js";
+import { getGuildConfig, setGuildValue } from "../utils/configStore.js";
 import { getAutoMessage } from "../utils/autoMessageStore.js";
 import { createTicket, getTicket, deleteTicket, nextTicketNumber } from "../utils/ticketStore.js";
 
@@ -267,10 +267,26 @@ export async function execute(interaction) {
   }
 }
 
+async function ownCategoryFor(guild, { setting, name }) {
+  const channels = await guild.channels.fetch();
+  const existing =
+    channels.get(getGuildConfig(guild.id)[setting]) ??
+    channels.find((c) => c?.type === ChannelType.GuildCategory && c.name === name);
+  const category =
+    existing ??
+    (await guild.channels.create({
+      name,
+      type: ChannelType.GuildCategory,
+      permissionOverwrites: [{ id: guild.roles.everyone.id, deny: [PermissionsBitField.Flags.ViewChannel] }],
+    }));
+  setGuildValue(guild.id, setting, category.id);
+  return category;
+}
+
 async function handleCreate(interaction, typeKey, answers) {
   const ticketType = TICKET_TYPES[typeKey];
   const guildConfig = getGuildConfig(interaction.guildId);
-  const category = guildConfig["tickets-category"]
+  let category = guildConfig["tickets-category"]
     ? interaction.guild.channels.cache.get(guildConfig["tickets-category"])
     : null;
 
@@ -286,6 +302,8 @@ async function handleCreate(interaction, typeKey, answers) {
   const pingRoleIds = roleIdsFor(guildConfig, ticketType.pingRoleSettings);
 
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+  if (ticketType.ownCategory) category = await ownCategoryFor(interaction.guild, ticketType.ownCategory);
 
   const permissionOverwrites = [
     { id: interaction.guild.roles.everyone.id, deny: [PermissionsBitField.Flags.ViewChannel] },
