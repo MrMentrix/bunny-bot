@@ -4,6 +4,11 @@ export const AUTO_MESSAGE_TYPES = {
     default:
       "Welcome to Support Services — let us know what you need a hand with and we’ll take it from there.\n\nWhether it’s a question, something you’re unsure about, or something you’d like to report, tell us a little about what’s going on so we know how best to help.\n\nIf your ticket is about another member or a specific situation, please include any relevant details or screenshots so our staff can look into it properly.\n\nSomeone from the team will get back to you as soon as they can.",
   },
+  guest: {
+    label: "Guest Application",
+    default:
+      "Welcome to Bunny Bakers!\n\nWe’d love to have you hop in as a guest! You’re welcome to join our games, giveaways and competitions, chat with fellow farmers and enjoy the community without joining one of our neighbourhoods.\n\nA staff member will be along to help you settle in!",
+  },
   application: {
     label: "Join Bunny Bakers",
     default:

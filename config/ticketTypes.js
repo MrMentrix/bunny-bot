@@ -20,6 +20,7 @@ export const TICKET_TYPES = {
     pingRoleSettings: ["moderator-role"],
     usesModal: true,
     logSetting: "ticket-log",
+    autoMessageKey: "guest",
   },
   application: {
     label: "Join Bunny Bakers",
