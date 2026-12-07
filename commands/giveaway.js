@@ -34,7 +34,7 @@ export const data = new SlashCommandBuilder()
       .setName("start")
       .setDescription("Start a giveaway")
       .addStringOption((o) => o.setName("prize").setDescription("What can be won").setMaxLength(256).setRequired(true))
-      .addStringOption((o) => o.setName("duration").setDescription("e.g. 30m, 12h, 2d, 1d12h (max 60d)").setRequired(true))
+      .addStringOption((o) => o.setName("duration").setDescription("Default 24h. e.g. 30m, 12h, 2d, 1d12h (max 60d)"))
       .addIntegerOption((o) => o.setName("winners").setDescription("Number of winners (default 1)").setMinValue(1).setMaxValue(20))
       .addChannelOption((o) =>
         o
@@ -57,7 +57,7 @@ function mayManage(interaction) {
 
 async function start(interaction) {
   const prize = interaction.options.getString("prize", true).trim();
-  const duration = parseDuration(interaction.options.getString("duration", true));
+  const duration = parseDuration(interaction.options.getString("duration") ?? "24h");
   const channel = interaction.options.getChannel("channel") ?? interaction.channel;
 
   if (!prize) return interaction.reply(ephemeral("Please enter a prize."));
