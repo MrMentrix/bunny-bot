@@ -1,6 +1,6 @@
 // Giveaway posts, drawing and the scheduler that ends due giveaways.
 import { randomInt } from "node:crypto";
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder } from "discord.js";
 import { PANEL_COLOR } from "../config/theme.js";
 import { getAllGiveaways, getGiveaway, saveGiveaway } from "./giveawayStore.js";
 
@@ -108,16 +108,43 @@ async function fetchPost(client, giveaway, messageId) {
 
 const isGone = (error) => error.code === UNKNOWN_CHANNEL || error.code === UNKNOWN_MESSAGE;
 
-// Announcements are the only messages that ping, and only the given winners.
-function announcement(messageId, content, nonceSuffix, winnerIds) {
+// Announcements and claim threads are the only messages that ping: the given winners and the host.
+function announcement(messageId, content, nonceSuffix, userIds) {
   return {
     content,
-    allowedMentions: { parse: [], users: winnerIds },
+    allowedMentions: { parse: [], users: [...new Set(userIds)] },
     reply: { messageReference: messageId, failIfNotExists: false },
     // Discord drops a repeated send with the same nonce (short time window).
     nonce: `${messageId}${nonceSuffix}`.slice(-25),
     enforceNonce: true,
   };
+}
+
+// One thread per winner in the claim channel: the forwarded announcement plus a ping for winner and host.
+// Best effort: a failure is logged and never repeats the announcement.
+async function openClaimThreads(client, giveaway, message, winnerIds) {
+  for (const winnerId of winnerIds) {
+    try {
+      const claimChannel = await client.channels.fetch(CLAIM_CHANNEL_ID);
+      const user = await client.users.fetch(winnerId);
+      const thread = await claimChannel.threads.create({
+        name: `@${user.username}`.slice(0, 100),
+        type: ChannelType.PublicThread,
+        autoArchiveDuration: 10080,
+        reason: "Giveaway prize claim",
+      });
+      await message.forward(thread).catch(async (error) => {
+        console.error("Failed to forward giveaway announcement:", error.message);
+        await thread.send({ content: message.content, allowedMentions: NO_PINGS });
+      });
+      await thread.send({
+        content: `<@${winnerId}> <@${giveaway.hostId}>`,
+        allowedMentions: { parse: [], users: [...new Set([winnerId, giveaway.hostId])] },
+      });
+    } catch (error) {
+      console.error(`Failed to open a claim thread for ${winnerId}:`, error.message);
+    }
+  }
 }
 
 // Ends a giveaway. Winners are saved before anything is posted, so a retry never draws again.
@@ -147,11 +174,12 @@ export function endGiveaway(client, messageId) {
 
       await message.edit(buildGiveawayMessage(client, giveaway));
       const content = giveaway.winners.length
-        ? `🎉 Congratulations ${mentions(giveaway.winners)}! You won **${giveaway.prize}**. Please claim your prize in <#${CLAIM_CHANNEL_ID}>.`
-        : `The giveaway for **${giveaway.prize}** has ended with no eligible entries.`;
-      await channel.send(announcement(messageId, content, "e", giveaway.winners));
+        ? `🎉 Congratulations ${mentions(giveaway.winners)}! You won **${giveaway.prize}**. Please claim your prize in <#${CLAIM_CHANNEL_ID}>.\nHosted by <@${giveaway.hostId}>`
+        : `The giveaway for **${giveaway.prize}** has ended with no eligible entries. Hosted by <@${giveaway.hostId}>`;
+      const sent = await channel.send(announcement(messageId, content, "e", [...giveaway.winners, giveaway.hostId]));
       giveaway.announced = true;
       saveGiveaway(messageId, giveaway);
+      await openClaimThreads(client, giveaway, sent, giveaway.winners);
       return "ended";
     } catch (error) {
       if (!isGone(error)) throw error;
@@ -177,10 +205,11 @@ export function rerollGiveaway(client, messageId) {
       const [winnerId] = await drawWinners(channel.guild, giveaway.entries.filter((id) => !previous.has(id)), 1, giveaway.roleIds);
       if (!winnerId) return { result: "no-eligible" };
 
-      const content = `🎉 New winner: <@${winnerId}>! You won **${giveaway.prize}**. Please claim your prize in <#${CLAIM_CHANNEL_ID}>.`;
-      await channel.send(announcement(messageId, content, `r${rerolled.length}`, [winnerId]));
+      const content = `🎉 New winner: <@${winnerId}>! You won **${giveaway.prize}**. Please claim your prize in <#${CLAIM_CHANNEL_ID}>.\nHosted by <@${giveaway.hostId}>`;
+      const sent = await channel.send(announcement(messageId, content, `r${rerolled.length}`, [winnerId, giveaway.hostId]));
       giveaway.rerolled = [...rerolled, winnerId];
       saveGiveaway(messageId, giveaway);
+      await openClaimThreads(client, giveaway, sent, [winnerId]);
       await message.edit(buildGiveawayMessage(client, giveaway)).catch((error) => {
         console.error(`Failed to update giveaway ${messageId}:`, error.message);
       });
