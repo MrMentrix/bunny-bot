@@ -1,4 +1,13 @@
-import { SlashCommandBuilder, PermissionFlagsBits, MessageFlags, ActionRowBuilder, StringSelectMenuBuilder } from "discord.js";
+import { 
+  SlashCommandBuilder,
+  PermissionFlagsBits,
+  MessageFlags,
+  LabelBuilder,
+  ModalBuilder,
+  StringSelectMenuBuilder,
+  TextInputBuilder,
+  TextInputStyle,
+} from "discord.js";
 import { getAllGiveaways, getGiveaway, saveGiveaway } from "../utils/giveawayStore.js";
 import {
   NO_PINGS,
@@ -13,67 +22,28 @@ import {
 const ALLOWED_USER_IDS = ["1229714525859872778"];
 const ALLOWED_ROLE_IDS = [];
 const GIVEAWAY_CHANNEL_ID = "1544946707488444487";
-const MAX_DURATION_MS = 60 * 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
 
-// "30m", "12h", "2d", "1d12h", also "24 hours", "1 day"; a bare number means hours.
-// Returns milliseconds; null if invalid, zero or longer than 60 days.
-export function parseDuration(input) {
-  let text = String(input).toLowerCase().replace(/\band\b|[\s,]+/g, "");
-  if (/^\d+$/.test(text)) text += "h";
-  text = text.replace(/days?/g, "d").replace(/hours?|hrs?/g, "h").replace(/minutes?|mins?/g, "m");
-  const match = /^(?:(\d+)d)?(?:(\d+)h)?(?:(\d+)m)?$/.exec(text);
-  if (!match) return null;
-  const [days, hours, minutes] = match.slice(1).map((part) => Number(part ?? 0));
-  const ms = ((days * 24 + hours) * 60 + minutes) * 60 * 1000;
-  return ms > 0 && ms <= MAX_DURATION_MS ? ms : null;
-}
+// Choices of the start form (longest: 72 hours).
+const DURATIONS = [
+  { label: "2 minutes (test)", value: "2m", ms: 2 * 60 * 1000 },
+  { label: "1 hour", value: "1h", ms: HOUR_MS },
+  { label: "6 hours", value: "6h", ms: 6 * HOUR_MS },
+  { label: "12 hours", value: "12h", ms: 12 * HOUR_MS },
+  { label: "24 hours", value: "24h", ms: 24 * HOUR_MS },
+  { label: "48 hours", value: "48h", ms: 48 * HOUR_MS },
+  { label: "72 hours", value: "72h", ms: 72 * HOUR_MS },
+];
+const WINNER_CHOICES = [1, 2, 3, 4, 5];
 
 const messageIdOption = (option) =>
   option.setName("message_id").setDescription("Message ID of the giveaway post").setRequired(true);
-
-const DURATION_SUGGESTIONS = [
-  { name: "24 hours", value: "24h" },
-  { name: "2 minutes", value: "2m" },
-  { name: "12 hours", value: "12h" },
-  { name: "2 days", value: "2d" },
-];
-
-// Suggestions only: any other duration can still be typed.
-export async function autocomplete(interaction) {
-  const focused = interaction.options.getFocused(true);
-  const typed = String(focused.value).trim().toLowerCase();
-  if (focused.name === "winners") {
-    const numbers = /^\d+$/.test(typed) && Number(typed) >= 1 && Number(typed) <= 20 ? [Number(typed)] : [1, 2, 3];
-    return interaction.respond(numbers.map((n) => ({ name: String(n), value: n })));
-  }
-  const matches = DURATION_SUGGESTIONS.filter((s) => s.name.startsWith(typed) || s.value.startsWith(typed));
-  const own = typed && parseDuration(typed) ? [{ name: typed.slice(0, 100), value: typed.slice(0, 100) }] : [];
-  await interaction.respond(matches.length ? matches : own);
-}
 
 export const data = new SlashCommandBuilder()
   .setName("giveaway")
   .setDescription("Run giveaways")
   .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
-  .addSubcommand((sub) =>
-    sub
-      .setName("start")
-      .setDescription("Start a giveaway")
-      .addStringOption((o) => o.setName("prize").setDescription("What can be won").setMaxLength(256).setRequired(true))
-      .addStringOption((o) => o.setName("duration").setDescription("e.g. 24h, 2m, 12h, 2d (max 60d)").setAutocomplete(true).setRequired(true))
-      .addIntegerOption((o) => o.setName("winners").setDescription("Number of winners").setMinValue(1).setMaxValue(20).setAutocomplete(true).setRequired(true))
-      .addStringOption((o) =>
-        o
-          .setName("participants")
-          .setDescription("Who can enter")
-          .setRequired(true)
-          .addChoices(
-            ...ENTRY_ROLES.map(({ label, id }) => ({ name: label, value: id })),
-            { name: "All of them", value: "all" },
-            { name: "Several (pick from a list)", value: "several" }
-          )
-      )
-  )
+  .addSubcommand((sub) => sub.setName("start").setDescription("Start a giveaway (opens a form)"))
   .addSubcommand((sub) => sub.setName("end").setDescription("End a giveaway now").addStringOption(messageIdOption))
   .addSubcommand((sub) => sub.setName("reroll").setDescription("Draw one new winner").addStringOption(messageIdOption));
 
@@ -86,54 +56,42 @@ function mayManage(interaction) {
   );
 }
 
-const PENDING_MS = 10 * 60 * 1000;
-const pending = new Map(); // interaction id -> settings waiting for the role selection
+function buildStartForm() {
+  const prize = new TextInputBuilder().setCustomId("prize").setStyle(TextInputStyle.Short).setMaxLength(256).setRequired(true);
+  const select = (customId, options) => new StringSelectMenuBuilder().setCustomId(customId).setRequired(true).addOptions(options);
+  const labelled = (label) => new LabelBuilder().setLabel(label);
 
-async function start(interaction) {
-  const prize = interaction.options.getString("prize", true).trim();
-  const duration = parseDuration(interaction.options.getString("duration", true));
-
-  if (!prize) return interaction.reply(ephemeral("Please enter a prize."));
-  if (!duration) return interaction.reply(ephemeral("Invalid duration. Use e.g. `30m`, `12h`, `2d` or `1d12h` (max 60d)."));
-
-  const setup = { prize, duration, winnerCount: interaction.options.getInteger("winners", true) };
-  const participants = interaction.options.getString("participants", true);
-
-  if (participants !== "several") {
-    const roleIds = participants === "all" ? ENTRY_ROLES.map((role) => role.id) : [participants];
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    return postGiveaway(interaction, setup, roleIds);
-  }
-
-  // Slash command options allow only one choice, so several are picked from a drop-down.
-  pending.set(interaction.id, setup);
-  setTimeout(() => pending.delete(interaction.id), PENDING_MS).unref();
-
-  const menu = new StringSelectMenuBuilder()
-    .setCustomId(`giveaway:roles:${interaction.id}`)
-    .setPlaceholder("Choose the neighbourhood(s)")
-    .setMinValues(1)
-    .setMaxValues(ENTRY_ROLES.length)
-    .addOptions(ENTRY_ROLES.map(({ label, id }) => ({ label, value: id })));
-
-  await interaction.reply({
-    ...ephemeral("Who can enter? Tap each one you want. The giveaway is posted once you close the menu."),
-    components: [new ActionRowBuilder().addComponents(menu)],
-  });
+  return new ModalBuilder()
+    .setCustomId("giveaway:form")
+    .setTitle("🎉 New giveaway")
+    .addLabelComponents(
+      labelled("Prize").setTextInputComponent(prize),
+      labelled("Duration").setStringSelectMenuComponent(
+        select("duration", DURATIONS.map(({ label, value }) => ({ label, value, default: value === "24h" })))
+      ),
+      labelled("Winners").setStringSelectMenuComponent(
+        select("winners", WINNER_CHOICES.map((n) => ({ label: String(n), value: String(n), default: n === 1 })))
+      ),
+      labelled("Participants").setStringSelectMenuComponent(
+        select("participants", ENTRY_ROLES.map(({ label, id }) => ({ label, value: id })))
+          .setMinValues(1)
+          .setMaxValues(ENTRY_ROLES.length)
+          .setPlaceholder("Choose one or several")
+      )
+    );
 }
 
-export async function handleSelect(interaction) {
-  const [, action, pendingId] = interaction.customId.split(":");
-  if (action !== "roles" || !mayManage(interaction)) return;
+export async function handleModalSubmit(interaction) {
+  if (interaction.customId !== "giveaway:form" || !mayManage(interaction)) return;
 
-  const setup = pending.get(pendingId);
-  pending.delete(pendingId); // a second selection must not post twice
-  if (!setup) {
-    return interaction.update({ content: "This setup has expired. Please run /giveaway start again.", components: [] });
-  }
+  const prize = interaction.fields.getTextInputValue("prize").trim();
+  const duration = DURATIONS.find((d) => d.value === interaction.fields.getStringSelectValues("duration")[0]);
+  const winnerCount = Number(interaction.fields.getStringSelectValues("winners")[0]);
+  const roleIds = [...interaction.fields.getStringSelectValues("participants")];
+  if (!prize) return interaction.reply(ephemeral("Please enter a prize."));
 
-  await interaction.deferUpdate();
-  await postGiveaway(interaction, setup, interaction.values);
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  await postGiveaway(interaction, { prize, duration: duration.ms, winnerCount }, roleIds);
 }
 
 // Posts the giveaway; the interaction must already be deferred.
@@ -189,7 +147,7 @@ export async function execute(interaction) {
   if (!mayManage(interaction)) return interaction.reply(ephemeral("You don't have permission to manage giveaways."));
 
   const subcommand = interaction.options.getSubcommand();
-  if (subcommand === "start") return start(interaction);
+  if (subcommand === "start") return interaction.showModal(buildStartForm());
 
   const messageId = interaction.options.getString("message_id", true).trim();
   const giveaway = getGiveaway(messageId);
