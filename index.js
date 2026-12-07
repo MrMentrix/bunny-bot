@@ -8,11 +8,12 @@ import { refreshDerbyImage } from "./utils/derbyBoard.js";
 import { allBoards, findByMessageId } from "./utils/derbyBoardStore.js";
 import { getNeighborhood } from "./utils/neighborhoodStore.js";
 import { handleThreadsOnlyMessage } from "./utils/threadsOnly.js";
+import { startRoleCounters } from "./utils/roleCounters.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMessageReactions],
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMessageReactions, GatewayIntentBits.GuildMembers],
   partials: [Partials.Message, Partials.Reaction, Partials.Channel],
   makeCache: Options.cacheWithLimits({
     MessageManager: 100,        // nur letzte 100 Nachrichten pro Kanal
@@ -61,6 +62,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   console.log(`Logged in as ${readyClient.user.tag}`);
   // Automatische 24-h-Erinnerung in Tickets ist abgeschaltet (utils/ticketReminder.js bleibt für späteres Einschalten)
   startTimerScheduler(readyClient);
+  startRoleCounters(readyClient);
   await recacheDerbyBoards(readyClient);
 });
 
