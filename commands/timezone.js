@@ -47,6 +47,19 @@ async function zoneRoles(guild) {
     .sort((a, b) => a.offset - b.offset);
 }
 
+// All time zone roles are white.
+export async function whitenZoneRoles(guild) {
+  for (const { role } of await zoneRoles(guild)) {
+    if (role.colors.primaryColor === 0xffffff) continue;
+    if (!role.editable) {
+      console.error(`Can't recolour ${role.name}: it is above the Bunny role.`);
+      continue;
+    }
+    await role.setColors({ primaryColor: 0xffffff }, "Time zone roles are white");
+    console.log(`Recoloured ${role.name} to white.`);
+  }
+}
+
 export function buildMenus(zones) {
   const rows = [];
   for (let i = 0; i < zones.length && rows.length < 5; i += PER_MENU) {
