@@ -7,12 +7,12 @@ import { getAllGiveaways, getGiveaway, saveGiveaway } from "./giveawayStore.js";
 // Members need at least one of these roles to enter and to win.
 // A giveaway can be limited to some of them.
 export const ENTRY_ROLES = [
-  { option: "guests", id: "1556457667218907216" },
-  { option: "sugarbunnies", id: "1544221467271761970" },
-  { option: "honeybunnies", id: "1544222283818737804" },
-  { option: "fudgebunnies", id: "1544222918345629758" },
-  { option: "butterbunnies", id: "1544223178467835944" },
-  { option: "creambunnies", id: "1544223386924753006" },
+  { label: "Guests", id: "1556457667218907216" },
+  { label: "SugarBunnies", id: "1544221467271761970" },
+  { label: "HoneyBunnies", id: "1544222283818737804" },
+  { label: "FudgeBunnies", id: "1544222918345629758" },
+  { label: "ButterBunnies", id: "1544223178467835944" },
+  { label: "CreamBunnies", id: "1544223386924753006" },
 ];
 export const ELIGIBLE_ROLE_IDS = ENTRY_ROLES.map((role) => role.id);
 const CLAIM_CHANNEL_ID = "1549587512379310080";

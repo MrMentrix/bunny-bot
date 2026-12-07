@@ -1,4 +1,4 @@
-import { SlashCommandBuilder, PermissionFlagsBits, MessageFlags } from "discord.js";
+import { SlashCommandBuilder, PermissionFlagsBits, MessageFlags, ActionRowBuilder, StringSelectMenuBuilder } from "discord.js";
 import { getAllGiveaways, getGiveaway, saveGiveaway } from "../utils/giveawayStore.js";
 import {
   NO_PINGS,
@@ -40,7 +40,12 @@ const DURATION_SUGGESTIONS = [
 
 // Suggestions only: any other duration can still be typed.
 export async function autocomplete(interaction) {
-  const typed = interaction.options.getFocused().trim().toLowerCase();
+  const focused = interaction.options.getFocused(true);
+  const typed = String(focused.value).trim().toLowerCase();
+  if (focused.name === "winners") {
+    const numbers = /^\d+$/.test(typed) && Number(typed) >= 1 && Number(typed) <= 20 ? [Number(typed)] : [1, 2, 3];
+    return interaction.respond(numbers.map((n) => ({ name: String(n), value: n })));
+  }
   const matches = DURATION_SUGGESTIONS.filter((s) => s.name.startsWith(typed) || s.value.startsWith(typed));
   const own = typed && parseDuration(typed) ? [{ name: typed.slice(0, 100), value: typed.slice(0, 100) }] : [];
   await interaction.respond(matches.length ? matches : own);
@@ -56,15 +61,10 @@ export const data = new SlashCommandBuilder()
       .setDescription("Start a giveaway")
       .addStringOption((o) => o.setName("prize").setDescription("What can be won").setMaxLength(256).setRequired(true))
       .addStringOption((o) => o.setName("duration").setDescription("Default 24h. e.g. 2m, 12h, 2d (max 60d)").setAutocomplete(true))
-      .addIntegerOption((o) => o.setName("winners").setDescription("Number of winners (default 1)").setMinValue(1).setMaxValue(20))
+      .addIntegerOption((o) => o.setName("winners").setDescription("Number of winners (default 1)").setMinValue(1).setMaxValue(20).setAutocomplete(true))
   )
   .addSubcommand((sub) => sub.setName("end").setDescription("End a giveaway now").addStringOption(messageIdOption))
   .addSubcommand((sub) => sub.setName("reroll").setDescription("Draw one new winner").addStringOption(messageIdOption));
-
-const startCommand = data.options.find((option) => option.name === "start");
-for (const { option } of ENTRY_ROLES) {
-  startCommand.addBooleanOption((o) => o.setName(option).setDescription(`Open to ${option} (none selected = all six)`));
-}
 
 const ephemeral = (content) => ({ content, flags: MessageFlags.Ephemeral, allowedMentions: NO_PINGS });
 
@@ -75,28 +75,58 @@ function mayManage(interaction) {
   );
 }
 
+const PENDING_MS = 10 * 60 * 1000;
+const pending = new Map(); // interaction id -> settings waiting for the role selection
+
 async function start(interaction) {
   const prize = interaction.options.getString("prize", true).trim();
   const duration = parseDuration(interaction.options.getString("duration") ?? "24h");
-  const channel = await interaction.guild.channels.fetch(GIVEAWAY_CHANNEL_ID).catch(() => null);
 
   if (!prize) return interaction.reply(ephemeral("Please enter a prize."));
   if (!duration) return interaction.reply(ephemeral("Invalid duration. Use e.g. `30m`, `12h`, `2d` or `1d12h` (max 60d)."));
-  if (!channel?.isTextBased()) return interaction.reply(ephemeral("I can't post a giveaway in that channel."));
 
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  // Second step: pick who can enter from a drop-down (slash command options allow only one choice).
+  pending.set(interaction.id, { prize, duration, winnerCount: interaction.options.getInteger("winners") ?? 1 });
+  setTimeout(() => pending.delete(interaction.id), PENDING_MS).unref();
+
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId(`giveaway:roles:${interaction.id}`)
+    .setPlaceholder("Choose the neighbourhood(s)")
+    .setMinValues(1)
+    .setMaxValues(ENTRY_ROLES.length)
+    .addOptions(ENTRY_ROLES.map(({ label, id }) => ({ label, value: id })));
+
+  await interaction.reply({
+    ...ephemeral("Who can enter? Choose their neighbourhood, or several. The giveaway is posted once you close the menu."),
+    components: [new ActionRowBuilder().addComponents(menu)],
+  });
+}
+
+export async function handleSelect(interaction) {
+  const [, action, pendingId] = interaction.customId.split(":");
+  if (action !== "roles" || !mayManage(interaction)) return;
+
+  const setup = pending.get(pendingId);
+  pending.delete(pendingId); // a second selection must not post twice
+  if (!setup) {
+    return interaction.update({ content: "This setup has expired. Please run /giveaway start again.", components: [] });
+  }
+
+  await interaction.deferUpdate();
+  const channel = await interaction.guild.channels.fetch(GIVEAWAY_CHANNEL_ID).catch(() => null);
+  if (!channel?.isTextBased()) {
+    return interaction.editReply({ content: "I can't post in the giveaways channel.", components: [] });
+  }
   getAllGiveaways(); // fail before posting if the store is unreadable
-
-  const selected = ENTRY_ROLES.filter(({ option }) => interaction.options.getBoolean(option)).map((role) => role.id);
 
   const giveaway = {
     guildId: interaction.guildId,
     channelId: channel.id,
     hostId: interaction.user.id,
-    prize,
-    roleIds: selected.length ? selected : ENTRY_ROLES.map((role) => role.id),
-    winnerCount: interaction.options.getInteger("winners") ?? 1,
-    endsAt: Date.now() + duration,
+    prize: setup.prize,
+    roleIds: interaction.values,
+    winnerCount: setup.winnerCount,
+    endsAt: Date.now() + setup.duration,
     status: "active",
     entries: [],
     winners: [],
@@ -108,7 +138,7 @@ async function start(interaction) {
     await message.delete().catch(() => null);
     throw error;
   }
-  await interaction.editReply({ content: `Giveaway started: ${message.url}`, allowedMentions: NO_PINGS });
+  await interaction.editReply({ content: `Giveaway started: ${message.url}`, components: [], allowedMentions: NO_PINGS });
 }
 
 const END_REPLIES = {

@@ -133,6 +133,20 @@ client.on(Events.InteractionCreate, async (interaction) => {
     return;
   }
 
+  if (interaction.isStringSelectMenu()) {
+    const [commandName] = interaction.customId.split(":");
+    const command = client.commands.get(commandName);
+    if (!command?.handleSelect) return;
+
+    try {
+      await command.handleSelect(interaction);
+    } catch (error) {
+      console.error(error);
+      await replyWithError(interaction, "Something went wrong.");
+    }
+    return;
+  }
+
   if (interaction.isModalSubmit()) {
     const [commandName] = interaction.customId.split(":");
     const command = client.commands.get(commandName);
