@@ -55,6 +55,12 @@ const PANEL_SECTIONS = {
       "You’re welcome to apply as a guest without joining one of our neighbourhoods. Please open a ticket below and ensure you’ve answered all the application questions so our staff can review and approve your application.",
     image: "welcome-bunny.png", // file in assets/; without one the bot's profile picture is shown
   },
+  application: {
+    title: "Neighbourhood Application",
+    description:
+      "Interested in becoming a Bunny Bakers neighbourhood member? Create an application ticket below and complete the questionnaire to help us learn more about you, your derby preferences and which neighbourhood would best suit you.",
+    image: "application-bunny.png",
+  },
 };
 
 const ASSETS_DIR = fileURLToPath(new URL("../assets/", import.meta.url));
