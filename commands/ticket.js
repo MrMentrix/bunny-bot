@@ -13,6 +13,7 @@ import {
   AttachmentBuilder,
   MessageFlags,
 } from "discord.js";
+import { fileURLToPath } from "node:url";
 import { TICKET_TYPES } from "../config/ticketTypes.js";
 import { BRAND_COLOR, PANEL_COLOR } from "../config/theme.js";
 import { AUTO_MESSAGE_TYPES } from "../config/autoMessageDefaults.js";
@@ -38,14 +39,25 @@ export const data = new SlashCommandBuilder()
 
 // Ticket types with their own panel section (one message each: Discord shows buttons only below all embeds of a message).
 const PANEL_SECTIONS = {
-  "support-services": [
-    "General questions about Bunny Bakers",
-    "Assistance with neighbourhood or derby matters",
-    "Report a member or rule violation",
-    "Suggestions and feedback",
-    "Other enquiries",
-  ],
+  "support-services": {
+    title: "Support Services",
+    description: [
+      "- General questions about Bunny Bakers",
+      "- Assistance with neighbourhood or derby matters",
+      "- Report a member or rule violation",
+      "- Suggestions and feedback",
+      "- Other enquiries",
+    ].join("\n"),
+  },
+  guest: {
+    title: "Guest Application",
+    description:
+      "You’re welcome to apply as a guest without joining one of our neighbourhoods. Please open a ticket below and ensure you’ve answered all the application questions so our staff can review and approve your application.",
+    image: "welcome-bunny.png", // file in assets/; without one the bot's profile picture is shown
+  },
 };
+
+const ASSETS_DIR = fileURLToPath(new URL("../assets/", import.meta.url));
 
 function ticketButton(key) {
   // Discord has no custom button colours, so the neutral style is used next to the pink embeds.
@@ -53,15 +65,16 @@ function ticketButton(key) {
 }
 
 export function buildPanelMessages(avatarUrl) {
-  const sections = Object.entries(PANEL_SECTIONS).map(([key, bullets]) => ({
+  const sections = Object.entries(PANEL_SECTIONS).map(([key, { title, description, image }]) => ({
     embeds: [
       new EmbedBuilder()
-        .setTitle(TICKET_TYPES[key].label)
-        .setDescription(bullets.map((line) => `- ${line}`).join("\n"))
-        .setThumbnail(avatarUrl)
+        .setTitle(title)
+        .setDescription(description)
+        .setThumbnail(image ? `attachment://${image}` : avatarUrl)
         .setColor(PANEL_COLOR),
     ],
     components: [new ActionRowBuilder().addComponents(ticketButton(key))],
+    files: image ? [new AttachmentBuilder(`${ASSETS_DIR}${image}`, { name: image })] : [],
   }));
 
   // Types without their own section yet share one message.
@@ -223,17 +236,49 @@ function buildGiveawayEmbed(host, answers) {
     .setTimestamp();
 }
 
+const GUEST_FIELDS = [
+  { id: "farm_name", key: "farmName", label: "Farm Name", placeholder: "e.g. Greg's Farm" },
+  { id: "farm_tag", key: "farmTag", label: "Farm Tag", placeholder: "e.g. #ABC123XYZ" },
+  { id: "farm_level", key: "farmLevel", label: "Farm Level", placeholder: "e.g. 69" },
+];
+
+function buildGuestModal() {
+  const rows = GUEST_FIELDS.map(({ id, label, placeholder }) =>
+    new ActionRowBuilder().addComponents(
+      new TextInputBuilder().setCustomId(id).setLabel(label).setPlaceholder(placeholder).setStyle(TextInputStyle.Short).setMaxLength(100).setRequired(true)
+    )
+  );
+  return new ModalBuilder().setTitle("🐰 Guest Application").addComponents(...rows);
+}
+
+function extractGuestAnswers(fields) {
+  return Object.fromEntries(GUEST_FIELDS.map(({ id, key }) => [key, fields.getTextInputValue(id)]));
+}
+
+function buildGuestEmbed(applicant, answers) {
+  return new EmbedBuilder()
+    .setTitle("🐰 New Guest Application!")
+    .setColor(BRAND_COLOR)
+    .setThumbnail(applicant.displayAvatarURL())
+    .addFields(GUEST_FIELDS.map(({ key, label }) => ({ name: label, value: answers[key], inline: true })))
+    .setFooter({ text: "A staff member will be along to help you settle in! 🐾" })
+    .setTimestamp();
+}
+
 const MODAL_BUILDERS = {
+  guest: buildGuestModal,
   application: buildApplicationModal,
   giveaway: buildGiveawayModal,
 };
 
 const ANSWER_EXTRACTORS = {
+  guest: extractGuestAnswers,
   application: extractApplicationAnswers,
   giveaway: extractGiveawayAnswers,
 };
 
 const EMBED_BUILDERS = {
+  guest: buildGuestEmbed,
   application: buildApplicationEmbed,
   giveaway: buildGiveawayEmbed,
 };

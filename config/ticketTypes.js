@@ -10,6 +10,17 @@ export const TICKET_TYPES = {
     logSetting: "ticket-log",
     autoMessageKey: "support-services",
   },
+  guest: {
+    label: "Join as a Guest",
+    channelPrefix: "guest",
+    nameChannelAfterUser: true,
+    // Existing category of the server, found by its name.
+    ownCategory: { setting: "guest-tickets-category", name: "・ 𝑮𝑼𝑬𝑺𝑻 𝑨𝑷𝑷𝑳𝑰𝑪𝑨𝑻𝑰𝑶𝑵𝑺 ・" },
+    staffRoleSettings: ["moderator-role"],
+    pingRoleSettings: ["moderator-role"],
+    usesModal: true,
+    logSetting: "ticket-log",
+  },
   application: {
     label: "Join Bunny Bakers",
     channelPrefix: "application",
