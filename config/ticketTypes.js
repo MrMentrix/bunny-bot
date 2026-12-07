@@ -31,6 +31,8 @@ export const TICKET_TYPES = {
   giveaway: {
     label: "Giveaway",
     channelPrefix: "giveaway",
+    nameChannelAfterUser: true,
+    ownCategory: { setting: "giveaway-tickets-category", name: "・ 𝑮𝑰𝑽𝑬𝑨𝑾𝑨𝒀 𝑻𝑰𝑪𝑲𝑬𝑻𝑺 ・" },
     staffRoleSettings: ["moderator-role"],
     pingRoleSettings: ["moderator-role"],
     usesModal: true,
