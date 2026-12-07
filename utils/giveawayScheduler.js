@@ -5,14 +5,16 @@ import { PANEL_COLOR } from "../config/theme.js";
 import { getAllGiveaways, getGiveaway, saveGiveaway } from "./giveawayStore.js";
 
 // Members need at least one of these roles to enter and to win.
-export const ELIGIBLE_ROLE_IDS = [
-  "1556457667218907216", // Guest
-  "1544221467271761970",
-  "1544222283818737804",
-  "1544222918345629758",
-  "1544223178467835944",
-  "1544223386924753006",
+// A giveaway can be limited to some of them.
+export const ENTRY_ROLES = [
+  { option: "guests", id: "1556457667218907216" },
+  { option: "sugarbunnies", id: "1544221467271761970" },
+  { option: "honeybunnies", id: "1544222283818737804" },
+  { option: "fudgebunnies", id: "1544222918345629758" },
+  { option: "butterbunnies", id: "1544223178467835944" },
+  { option: "creambunnies", id: "1544223386924753006" },
 ];
+export const ELIGIBLE_ROLE_IDS = ENTRY_ROLES.map((role) => role.id);
 const CLAIM_CHANNEL_ID = "1549587512379310080";
 const CHECK_INTERVAL_MS = 15 * 1000;
 const MAX_RETRY_DELAY_MS = 10 * 60 * 1000;
@@ -23,8 +25,8 @@ const UNKNOWN_USER = 10013;
 
 export const NO_PINGS = { parse: [] };
 
-export function isEligible(member) {
-  return ELIGIBLE_ROLE_IDS.some((roleId) => member?.roles?.cache?.has(roleId));
+export function isEligible(member, roleIds = ELIGIBLE_ROLE_IDS) {
+  return roleIds.some((roleId) => member?.roles?.cache?.has(roleId));
 }
 
 const mentions = (userIds) => userIds.map((id) => `<@${id}>`).join(", ");
@@ -34,6 +36,7 @@ export function buildGiveawayEmbed(giveaway, thumbnailUrl) {
   const ended = giveaway.status === "ended";
   const lines = [
     `**Winners:** ${giveaway.winnerCount}`,
+    `**Open to:** ${(giveaway.roleIds ?? ELIGIBLE_ROLE_IDS).map((id) => `<@&${id}>`).join(", ")}`,
     `**${ended ? "Ended" : "Ends"}:** <t:${time}:F> (<t:${time}:R>)`,
     `**Hosted by:** <@${giveaway.hostId}>`,
   ];
@@ -69,7 +72,7 @@ export function buildGiveawayMessage(client, giveaway) {
 }
 
 // Draws up to `count` users, re-checking each one's roles now. Other errors are thrown so the draw is retried.
-export async function drawWinners(guild, userIds, count) {
+export async function drawWinners(guild, userIds, count, roleIds) {
   const pool = [...userIds];
   const winners = [];
   while (pool.length && winners.length < count) {
@@ -81,7 +84,7 @@ export async function drawWinners(guild, userIds, count) {
       if (error.code === UNKNOWN_MEMBER || error.code === UNKNOWN_USER) continue; // left the server
       throw error;
     }
-    if (isEligible(member)) winners.push(userId);
+    if (isEligible(member, roleIds)) winners.push(userId);
   }
   return winners;
 }
@@ -136,7 +139,7 @@ export function endGiveaway(client, messageId) {
       const { channel, message } = await fetchPost(client, giveaway, messageId);
 
       if (giveaway.status === "active") {
-        giveaway.winners = await drawWinners(channel.guild, giveaway.entries, giveaway.winnerCount);
+        giveaway.winners = await drawWinners(channel.guild, giveaway.entries, giveaway.winnerCount, giveaway.roleIds);
         giveaway.status = "ended";
         giveaway.announced = false;
         saveGiveaway(messageId, giveaway);
@@ -171,7 +174,7 @@ export function rerollGiveaway(client, messageId) {
     const previous = new Set([...giveaway.winners, ...rerolled]);
     try {
       const { channel, message } = await fetchPost(client, giveaway, messageId);
-      const [winnerId] = await drawWinners(channel.guild, giveaway.entries.filter((id) => !previous.has(id)), 1);
+      const [winnerId] = await drawWinners(channel.guild, giveaway.entries.filter((id) => !previous.has(id)), 1, giveaway.roleIds);
       if (!winnerId) return { result: "no-eligible" };
 
       const content = `🎉 New winner: <@${winnerId}>! You won **${giveaway.prize}**. Please claim your prize in <#${CLAIM_CHANNEL_ID}>.`;
