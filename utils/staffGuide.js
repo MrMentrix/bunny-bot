@@ -67,6 +67,7 @@ export const SECTIONS = [
       "Guest and hood applications: name set to farm name and level, farm tag saved",
       "Leaving members are reported in the member-leaves channel",
       "Birthday wishes in general chat",
+      "A new zodiac season: its birthday people are announced in general chat",
       "Role counter channels update every 10 minutes",
     ],
   },
