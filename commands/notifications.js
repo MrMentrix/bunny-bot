@@ -23,16 +23,38 @@ export const data = new SlashCommandBuilder()
   .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
   .addSubcommand((sub) => sub.setName("panel").setDescription("Post the notification message in this channel"));
 
-// An existing role with the same name is reused, but only if it grants no permissions beyond @everyone's.
-async function findOrCreateRole(guild, topic) {
-  const roles = await guild.roles.fetch();
-  const existing = roles.find(
+const WHITE = 0xffffff;
+const findRole = (guild, roles, topic) =>
+  roles.find(
     (role) =>
       role.name.toLowerCase() === topic.name.toLowerCase() &&
       !role.managed &&
       (role.permissions.bitfield & ~guild.roles.everyone.permissions.bitfield) === 0n
   );
-  return existing ?? guild.roles.create({ name: topic.name, permissions: [], reason: "Notification roles" });
+
+async function whiten(role) {
+  if (role.colors.primaryColor === WHITE || !role.editable) return;
+  await role.setColors({ primaryColor: WHITE }, "Notification roles are white");
+  console.log(`Recoloured ${role.name} to white.`);
+}
+
+// Colours the notification roles that already exist.
+export async function whitenTopicRoles(guild) {
+  const roles = await guild.roles.fetch();
+  for (const topic of TOPICS) {
+    const role = findRole(guild, roles, topic);
+    if (role) await whiten(role);
+  }
+}
+
+// An existing role with the same name is reused, but only if it grants no permissions beyond @everyone's.
+async function findOrCreateRole(guild, topic) {
+  const existing = findRole(guild, await guild.roles.fetch(), topic);
+  if (existing) {
+    await whiten(existing);
+    return existing;
+  }
+  return guild.roles.create({ name: topic.name, colors: { primaryColor: WHITE }, permissions: [], reason: "Notification roles" });
 }
 
 export function buildPanel() {

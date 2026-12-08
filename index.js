@@ -11,6 +11,7 @@ import { handleThreadsOnlyMessage } from "./utils/threadsOnly.js";
 import { startRoleCounters } from "./utils/roleCounters.js";
 import { startGiveawayScheduler } from "./utils/giveawayScheduler.js";
 import { whitenZoneRoles } from "./commands/timezone.js";
+import { whitenTopicRoles } from "./commands/notifications.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -68,6 +69,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   startGiveawayScheduler(readyClient);
   for (const guild of readyClient.guilds.cache.values()) {
     whitenZoneRoles(guild).catch((error) => console.error("Failed to recolour time zone roles:", error.message));
+    whitenTopicRoles(guild).catch((error) => console.error("Failed to recolour notification roles:", error.message));
   }
   await recacheDerbyBoards(readyClient);
 });
