@@ -12,6 +12,7 @@ import { startRoleCounters } from "./utils/roleCounters.js";
 import { startGiveawayScheduler } from "./utils/giveawayScheduler.js";
 import { whitenZoneRoles } from "./commands/timezone.js";
 import { whitenTopicRoles } from "./commands/notifications.js";
+import { handleMemberJoin } from "./utils/welcome.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -87,6 +88,7 @@ async function handleDerbyReactionChange(reaction, user) {
 }
 
 client.on(Events.MessageCreate, handleThreadsOnlyMessage);
+client.on(Events.GuildMemberAdd, handleMemberJoin);
 client.on(Events.MessageReactionAdd, handleDerbyReactionChange);
 client.on(Events.MessageReactionRemove, handleDerbyReactionChange);
 
