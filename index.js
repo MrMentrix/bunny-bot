@@ -20,6 +20,7 @@ import { startBirthdays } from "./utils/birthdays.js";
 import { movePanel as ensureSuppliesPanel } from "./commands/supplies.js";
 import { setupSuggestions } from "./commands/suggest.js";
 import { setupStaffGuide } from "./utils/staffGuide.js";
+import { setupStaffDuties } from "./utils/staffDuties.js";
 import { startSeasons } from "./utils/seasons.js";
 import { refreshTodo } from "./commands/todo.js";
 import { refreshPanel as refreshBunnyTimePanel } from "./commands/bunnytime.js";
@@ -93,6 +94,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   }
   for (const guild of readyClient.guilds.cache.values()) {
     setupStaffGuide(guild).catch((error) => console.error("Failed to set up the staff guide:", error.message));
+    setupStaffDuties(guild).catch((error) => console.error("Failed to set up the staff duties:", error.message));
   }
   for (const guild of readyClient.guilds.cache.values()) {
     ensureLeaveChannel(guild).catch((error) => console.error("Failed to set up the leave channel:", error.message));
