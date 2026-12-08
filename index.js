@@ -16,6 +16,7 @@ import { handleMemberJoin } from "./utils/welcome.js";
 import { addUnverified, checkUnverified, removeUnverified } from "./utils/unverified.js";
 import { backfillUnverified } from "./utils/unverifiedBackfill.js";
 import { ensureLeaveChannel, handleMemberLeave } from "./utils/leaveLog.js";
+import { startBirthdays } from "./utils/birthdays.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -71,6 +72,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   startTimerScheduler(readyClient);
   startRoleCounters(readyClient);
   startGiveawayScheduler(readyClient);
+  startBirthdays(readyClient);
   for (const guild of readyClient.guilds.cache.values()) {
     ensureLeaveChannel(guild).catch((error) => console.error("Failed to set up the leave channel:", error.message));
   }
