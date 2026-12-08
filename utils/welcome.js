@@ -1,6 +1,7 @@
 // Greets new members in the welcome channel.
 import { EmbedBuilder } from "discord.js";
 import { PANEL_COLOR } from "../config/theme.js";
+import { farmNameRow } from "../commands/farmname.js";
 
 const WELCOME_CHANNEL_ID = "1544178009697685654";
 const INFO_CHANNEL_ID = "1579413063281672252";
@@ -19,9 +20,12 @@ export function buildWelcome(userId) {
     "14 hour delayed derby start",
     "",
     "Hope to be baking with you soon!",
+    "",
+    "Tap below to set your farm name and level 🚜",
   ].join("\n");
   return {
     embeds: [new EmbedBuilder().setDescription(text).setColor(PANEL_COLOR)],
+    components: [farmNameRow()],
     allowedMentions: { parse: [], users: [userId] },
   };
 }

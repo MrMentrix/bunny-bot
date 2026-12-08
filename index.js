@@ -74,6 +74,9 @@ client.once(Events.ClientReady, async (readyClient) => {
   startRoleCounters(readyClient);
   startGiveawayScheduler(readyClient);
   startBirthdays(readyClient);
+  for (const guild of readyClient.guilds.cache.values()) {
+    if (!guild.members.me?.permissions.has("ManageNicknames")) console.error("Missing the Manage Nicknames permission.");
+  }
   sendApprovedNotice(readyClient).catch((error) => console.error("Failed to send the derby notice:", error.message));
   for (const guild of readyClient.guilds.cache.values()) {
     ensureLeaveChannel(guild).catch((error) => console.error("Failed to set up the leave channel:", error.message));
