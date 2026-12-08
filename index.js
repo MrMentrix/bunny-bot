@@ -13,12 +13,13 @@ import { startGiveawayScheduler } from "./utils/giveawayScheduler.js";
 import { whitenZoneRoles } from "./commands/timezone.js";
 import { whitenTopicRoles } from "./commands/notifications.js";
 import { handleMemberJoin } from "./utils/welcome.js";
+import { addUnverified, checkUnverified, removeUnverified } from "./utils/unverified.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const client = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMessageReactions, GatewayIntentBits.GuildMembers],
-  partials: [Partials.Message, Partials.Reaction, Partials.Channel],
+  partials: [Partials.Message, Partials.Reaction, Partials.Channel, Partials.GuildMember],
   makeCache: Options.cacheWithLimits({
     MessageManager: 100,        // nur letzte 100 Nachrichten pro Kanal
     ReactionManager: 100,
@@ -69,6 +70,9 @@ client.once(Events.ClientReady, async (readyClient) => {
   startRoleCounters(readyClient);
   startGiveawayScheduler(readyClient);
   for (const guild of readyClient.guilds.cache.values()) {
+    checkUnverified(guild).catch((error) => console.error("Unverified check failed:", error.message));
+  }
+  for (const guild of readyClient.guilds.cache.values()) {
     whitenZoneRoles(guild).catch((error) => console.error("Failed to recolour time zone roles:", error.message));
     whitenTopicRoles(guild).catch((error) => console.error("Failed to recolour notification roles:", error.message));
   }
@@ -89,6 +93,8 @@ async function handleDerbyReactionChange(reaction, user) {
 
 client.on(Events.MessageCreate, handleThreadsOnlyMessage);
 client.on(Events.GuildMemberAdd, handleMemberJoin);
+client.on(Events.GuildMemberAdd, addUnverified);
+client.on(Events.GuildMemberUpdate, (_old, member) => removeUnverified(member));
 client.on(Events.MessageReactionAdd, handleDerbyReactionChange);
 client.on(Events.MessageReactionRemove, handleDerbyReactionChange);
 
