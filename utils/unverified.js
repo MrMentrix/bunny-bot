@@ -20,7 +20,8 @@ export async function removeUnverified(member) {
 export async function checkUnverified(guild) {
   const role = findUnverified(guild);
   if (!role) return console.error(`No unverified role found in ${guild.name}.`);
-  console.log(`Unverified role: ${role.name}${role.editable ? "" : " (above the Bunny role, can't be assigned)"}`);
+  if (!role.editable) console.error(`${role.name} is above the Bunny role and can't be assigned.`);
   const members = await guild.members.fetch();
   for (const member of members.values()) await removeUnverified(member);
+  console.log("Unverified check done.");
 }

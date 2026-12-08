@@ -70,7 +70,10 @@ client.once(Events.ClientReady, async (readyClient) => {
   startRoleCounters(readyClient);
   startGiveawayScheduler(readyClient);
   for (const guild of readyClient.guilds.cache.values()) {
-    checkUnverified(guild).catch((error) => console.error("Unverified check failed:", error.message));
+    const check = () => checkUnverified(guild).catch((error) => console.error("Unverified check failed:", error.message));
+    // Later than the role counters: Discord rate-limits loading all members twice at once.
+    setTimeout(check, 60 * 1000);
+    setInterval(check, 10 * 60 * 1000 + 60 * 1000);
   }
   for (const guild of readyClient.guilds.cache.values()) {
     whitenZoneRoles(guild).catch((error) => console.error("Failed to recolour time zone roles:", error.message));
