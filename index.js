@@ -20,6 +20,7 @@ import { startBirthdays } from "./utils/birthdays.js";
 import { movePanel as ensureSuppliesPanel } from "./commands/supplies.js";
 import { setupSuggestions } from "./commands/suggest.js";
 import { setupStaffGuide } from "./utils/staffGuide.js";
+import { refreshTodo } from "./commands/todo.js";
 import { refreshPanel as refreshBunnyTimePanel } from "./commands/bunnytime.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -77,6 +78,9 @@ client.once(Events.ClientReady, async (readyClient) => {
   startRoleCounters(readyClient);
   startGiveawayScheduler(readyClient);
   startBirthdays(readyClient);
+  for (const guild of readyClient.guilds.cache.values()) {
+    refreshTodo(guild).catch((error) => console.error("Failed to set up the to-do list:", error.message));
+  }
   refreshBunnyTimePanel(readyClient).catch((error) => console.error("Failed to update the bunny time panel:", error.message));
   for (const guild of readyClient.guilds.cache.values()) {
     setupSuggestions(guild).catch((error) => console.error("Failed to set up suggestions:", error.message));

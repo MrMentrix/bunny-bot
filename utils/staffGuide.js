@@ -46,6 +46,7 @@ export const SECTIONS = [
     lines: [
       "`/neighborhood create / edit / delete / list` · manage neighbourhoods and their channels",
       "`/config` · choose the channels, categories and roles Bunny uses",
+      "`/todo add` · `/todo done` · the staff to-do list (staff)",
     ],
   },
   {
