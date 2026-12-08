@@ -17,6 +17,8 @@ const NEIGHBOURHOODS = [
   { key: "butter", name: "ButterBunnies", emoji: "🧈" },
   { key: "cream", name: "CreamBunnies", emoji: "🥛" },
 ];
+const PICTURE = "https://cdn.discordapp.com/emojis/1396492729462030358.png?size=160";
+const APPLY_ROLES_ID = "1544526093074038877";
 const roleName = (neighbourhood) => `${neighbourhood.name} Bunny Time`;
 
 export const data = new SlashCommandBuilder()
@@ -45,6 +47,7 @@ export function buildPanel() {
         "-# Press a button again to switch the notification off.",
       ].join("\n")
     )
+    .setThumbnail(PICTURE)
     .setColor(PANEL_COLOR);
   const row = new ActionRowBuilder().addComponents(
     NEIGHBOURHOODS.map((n) =>
@@ -52,6 +55,18 @@ export function buildPanel() {
     )
   );
   return { embeds: [embed], components: [row] };
+}
+
+// Brings an already posted panel up to date.
+export async function refreshPanel(client) {
+  const channel = await client.channels.fetch(APPLY_ROLES_ID);
+  const messages = await channel.messages.fetch({ limit: 50 });
+  for (const message of messages.values()) {
+    const isPanel = message.author.id === client.user.id && message.components[0]?.components[0]?.customId?.startsWith("bunnytime:");
+    if (!isPanel || message.embeds[0]?.thumbnail) continue;
+    await message.edit(buildPanel());
+    console.log("Updated the bunny time panel.");
+  }
 }
 
 export async function execute(interaction) {
