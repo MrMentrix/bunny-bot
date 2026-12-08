@@ -130,7 +130,7 @@ async function replyWithError(interaction, content) {
 }
 
 client.on(Events.InteractionCreate, async (interaction) => {
-  if (interaction.isChatInputCommand()) {
+  if (interaction.isChatInputCommand() || interaction.isContextMenuCommand()) {
     const command = client.commands.get(interaction.commandName);
     if (!command) return;
 

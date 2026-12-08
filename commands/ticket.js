@@ -21,6 +21,7 @@ import { getGuildConfig, setGuildValue } from "../utils/configStore.js";
 import { getAutoMessage } from "../utils/autoMessageStore.js";
 import { createTicket, getTicket, deleteTicket, nextTicketNumber } from "../utils/ticketStore.js";
 import { setFarmNickname } from "../utils/farmName.js";
+import { parseTags, saveTags } from "../utils/farmTags.js";
 
 // Discord channel names: lowercase, no spaces, only a-z 0-9 _ -  (returns null if nothing usable is left)
 function usernameToChannelName(username) {
@@ -568,6 +569,8 @@ export async function handleModalSubmit(interaction) {
 
   const answers = ANSWER_EXTRACTORS[typeKey](interaction.fields);
   await handleCreate(interaction, typeKey, answers);
+  const tags = answers.farmTag && parseTags(answers.farmTag);
+  if (tags) saveTags(interaction.user.id, tags, { replace: false });
   // Guest and neighbourhood applications carry farm name and level. Names that already have levels are kept.
   if (answers.farmName && answers.farmLevel && !/\|\s*\d/.test(interaction.member.nickname ?? "")) {
     await setFarmNickname(interaction.member, answers.farmName, answers.farmLevel);

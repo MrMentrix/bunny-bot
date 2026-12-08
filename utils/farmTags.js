@@ -1,0 +1,40 @@
+// Members' Hay Day farm tags, filled by application forms, themselves or staff.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { MessageFlags, escapeMarkdown } from "discord.js";
+
+const filePath = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data", "farmTags.json");
+
+// Only a missing file counts as empty, so a broken file is never overwritten.
+const read = () => (fs.existsSync(filePath) ? JSON.parse(fs.readFileSync(filePath, "utf8")) : {});
+
+// "#abc123, #XYZ789" -> ["#ABC123","#XYZ789"]; null if anything isn't a tag.
+export function parseTags(text) {
+  const parts = String(text).split(/[\s,;/|&]+/).filter(Boolean);
+  if (!parts.length || parts.length > 10 || !parts.every((p) => /^#?[a-z0-9]{5,12}$/i.test(p))) return null;
+  return [...new Set(parts.map((p) => `#${p.replace("#", "").toUpperCase()}`))];
+}
+
+export const getTags = (userId) => read()[userId] ?? [];
+
+// Adds to (or replaces) the saved tags.
+export function saveTags(userId, tags, { replace = true } = {}) {
+  const all = read();
+  all[userId] = replace ? tags : [...new Set([...(all[userId] ?? []), ...tags])];
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(`${filePath}.tmp`, JSON.stringify(all, null, 2));
+  fs.renameSync(`${filePath}.tmp`, filePath);
+}
+
+// Answers only the person asking.
+export async function replyWithTags(interaction, userId, name) {
+  const tags = getTags(userId);
+  await interaction.reply({
+    content: tags.length
+      ? `🏷️ **${escapeMarkdown(name)}**\n\`\`\`\n${tags.join("\n")}\n\`\`\``
+      : `I don't have a farm tag for **${escapeMarkdown(name)}** yet. They can add it with \`/farmtag save\`.`,
+    flags: MessageFlags.Ephemeral,
+    allowedMentions: { parse: [] },
+  });
+}
