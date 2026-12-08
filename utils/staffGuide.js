@@ -1,0 +1,96 @@
+// The command overview in the staff category. Edit SECTIONS and the posts update on the next start.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { ChannelType, EmbedBuilder, PermissionFlagsBits } from "discord.js";
+import { PANEL_COLOR } from "../config/theme.js";
+
+const STAFF_CATEGORY_ID = "1548676088341856396";
+const CHANNEL_NAME = "👮🏼‍♀️∣│bunny-commands";
+const filePath = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data", "staffGuide.json");
+
+export const SECTIONS = [
+  {
+    title: "📌 Posting panels (admins)",
+    lines: [
+      "Run these in the channel where the post should appear.",
+      "`/ticket panel` · ticket boxes (goes to the tickets channel)",
+      "`/bunnytime panel` · bunny time ping roles",
+      "`/notifications panel` · events, announcements, news, freebies",
+      "`/playtime panel` · how long they've played",
+      "`/timezone panel` · UTC time zone menu",
+      "`/birthday panel` · Set Birthday card",
+      "`/farmtag panel` · Save my farm tag card",
+    ],
+  },
+  {
+    title: "🎉 Giveaways (founder only)",
+    lines: [
+      "`/giveaway start` · form: prize, duration (up to 72h), winners (up to 5), who can enter",
+      "`/giveaway end message_id` · end it now",
+      "`/giveaway reroll message_id` · draw one new winner",
+      "Winners get a claim thread. No reply in 24h: the host is reminded to reroll.",
+    ],
+  },
+  {
+    title: "✍️ Messages and timers (admins)",
+    lines: [
+      "`/message send` · `/message edit` · post or edit a message as Bunny",
+      "`/embed send` · `/embed edit` · the same with a boxed message",
+      "`/auto-message` · change Bunny's automatic ticket and announcement texts",
+      "`/timers` · schedule a derby announcement or request message. Time like `14:00 UTC+2`",
+    ],
+  },
+  {
+    title: "⚙️ Setup (admins)",
+    lines: [
+      "`/neighborhood create / edit / delete / list` · manage neighbourhoods and their channels",
+      "`/config` · choose the channels, categories and roles Bunny uses",
+    ],
+  },
+  {
+    title: "🐇 What members can use",
+    lines: [
+      "`/farmname` · set server name to farm name and level",
+      "`/farmtag save` · save own farm tag (staff can pick another member)",
+      "`/tag` · look up a farm tag. Or press and hold a name > Apps > Farm tag",
+      "`/birthday set` · `/birthday remove`",
+      "`/supplies` · ask neighbours for supplies",
+      "`/suggest` · send an idea to the suggestion box",
+    ],
+  },
+  {
+    title: "🤖 Happens by itself",
+    lines: [
+      "New members: welcome message and Unverified role (removed once they're a guest or in a hood)",
+      "Guest and hood applications: name set to farm name and level, farm tag saved",
+      "Leaving members are reported in the member-leaves channel",
+      "Birthday wishes in general chat",
+      "Role counter channels update every 10 minutes",
+    ],
+  },
+];
+
+export const buildEmbeds = () =>
+  SECTIONS.map(({ title, lines }) => new EmbedBuilder().setTitle(title).setDescription(lines.join("\n")).setColor(PANEL_COLOR));
+
+export async function setupStaffGuide(guild) {
+  const category = guild.channels.cache.get(STAFF_CATEGORY_ID);
+  if (!category) return;
+  const saved = fs.existsSync(filePath) ? JSON.parse(fs.readFileSync(filePath, "utf8")) : {};
+  let channel =
+    guild.channels.cache.get(saved.channelId) ??
+    guild.channels.cache.find((c) => c.parentId === category.id && c.name.endsWith("bunny-commands"));
+  if (!channel) {
+    channel = await guild.channels.create({ name: CHANNEL_NAME, type: ChannelType.GuildText, parent: category, reason: "Command overview" });
+    if (channel.permissionsFor(guild.roles.everyone).has(PermissionFlagsBits.ViewChannel)) {
+      await channel.permissionOverwrites.edit(guild.roles.everyone, { ViewChannel: false });
+    }
+    console.log(`Created the staff guide channel ${channel.id}.`);
+  }
+  const payload = { embeds: buildEmbeds(), allowedMentions: { parse: [] } };
+  const old = saved.messageId ? await channel.messages.fetch(saved.messageId).catch(() => null) : null;
+  const message = old ? await old.edit(payload) : await channel.send(payload);
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, JSON.stringify({ channelId: channel.id, messageId: message.id }));
+}

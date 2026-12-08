@@ -19,7 +19,7 @@ import { ensureLeaveChannel, handleMemberLeave } from "./utils/leaveLog.js";
 import { startBirthdays } from "./utils/birthdays.js";
 import { movePanel as ensureSuppliesPanel } from "./commands/supplies.js";
 import { setupSuggestions } from "./commands/suggest.js";
-import { sendApprovedNotice } from "./commands/derbynotice.js";
+import { setupStaffGuide } from "./utils/staffGuide.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -83,7 +83,9 @@ client.once(Events.ClientReady, async (readyClient) => {
   for (const guild of readyClient.guilds.cache.values()) {
     if (!guild.members.me?.permissions.has("ManageNicknames")) console.error("Missing the Manage Nicknames permission.");
   }
-  sendApprovedNotice(readyClient).catch((error) => console.error("Failed to send the derby notice:", error.message));
+  for (const guild of readyClient.guilds.cache.values()) {
+    setupStaffGuide(guild).catch((error) => console.error("Failed to set up the staff guide:", error.message));
+  }
   for (const guild of readyClient.guilds.cache.values()) {
     ensureLeaveChannel(guild).catch((error) => console.error("Failed to set up the leave channel:", error.message));
   }
