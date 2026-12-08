@@ -14,6 +14,7 @@ import { whitenZoneRoles } from "./commands/timezone.js";
 import { whitenTopicRoles } from "./commands/notifications.js";
 import { handleMemberJoin } from "./utils/welcome.js";
 import { addUnverified, checkUnverified, removeUnverified } from "./utils/unverified.js";
+import { backfillUnverified } from "./utils/unverifiedBackfill.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -70,7 +71,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   startRoleCounters(readyClient);
   startGiveawayScheduler(readyClient);
   for (const guild of readyClient.guilds.cache.values()) {
-    const check = () => checkUnverified(guild).catch((error) => console.error("Unverified check failed:", error.message));
+    const check = () => checkUnverified(guild).then(() => backfillUnverified(guild)).catch((error) => console.error("Unverified check failed:", error.message));
     // Later than the role counters: Discord rate-limits loading all members twice at once.
     setTimeout(check, 60 * 1000);
     setInterval(check, 10 * 60 * 1000 + 60 * 1000);
