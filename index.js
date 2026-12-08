@@ -21,6 +21,7 @@ import { movePanel as ensureSuppliesPanel } from "./commands/supplies.js";
 import { setupSuggestions } from "./commands/suggest.js";
 import { setupStaffGuide } from "./utils/staffGuide.js";
 import { setupStaffDuties } from "./utils/staffDuties.js";
+import { startTaskReset } from "./utils/taskReset.js";
 import { startSeasons } from "./utils/seasons.js";
 import { refreshTodo } from "./commands/todo.js";
 import { refreshPanel as refreshBunnyTimePanel } from "./commands/bunnytime.js";
@@ -81,6 +82,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   startGiveawayScheduler(readyClient);
   startBirthdays(readyClient);
   startSeasons(readyClient);
+  startTaskReset(readyClient);
   for (const guild of readyClient.guilds.cache.values()) {
     refreshTodo(guild).catch((error) => console.error("Failed to set up the to-do list:", error.message));
   }
