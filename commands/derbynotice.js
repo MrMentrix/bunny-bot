@@ -13,7 +13,7 @@ export function buildNotice() {
       "**CHILL BUNNY DERBY** 🐇",
       `CreamBunnies, the derby start is <t:${START}:t> (<t:${START}:R>).`,
       "",
-      "❗ **No delayed start this time.** You do **not** need to wait 14 hours like we usually do. Accept a task as soon as it's **bunny time**.",
+      "❗ **No delayed start this time.** You do **not** need to wait 14 hours like we usually do. Accept a task as soon as it's **bunny time**, or anytime throughout the day if bunny time doesn't suit you.",
       "",
       "Next normal derby we're back to the 14-hour delayed start.",
       "",
