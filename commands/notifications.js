@@ -59,7 +59,7 @@ async function findOrCreateRole(guild, topic) {
 
 export function buildPanel() {
   const embed = new EmbedBuilder()
-    .setTitle("Stay In The Loop 🔔")
+    .setTitle("The Bunny Bulletin 🗞️")
     .setDescription(
       [
         "Choose what you'd like a little tap on the shoulder for 🩷",
