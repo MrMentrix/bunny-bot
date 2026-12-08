@@ -17,6 +17,7 @@ import { addUnverified, checkUnverified, removeUnverified } from "./utils/unveri
 import { backfillUnverified } from "./utils/unverifiedBackfill.js";
 import { ensureLeaveChannel, handleMemberLeave } from "./utils/leaveLog.js";
 import { startBirthdays } from "./utils/birthdays.js";
+import { movePanel as ensureSuppliesPanel } from "./commands/supplies.js";
 import { sendApprovedNotice } from "./commands/derbynotice.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -74,6 +75,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   startRoleCounters(readyClient);
   startGiveawayScheduler(readyClient);
   startBirthdays(readyClient);
+  ensureSuppliesPanel(readyClient, true).catch((error) => console.error("Failed to post the supplies panel:", error.message));
   for (const guild of readyClient.guilds.cache.values()) {
     if (!guild.members.me?.permissions.has("ManageNicknames")) console.error("Missing the Manage Nicknames permission.");
   }
