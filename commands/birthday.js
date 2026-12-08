@@ -1,5 +1,10 @@
 // Members set or remove their own birthday (day and month only).
 import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  EmbedBuilder,
+  PermissionFlagsBits,
   LabelBuilder,
   MessageFlags,
   ModalBuilder,
@@ -8,13 +13,40 @@ import {
   TextInputBuilder,
   TextInputStyle,
 } from "discord.js";
+import { PANEL_COLOR } from "../config/theme.js";
 import { MONTHS, isValidDate, refreshList, removeBirthday, sendWishes, setBirthday } from "../utils/birthdays.js";
 
 export const data = new SlashCommandBuilder()
   .setName("birthday")
   .setDescription("Your birthday")
   .addSubcommand((sub) => sub.setName("set").setDescription("Add or change your birthday"))
-  .addSubcommand((sub) => sub.setName("remove").setDescription("Remove your birthday"));
+  .addSubcommand((sub) => sub.setName("remove").setDescription("Remove your birthday"))
+  .addSubcommand((sub) => sub.setName("panel").setDescription("Admins: post the birthday card in this channel"));
+
+export function buildPanel() {
+  const embed = new EmbedBuilder()
+    .setTitle("Some Bunny's Birthday 🎂")
+    .setDescription("Add your birthday and we'll celebrate you on the day 🩷\n\n-# Day and month only. Pick your time zone too, so the wish arrives on time.")
+    .setColor(PANEL_COLOR);
+  const button = new ButtonBuilder().setCustomId("birthday:set").setLabel("Set Birthday").setEmoji("🎂").setStyle(ButtonStyle.Secondary);
+  return { embeds: [embed], components: [new ActionRowBuilder().addComponents(button)] };
+}
+
+// The command is open to everyone, so the admin check for the panel happens here.
+async function postPanel(interaction) {
+  const flags = MessageFlags.Ephemeral;
+  if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
+    return interaction.reply({ content: "Only admins can post the birthday card.", flags });
+  }
+  await interaction.deferReply({ flags });
+  try {
+    await interaction.channel.send(buildPanel());
+    await interaction.editReply("Posted.");
+  } catch (error) {
+    console.error("Failed to post the birthday card:", error.message);
+    await interaction.editReply("I couldn't post here. Please check my permissions.");
+  }
+}
 
 export function buildForm() {
   const day = new TextInputBuilder().setCustomId("day").setStyle(TextInputStyle.Short).setPlaceholder("e.g. 14").setMaxLength(2).setRequired(true);
@@ -40,6 +72,7 @@ async function remove(interaction) {
 
 export async function execute(interaction) {
   if (interaction.options.getSubcommand() === "remove") return remove(interaction);
+  if (interaction.options.getSubcommand() === "panel") return postPanel(interaction);
   await interaction.showModal(buildForm());
 }
 
