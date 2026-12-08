@@ -15,6 +15,7 @@ import { whitenTopicRoles } from "./commands/notifications.js";
 import { handleMemberJoin } from "./utils/welcome.js";
 import { addUnverified, checkUnverified, removeUnverified } from "./utils/unverified.js";
 import { backfillUnverified } from "./utils/unverifiedBackfill.js";
+import { ensureLeaveChannel, handleMemberLeave } from "./utils/leaveLog.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -71,6 +72,9 @@ client.once(Events.ClientReady, async (readyClient) => {
   startRoleCounters(readyClient);
   startGiveawayScheduler(readyClient);
   for (const guild of readyClient.guilds.cache.values()) {
+    ensureLeaveChannel(guild).catch((error) => console.error("Failed to set up the leave channel:", error.message));
+  }
+  for (const guild of readyClient.guilds.cache.values()) {
     const check = () => checkUnverified(guild).then(() => backfillUnverified(guild)).catch((error) => console.error("Unverified check failed:", error.message));
     // Later than the role counters: Discord rate-limits loading all members twice at once.
     setTimeout(check, 60 * 1000);
@@ -98,6 +102,7 @@ async function handleDerbyReactionChange(reaction, user) {
 client.on(Events.MessageCreate, handleThreadsOnlyMessage);
 client.on(Events.GuildMemberAdd, handleMemberJoin);
 client.on(Events.GuildMemberAdd, addUnverified);
+client.on(Events.GuildMemberRemove, handleMemberLeave);
 client.on(Events.GuildMemberUpdate, (_old, member) => removeUnverified(member));
 client.on(Events.MessageReactionAdd, handleDerbyReactionChange);
 client.on(Events.MessageReactionRemove, handleDerbyReactionChange);
