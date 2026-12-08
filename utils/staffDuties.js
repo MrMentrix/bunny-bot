@@ -16,6 +16,7 @@ export const DUTIES = [
       "• Every 24 hours, check the free daily gift on the Hay Day website",
       "• Take a screenshot of it",
       "• Post the screenshot in the freebie channel",
+      "• Tag the Hay Day Freebies role, so everyone who wants freebies sees it",
     ],
   },
 ];
