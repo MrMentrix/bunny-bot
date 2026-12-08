@@ -11,7 +11,7 @@ const LIMIT = 60; // about 20 expected; far more would mean something is wrong
 
 export async function backfillUnverified(guild) {
   if (fs.existsSync(marker)) return;
-  const members = [...(await guild.members.fetch()).values()];
+  const members = [...guild.members.cache.values()]; // just loaded by checkUnverified
   const missing = members.filter((m) => !m.user.bot && !isEligible(m, ELIGIBLE_ROLE_IDS));
   const isStaff = (m) => m.id === guild.ownerId || m.permissions.any(STAFF);
   const targets = missing.filter((m) => !isStaff(m));
