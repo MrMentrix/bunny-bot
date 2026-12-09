@@ -152,3 +152,63 @@ export function reminderMessages(intro, userIds) {
   if (users.length) messages.push({ content, allowedMentions: { parse: [], users } });
   return messages;
 }
+
+export const LIST_PAGE = 20; // 4 rows of Warn buttons; the 5th row is the Excuse menu
+
+const LISTS = {
+  answer: {
+    title: "No registration answer",
+    intro: "These members didn't answer the registration. Excuse anyone who arranged a break with staff.",
+  },
+  tasks: {
+    title: "No task log image",
+    intro:
+      "These members opted in, but I found no image from them in the task log during the derby. " +
+      "**Please check before warning** (threads, late posts, other farms).",
+  },
+};
+
+// Staff list of one page of possible violations. Only open entries have a button and a menu option.
+export function buildViolationList(hood, start, kind, list, page) {
+  const ids = list.pages[page].ids;
+  const name = (id) => list.members[id].name;
+  const line = (id) => {
+    const { status, by } = list.members[id];
+    if (status === "warned") return `⚠️ ${escapeMarkdown(name(id))}: warned by ${escapeMarkdown(by)}`;
+    if (status === "excused") return `💤 ${escapeMarkdown(name(id))}: excused by ${escapeMarkdown(by)}`;
+    return `⬜ ${escapeMarkdown(name(id))}`;
+  };
+  const part = list.pages.length > 1 ? ` (${page + 1}/${list.pages.length})` : "";
+  const embed = new EmbedBuilder()
+    .setTitle(`${hood.name} | ${LISTS[kind].title}${part}`)
+    .setColor(PANEL_COLOR)
+    .setDescription([`**Derby of** ${stamp(start, "D")}`, LISTS[kind].intro, "", ...ids.map(line)].join("\n").slice(0, 4096));
+
+  const open = ids.filter((id) => !list.members[id].status);
+  const rows = [];
+  for (let i = 0; i < open.length; i += 5) {
+    rows.push(
+      new ActionRowBuilder().addComponents(
+        open.slice(i, i + 5).map((id) =>
+          new ButtonBuilder()
+            .setCustomId(`derby:warn:${hood.key}:${start}:${kind}:${id}`)
+            .setLabel(`Warn ${name(id)}`.slice(0, 80))
+            .setStyle(ButtonStyle.Danger)
+        )
+      )
+    );
+  }
+  if (open.length) {
+    rows.push(
+      new ActionRowBuilder().addComponents(
+        new StringSelectMenuBuilder()
+          .setCustomId(`derby:excuse:${hood.key}:${start}:${kind}:${page}`)
+          .setPlaceholder("Excuse (break arranged with staff)")
+          .setMinValues(1)
+          .setMaxValues(open.length)
+          .addOptions(open.map((id) => ({ label: name(id).slice(0, 100), value: id })))
+      )
+    );
+  }
+  return { embeds: [embed], components: rows, allowedMentions: { parse: [] } };
+}

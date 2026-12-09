@@ -41,3 +41,24 @@ export function updateDerby(guildId, hoodKey, start, change) {
     return derby;
   });
 }
+
+// Violation warnings, kept for good (unlike the derbies).
+export const getWarnings = (guildId, userId) =>
+  (readState().warnings ?? []).filter((w) => w.guildId === guildId && w.userId === userId);
+
+export const getWarning = (id) => (readState().warnings ?? []).find((w) => w.id === id) ?? null;
+
+export function addWarning(warning) {
+  return mutate((state) => {
+    state.warningCount = (state.warningCount ?? 0) + 1;
+    const saved = { id: state.warningCount, ...warning };
+    (state.warnings ??= []).push(saved);
+    return saved;
+  });
+}
+
+export function updateWarnings(ids, change) {
+  mutate((state) => {
+    for (const warning of state.warnings ?? []) if (ids.includes(warning.id)) change(warning);
+  });
+}

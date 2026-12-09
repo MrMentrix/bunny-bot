@@ -6,11 +6,18 @@ export const HOODS = [
     roleId: "1544223386924753006",
     registrationChannel: "creambunnies-registration", // part of the channel name
     rulesChannelId: "1544218002000580648",
+    taskLogChannel: "creambunnies-task-log", // part of the channel name
   },
 ];
 
 export const STAFF_CATEGORY_ID = "1548676088341856396";
 export const UPCOMING_CHANNEL = "upcoming-events"; // part of the channel name
+
+// Existing server roles, found by name. The bot never creates them.
+export const VIOLATIONS = {
+  community: { label: "Community Violation", role: /community.*(violation|warning)/i },
+  derby: { label: "Derby Violation", role: /derby.*(violation|warning)/i },
+};
 
 export const TYPES = {
   normal: "Normal",

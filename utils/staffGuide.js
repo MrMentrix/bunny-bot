@@ -42,6 +42,17 @@ export const SECTIONS = [
     ],
   },
   {
+    title: "⚠️ Violation warnings (staff)",
+    lines: [
+      "Bunny never warns by itself; staff decide.",
+      "In derby-checklist: at derby start a list of members who didn't answer; Monday 08:00 UTC a list of opted-in members with no task log image (check first).",
+      "**Warn** gives the Community Violation role, DMs the member and opens a private ticket. **Excuse** is for breaks arranged with staff.",
+      "`/derby warn member type reason` · manual Community or Derby warning",
+      "`/derby unwarn member` · remove all their warnings and violation roles",
+      "**Remove warning** in the ticket removes that one. Nothing is removed automatically.",
+    ],
+  },
+  {
     title: "✍️ Messages and timers (admins)",
     lines: [
       "`/message send` · `/message edit` · post or edit a message as Bunny",

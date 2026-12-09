@@ -25,6 +25,7 @@ import { startTaskReset } from "./utils/taskReset.js";
 import { sendWebhookOnce } from "./utils/webhookOnce.js";
 import { startSeasons } from "./utils/seasons.js";
 import { startDerbyRegistration } from "./utils/derbyRegistration.js";
+import { startDerbyViolations } from "./utils/derbyViolations.js";
 import { refreshTodo } from "./commands/todo.js";
 import { refreshPanel as refreshBunnyTimePanel } from "./commands/bunnytime.js";
 
@@ -86,6 +87,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   startSeasons(readyClient);
   startTaskReset(readyClient);
   startDerbyRegistration(readyClient);
+  startDerbyViolations(readyClient);
   for (const guild of readyClient.guilds.cache.values()) {
     setTimeout(() => sendWebhookOnce(guild).catch((error) => console.error("Failed to send the one-off webhook post:", error.message)), 20_000);
   }

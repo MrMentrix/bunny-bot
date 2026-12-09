@@ -34,7 +34,7 @@ function serial(task) {
   return result;
 }
 
-const findChannel = (guild, part) =>
+export const findChannel = (guild, part) =>
   guild.channels.cache.find(
     (c) =>
       (c.type === ChannelType.GuildText || c.type === ChannelType.GuildAnnouncement) &&
@@ -114,7 +114,7 @@ async function editRegistration(guild, hood, start, closed) {
 export const refreshRegistration = (guild, hood, start, now = Date.now()) =>
   serial(() => editRegistration(guild, hood, start, now >= start));
 
-async function checklistChannel(guild) {
+export async function checklistChannel(guild) {
   const category = guild.channels.cache.get(STAFF_CATEGORY_ID);
   if (!category) return null;
   let channel =
@@ -164,11 +164,11 @@ async function updateChecklist(guild, hood, start) {
 export const refreshChecklist = (guild, hood, start) => serial(() => updateChecklist(guild, hood, start));
 
 // All members, or null if the list is incomplete and it's worth trying again later.
-async function allMembers(guild, mayRetry) {
+export async function allMembers(guild, mayRetry) {
   try {
     return await guild.members.fetch({ time: 20_000 });
   } catch (error) {
-    console.error("Derby reminder: could not load all members:", error.message);
+    console.error("Derby: could not load all members:", error.message);
     const cache = guild.members.cache;
     return mayRetry && cache.size < guild.memberCount * 0.95 ? null : cache;
   }

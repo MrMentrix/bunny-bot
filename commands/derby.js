@@ -1,4 +1,4 @@
-// /derby (staff) and the buttons, modal and menus of the derby registration.
+// /derby (staff) and the buttons, modal and menus of the derby registration and violation warnings.
 import {
   ActionRowBuilder,
   MessageFlags,
@@ -8,7 +8,7 @@ import {
   TextInputBuilder,
   TextInputStyle,
 } from "discord.js";
-import { HOODS, TYPES } from "../config/derby.js";
+import { HOODS, TYPES, VIOLATIONS } from "../config/derby.js";
 import {
   hoodByKey,
   openRegistration,
@@ -18,13 +18,20 @@ import {
   setType,
 } from "../utils/derbyRegistration.js";
 import { getDerby, updateDerby } from "../utils/derbyStore.js";
+import {
+  handleExcuse,
+  handleRemoveButton,
+  handleWarnButton,
+  manualWarning,
+  unwarnMember,
+} from "../utils/derbyViolations.js";
 import { nextStart, stamp } from "../utils/derbyViews.js";
 
 const MAX_FARMS = 10;
 
 export const data = new SlashCommandBuilder()
   .setName("derby")
-  .setDescription("Derby registration (staff)")
+  .setDescription("Derby registration and violations (staff)")
   .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
   .addSubcommand((sub) =>
     sub
@@ -39,13 +46,39 @@ export const data = new SlashCommandBuilder()
       )
       .addAttachmentOption((o) => o.setName("photo").setDescription("Picture for upcoming events"))
   )
-  .addSubcommand((sub) => sub.setName("open").setDescription("Post the registration for the next derby now"));
+  .addSubcommand((sub) => sub.setName("open").setDescription("Post the registration for the next derby now"))
+  .addSubcommand((sub) =>
+    sub
+      .setName("warn")
+      .setDescription("Give a member a violation warning")
+      .addUserOption((o) => o.setName("member").setDescription("Who to warn").setRequired(true))
+      .addStringOption((o) =>
+        o
+          .setName("type")
+          .setDescription("Kind of violation")
+          .setRequired(true)
+          .addChoices(...Object.keys(VIOLATIONS).map((value) => ({ name: value === "derby" ? "Derby" : "Community", value })))
+      )
+      .addStringOption((o) =>
+        o.setName("reason").setDescription("Reason (the member sees it)").setRequired(true).setMaxLength(500)
+      )
+  )
+  .addSubcommand((sub) =>
+    sub
+      .setName("unwarn")
+      .setDescription("Remove a member's violation warnings and roles")
+      .addUserOption((o) => o.setName("member").setDescription("Whose warnings to remove").setRequired(true))
+  );
 
 export async function execute(interaction) {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const { guild } = interaction;
 
-  if (interaction.options.getSubcommand() === "open") {
+  const subcommand = interaction.options.getSubcommand();
+  if (subcommand === "warn") return manualWarning(interaction);
+  if (subcommand === "unwarn") return unwarnMember(interaction);
+
+  if (subcommand === "open") {
     const start = nextStart(Date.now());
     const lines = [];
     for (const hood of HOODS) {
@@ -126,9 +159,12 @@ async function handleVerify(interaction) {
 
 export async function handleSelect(interaction) {
   if (interaction.customId.startsWith("derby:verify:")) await handleVerify(interaction);
+  if (interaction.customId.startsWith("derby:excuse:")) await handleExcuse(interaction);
 }
 
 export async function handleButton(interaction) {
+  if (interaction.customId.startsWith("derby:warn:")) return handleWarnButton(interaction);
+  if (interaction.customId.startsWith("derby:unwarn:")) return handleRemoveButton(interaction);
   const target = answerable(interaction);
   if (target.error) return reply(interaction, target.error);
   const action = interaction.customId.split(":")[1];

@@ -41,6 +41,18 @@ export const TICKET_TYPES = {
     logSetting: "ticket-log",
     autoMessageKey: "join-our-staff",
   },
+  // Opened by the bot when staff warn a member; not on the ticket panel.
+  violation: {
+    label: "Violation Warning",
+    channelPrefix: "violation",
+    nameChannelAfterUser: true,
+    prefixUserName: true,
+    hidden: true,
+    staffOnlyClose: true,
+    ownCategory: { setting: "support-tickets-category", name: "・ 𝑺𝑼𝑷𝑷𝑶𝑹𝑻 𝑻𝑰𝑪𝑲𝑬𝑻𝑺 ・" },
+    staffRoleSettings: ["supporter-role", "moderator-role"],
+    logSetting: "ticket-log",
+  },
   giveaway: {
     label: "Giveaway",
     channelPrefix: "giveaway",

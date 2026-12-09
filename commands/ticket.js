@@ -92,7 +92,7 @@ export function buildPanelMessages(avatarUrl) {
   }));
 
   // Types without their own section yet share one message.
-  const others = Object.keys(TICKET_TYPES).filter((key) => !PANEL_SECTIONS[key]);
+  const others = Object.keys(TICKET_TYPES).filter((key) => !PANEL_SECTIONS[key] && !TICKET_TYPES[key].hidden);
   if (others.length) {
     sections.push({
       embeds: [new EmbedBuilder().setTitle("Need help with something else?").setDescription("Select an option below to open a ticket.").setColor(PANEL_COLOR)],
@@ -372,6 +372,39 @@ async function ownCategoryFor(guild, { setting, name }) {
   return category;
 }
 
+// Creates the private channel of a ticket for `user` and the type's staff roles, and records it.
+export async function openTicketChannel(guild, typeKey, user, category) {
+  const ticketType = TICKET_TYPES[typeKey];
+  const parent = ticketType.ownCategory ? await ownCategoryFor(guild, ticketType.ownCategory) : category;
+  const access = [
+    PermissionsBitField.Flags.ViewChannel,
+    PermissionsBitField.Flags.SendMessages,
+    PermissionsBitField.Flags.ReadMessageHistory,
+  ];
+  const permissionOverwrites = [
+    { id: guild.roles.everyone.id, deny: [PermissionsBitField.Flags.ViewChannel] },
+    { id: user.id, allow: access },
+    { id: guild.client.user.id, allow: [...access, PermissionsBitField.Flags.ManageChannels] },
+    ...roleIdsFor(getGuildConfig(guild.id), ticketType.staffRoleSettings).map((roleId) => ({ id: roleId, allow: access })),
+  ];
+
+  const number = nextTicketNumber(guild.id, ticketType.channelPrefix);
+  const numberedName = `${ticketType.channelPrefix}-${String(number).padStart(6, "0")}`;
+  const userName = ticketType.nameChannelAfterUser ? usernameToChannelName(user.username) : null;
+  const channelName = userName
+    ? ticketType.prefixUserName
+      ? `${ticketType.channelPrefix}-${userName}`.slice(0, 100)
+      : userName
+    : numberedName;
+
+  const channel = await guild.channels.create({ name: channelName, type: ChannelType.GuildText, parent: parent.id, permissionOverwrites });
+  createTicket(channel.id, { guildId: guild.id, type: typeKey, creatorId: user.id, createdAt: Date.now() });
+  return channel;
+}
+
+export const closeTicketButton = () =>
+  new ButtonBuilder().setCustomId("ticket:close").setLabel("Close Ticket").setStyle(ButtonStyle.Danger);
+
 async function handleCreate(interaction, typeKey, answers) {
   const ticketType = TICKET_TYPES[typeKey];
   const guildConfig = getGuildConfig(interaction.guildId);
@@ -387,65 +420,13 @@ async function handleCreate(interaction, typeKey, answers) {
     return;
   }
 
-  const staffRoleIds = roleIdsFor(guildConfig, ticketType.staffRoleSettings);
   const pingRoleIds = roleIdsFor(guildConfig, ticketType.pingRoleSettings);
 
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
-  if (ticketType.ownCategory) category = await ownCategoryFor(interaction.guild, ticketType.ownCategory);
+  const ticketChannel = await openTicketChannel(interaction.guild, typeKey, interaction.user, category);
 
-  const permissionOverwrites = [
-    { id: interaction.guild.roles.everyone.id, deny: [PermissionsBitField.Flags.ViewChannel] },
-    {
-      id: interaction.user.id,
-      allow: [
-        PermissionsBitField.Flags.ViewChannel,
-        PermissionsBitField.Flags.SendMessages,
-        PermissionsBitField.Flags.ReadMessageHistory,
-      ],
-    },
-    {
-      id: interaction.client.user.id,
-      allow: [
-        PermissionsBitField.Flags.ViewChannel,
-        PermissionsBitField.Flags.SendMessages,
-        PermissionsBitField.Flags.ManageChannels,
-        PermissionsBitField.Flags.ReadMessageHistory,
-      ],
-    },
-    ...staffRoleIds.map((roleId) => ({
-      id: roleId,
-      allow: [
-        PermissionsBitField.Flags.ViewChannel,
-        PermissionsBitField.Flags.SendMessages,
-        PermissionsBitField.Flags.ReadMessageHistory,
-      ],
-    })),
-  ];
-
-  const number = nextTicketNumber(interaction.guildId, ticketType.channelPrefix);
-  const numberedName = `${ticketType.channelPrefix}-${String(number).padStart(6, "0")}`;
-  const channelName = ticketType.nameChannelAfterUser
-    ? usernameToChannelName(interaction.user.username) ?? numberedName
-    : numberedName;
-
-  const ticketChannel = await interaction.guild.channels.create({
-    name: channelName,
-    type: ChannelType.GuildText,
-    parent: category.id,
-    permissionOverwrites,
-  });
-
-  createTicket(ticketChannel.id, {
-    guildId: interaction.guildId,
-    type: typeKey,
-    creatorId: interaction.user.id,
-    createdAt: Date.now(),
-  });
-
-  const closeRow = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId("ticket:close").setLabel("Close Ticket").setStyle(ButtonStyle.Danger)
-  );
+  const closeRow = new ActionRowBuilder().addComponents(closeTicketButton());
 
   const pingContent = pingRoleIds.map((id) => `<@&${id}>`).join(" ");
   const intro = `${pingContent} — new **${ticketType.label}** ${answers ? "" : "ticket "}from ${interaction.user}.`;
@@ -468,10 +449,10 @@ async function handleCreate(interaction, typeKey, answers) {
 }
 
 async function canClose(interaction, ticket) {
-  if (interaction.user.id === ticket.creatorId) return true;
+  const ticketType = TICKET_TYPES[ticket.type];
+  if (interaction.user.id === ticket.creatorId && !ticketType.staffOnlyClose) return true;
   if (interaction.member.permissions.has(PermissionFlagsBits.Administrator)) return true;
 
-  const ticketType = TICKET_TYPES[ticket.type];
   const guildConfig = getGuildConfig(interaction.guildId);
   const staffRoleIds = roleIdsFor(guildConfig, ticketType.staffRoleSettings);
 
