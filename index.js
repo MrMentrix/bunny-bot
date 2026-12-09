@@ -22,6 +22,7 @@ import { setupSuggestions } from "./commands/suggest.js";
 import { setupStaffGuide } from "./utils/staffGuide.js";
 import { setupStaffDuties } from "./utils/staffDuties.js";
 import { startTaskReset } from "./utils/taskReset.js";
+import { sendFreebieOnce } from "./utils/freebieOnce.js";
 import { startSeasons } from "./utils/seasons.js";
 import { refreshTodo } from "./commands/todo.js";
 import { refreshPanel as refreshBunnyTimePanel } from "./commands/bunnytime.js";
@@ -83,6 +84,9 @@ client.once(Events.ClientReady, async (readyClient) => {
   startBirthdays(readyClient);
   startSeasons(readyClient);
   startTaskReset(readyClient);
+  for (const guild of readyClient.guilds.cache.values()) {
+    setTimeout(() => sendFreebieOnce(guild).catch((error) => console.error("Failed to post the freebie:", error.message)), 20_000);
+  }
   for (const guild of readyClient.guilds.cache.values()) {
     refreshTodo(guild).catch((error) => console.error("Failed to set up the to-do list:", error.message));
   }
