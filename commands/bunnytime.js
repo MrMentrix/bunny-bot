@@ -31,7 +31,7 @@ async function findOrCreateRole(guild, neighbourhood) {
   const roles = await guild.roles.fetch();
   return (
     roles.find((role) => role.name === roleName(neighbourhood)) ??
-    guild.roles.create({ name: roleName(neighbourhood), permissions: [], reason: "Bunny time notifications" })
+    guild.roles.create({ name: roleName(neighbourhood), permissions: [], mentionable: true, reason: "Bunny time notifications" })
   );
 }
 
@@ -59,6 +59,17 @@ export function buildPanel() {
 
 // Brings an already posted panel up to date.
 export async function refreshPanel(client) {
+  // Members must be able to tag these roles, so make sure every one is mentionable.
+  for (const guild of client.guilds.cache.values()) {
+    const roles = await guild.roles.fetch();
+    for (const neighbourhood of NEIGHBOURHOODS) {
+      const role = roles.find((r) => r.name === roleName(neighbourhood));
+      if (role && !role.mentionable) {
+        await role.setMentionable(true, "Members can tag bunny time roles");
+        console.log(`Made ${role.name} mentionable.`);
+      }
+    }
+  }
   const channel = await client.channels.fetch(APPLY_ROLES_ID);
   const messages = await channel.messages.fetch({ limit: 50 });
   for (const message of messages.values()) {
