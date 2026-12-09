@@ -33,6 +33,15 @@ export const SECTIONS = [
     ],
   },
   {
+    title: "🏇 Derby registration (staff)",
+    lines: [
+      "`/derby set type photo` · type of the upcoming derby; the photo goes to upcoming events",
+      "`/derby open` · post the registration for the next derby now",
+      "Opens by itself Saturday 11:30 UTC, closes Tuesday 08:00 UTC. Reminders 24h and 3h before.",
+      "Tick farms you've checked in-game in the derby-checklist channel.",
+    ],
+  },
+  {
     title: "✍️ Messages and timers (admins)",
     lines: [
       "`/message send` · `/message edit` · post or edit a message as Bunny",
