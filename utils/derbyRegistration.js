@@ -1,6 +1,6 @@
 // Derby registration: posting, reminders, closing and the staff checklist.
 import { ChannelType, PermissionFlagsBits } from "discord.js";
-import { HOODS, STAFF_CATEGORY_ID, TYPES, UPCOMING_CHANNEL } from "../config/derby.js";
+import { HOODS, STAFF_CATEGORY_ID, startNote, TYPES, UPCOMING_CHANNEL } from "../config/derby.js";
 import { derbyKey, getDerby, mutate, readState, updateDerby } from "./derbyStore.js";
 import {
   buildChecklist,
@@ -193,7 +193,8 @@ async function sendReminder(guild, hood, derby, reminder, now) {
   const { hook, as } = await grandMaster(guild, channel);
   const intro =
     `⏰ **Derby registration closes ${stamp(derby.start, "R")}!** ` +
-    `Please [answer here](${messageUrl(guild.id, derby.post)}), even if you're sitting out.`;
+    `Please [answer here](${messageUrl(guild.id, derby.post)}), even if you're opting out.\n` +
+    startNote(typeFor(derby.start));
   mark(now); // before sending, so a restart never pings twice
   let sent = 0;
   try {
@@ -272,11 +273,12 @@ export async function postDerbyPhoto(guild, type, start, photo) {
   const channel = findChannel(guild, UPCOMING_CHANNEL);
   if (!channel) throw new Error(`No channel with "${UPCOMING_CHANNEL}" in its name.`);
   const { hook, as } = await styledWebhook(guild, channel, /alfred/i, "Alfred");
+  const role = guild.roles.cache.find((r) => /upcoming\s*events/i.test(r.name));
   await hook.send({
     ...as,
-    content: `**Next derby: ${TYPES[type]}** · starts ${stamp(start)}`,
+    content: `${role ? `<@&${role.id}> ` : ""}**Next derby: ${TYPES[type]}** · starts ${stamp(start)}`,
     files: [{ attachment: photo.url, name: photo.name }],
-    allowedMentions: { parse: [] },
+    allowedMentions: { parse: [], roles: role ? [role.id] : [] },
   });
   return channel;
 }

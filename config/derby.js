@@ -22,9 +22,16 @@ export const TYPES = {
   relax: "Relax",
 };
 
+// When tasks may be taken. Only a chill derby has no delayed start.
+export const startNote = (type) => {
+  if (type === "chill") return "🐇 **Chill derby:** no delayed start, take a task as soon as it's bunny time.";
+  if (!type) return "⚠️ **Don't take any tasks when the derby starts**, unless it's a chill derby.";
+  return "⚠️ **Don't take any tasks when the derby starts!** Wait for the official start announcement (14-hour delayed start).";
+};
+
 export const goalFor = (type) => {
   if (!type) return "to be announced";
   if (type === "power") return "12 tasks / 3,840 points";
-  if (type === "chill") return "5 daily tasks, no 14-hour delayed start";
+  if (type === "chill") return "5 daily tasks";
   return "6 tasks / 1,920 points";
 };

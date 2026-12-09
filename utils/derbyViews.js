@@ -7,7 +7,7 @@ import {
   StringSelectMenuBuilder,
   escapeMarkdown,
 } from "discord.js";
-import { goalFor, TYPES } from "../config/derby.js";
+import { goalFor, startNote, TYPES } from "../config/derby.js";
 import { PANEL_COLOR } from "../config/theme.js";
 
 export const HOUR = 60 * 60 * 1000;
@@ -71,20 +71,22 @@ export function buildRegistration(hood, derby, type, closed = false) {
         `**Goal:** ${goalFor(type)}`,
         `**Rules:** <#${hood.rulesChannelId}>`,
         "",
+        startNote(type),
+        "",
         closed ? "**Registration is closed.**" : "**Please answer even if you're sitting out!**",
       ].join("\n")
     )
     .addFields(
-      ...listFields(`✅ Playing (${players} players, ${playing.length} farms)`, playing.map((e) => escapeMarkdown(e.farm)), 3500),
-      ...listFields(`💤 Not playing (${out.length})`, out.map((e) => escapeMarkdown(e.farm)), 1500)
+      ...listFields(`✅ Opted in (${players} players, ${playing.length} farms)`, playing.map((e) => escapeMarkdown(e.farm)), 3500),
+      ...listFields(`💤 Opted out (${out.length})`, out.map((e) => escapeMarkdown(e.farm)), 1500)
     );
 
   const button = (action, label, style) =>
     new ButtonBuilder().setCustomId(`derby:${action}:${hood.key}:${derby.start}`).setLabel(label).setStyle(style).setDisabled(closed);
   const row = new ActionRowBuilder().addComponents(
-    button("join", "Join", ButtonStyle.Success),
+    button("join", "Opt in", ButtonStyle.Success),
     button("multi", "Multiple farms", ButtonStyle.Primary),
-    button("out", "Not playing", ButtonStyle.Secondary)
+    button("out", "Opt out", ButtonStyle.Secondary)
   );
   return { embeds: [embed], components: [row] };
 }
@@ -104,8 +106,8 @@ export function buildChecklist(hood, derby, type, missing) {
         `Verified in-game: ${all.filter((e) => verified.has(e.key)).length}/${all.length}`
     )
     .addFields(
-      ...listFields(`Playing (${playing.length} farms)`, playing.map(line), 2600),
-      ...listFields(`Not playing (${out.length})`, out.map(line), 1300),
+      ...listFields(`Opted in (${playing.length} farms)`, playing.map(line), 2600),
+      ...listFields(`Opted out (${out.length})`, out.map(line), 1300),
       ...listFields(`No answer yet (${missing.length})`, missing.map((name) => escapeMarkdown(name)), 1300)
     );
 
@@ -123,7 +125,7 @@ export function buildChecklist(hood, derby, type, missing) {
         part.map((e) => ({
           label: e.farm.slice(0, 100),
           value: e.key,
-          description: e.playing ? "Playing" : "Not playing",
+          description: e.playing ? "Opted in" : "Opted out",
           default: verified.has(e.key),
         }))
       );

@@ -134,8 +134,8 @@ export async function handleButton(interaction) {
   const action = interaction.customId.split(":")[1];
   const name = interaction.member.displayName;
 
-  if (action === "join") return saveAnswer(interaction, target, "in", [name], `You're in as **${name}** ✅`);
-  if (action === "out") return saveAnswer(interaction, target, "out", [], "Noted, you're sitting this derby out 💤");
+  if (action === "join") return saveAnswer(interaction, target, "in", [name], `You're opted in as **${name}** ✅`);
+  if (action === "out") return saveAnswer(interaction, target, "out", [], "You're opted out of this derby 💤");
 
   const previous = target.derby.answers[interaction.user.id];
   const input = new TextInputBuilder()
