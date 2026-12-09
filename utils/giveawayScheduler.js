@@ -49,7 +49,7 @@ export function buildGiveawayEmbed(giveaway, thumbnailUrl) {
   }
   return new EmbedBuilder()
     .setTitle(giveaway.prize)
-    .setDescription(lines.join("\n"))
+    .setDescription([...(giveaway.message ? [giveaway.message, ""] : []), ...lines].join("\n"))
     .setThumbnail(thumbnailUrl)
     .setColor(PANEL_COLOR);
 }

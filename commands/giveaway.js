@@ -66,6 +66,7 @@ function mayManage(interaction) {
 
 function buildStartForm() {
   const prize = new TextInputBuilder().setCustomId("prize").setStyle(TextInputStyle.Short).setMaxLength(256).setRequired(true);
+  const message = new TextInputBuilder().setCustomId("message").setStyle(TextInputStyle.Paragraph).setMaxLength(1000).setRequired(false);
   const select = (customId, options) => new StringSelectMenuBuilder().setCustomId(customId).setRequired(true).addOptions(options);
   const labelled = (label) => new LabelBuilder().setLabel(label);
 
@@ -85,7 +86,8 @@ function buildStartForm() {
           .setMinValues(1)
           .setMaxValues(ENTRY_ROLES.length)
           .setPlaceholder("Choose one or several")
-      )
+      ),
+      labelled("Message (optional)").setTextInputComponent(message)
     );
 }
 
@@ -123,10 +125,11 @@ export async function handleModalSubmit(interaction) {
   const duration = DURATIONS.find((d) => d.value === interaction.fields.getStringSelectValues("duration")[0]);
   const winnerCount = Number(interaction.fields.getStringSelectValues("winners")[0]);
   const roleIds = [...interaction.fields.getStringSelectValues("participants")];
+  const message = interaction.fields.getTextInputValue("message").trim();
   if (!prize) return interaction.reply(ephemeral("Please enter a prize."));
 
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-  await postGiveaway(interaction, { prize, duration: duration.ms, winnerCount }, roleIds);
+  await postGiveaway(interaction, { prize, message, duration: duration.ms, winnerCount }, roleIds);
 }
 
 // Posts the giveaway; the interaction must already be deferred.
@@ -142,6 +145,7 @@ async function postGiveaway(interaction, setup, roleIds) {
     channelId: channel.id,
     hostId: interaction.user.id,
     prize: setup.prize,
+    message: setup.message || undefined,
     roleIds,
     winnerCount: setup.winnerCount,
     endsAt: Date.now() + setup.duration,
