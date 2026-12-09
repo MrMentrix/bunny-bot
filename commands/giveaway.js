@@ -17,7 +17,9 @@ import {
   buildGiveawayButtons,
   endGiveaway,
   rerollGiveaway,
+  tradeAction,
 } from "../utils/giveawayScheduler.js";
+import { refusal } from "../utils/giveawayTrade.js";
 
 const ALLOWED_USER_IDS = ["1229714525859872778"];
 const ALLOWED_ROLE_IDS = [];
@@ -45,7 +47,13 @@ export const data = new SlashCommandBuilder()
   .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
   .addSubcommand((sub) => sub.setName("start").setDescription("Start a giveaway (opens a form)"))
   .addSubcommand((sub) => sub.setName("end").setDescription("End a giveaway now").addStringOption(messageIdOption))
-  .addSubcommand((sub) => sub.setName("reroll").setDescription("Draw one new winner").addStringOption(messageIdOption));
+  .addSubcommand((sub) =>
+    sub
+      .setName("reroll")
+      .setDescription("Draw one new winner")
+      .addStringOption(messageIdOption)
+      .addUserOption((option) => option.setName("winner").setDescription("The winner who is being replaced"))
+  );
 
 const ephemeral = (content) => ({ content, flags: MessageFlags.Ephemeral, allowedMentions: NO_PINGS });
 
@@ -81,8 +89,35 @@ function buildStartForm() {
     );
 }
 
+const TRADE_REPLIES = {
+  sent: "Marked as sent. The winner can now confirm.",
+  got: "Thank you! The trade is completed.",
+  missing: "Noted. Staff can see what is missing in their log.",
+};
+
+// Runs a trade card button; permissions are checked in tradeAction.
+async function runTradeAction(interaction, action, messageId, text) {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const reason = await tradeAction(interaction.client, messageId, interaction.channelId, interaction.user.id, action, text);
+  await interaction.editReply({ content: reason ?? TRADE_REPLIES[action], allowedMentions: NO_PINGS });
+}
+
+function buildMissingForm(messageId) {
+  const text = new TextInputBuilder().setCustomId("text").setStyle(TextInputStyle.Paragraph).setMaxLength(500).setRequired(true);
+  return new ModalBuilder()
+    .setCustomId(`giveaway:missing:${messageId}`)
+    .setTitle("Something's missing")
+    .addLabelComponents(new LabelBuilder().setLabel("What is missing?").setTextInputComponent(text));
+}
+
 export async function handleModalSubmit(interaction) {
-  if (interaction.customId !== "giveaway:form" || !mayManage(interaction)) return;
+  const [, form, messageId] = interaction.customId.split(":");
+  if (form === "missing") {
+    const text = interaction.fields.getTextInputValue("text").trim();
+    if (!text) return interaction.reply(ephemeral("Please say what is missing."));
+    return runTradeAction(interaction, "missing", messageId, text);
+  }
+  if (form !== "form" || !mayManage(interaction)) return;
 
   const prize = interaction.fields.getTextInputValue("prize").trim();
   const duration = DURATIONS.find((d) => d.value === interaction.fields.getStringSelectValues("duration")[0]);
@@ -141,6 +176,7 @@ const REROLL_REPLIES = {
   gone: END_REPLIES.gone,
   "not-ended": "That giveaway hasn't ended yet.",
   "no-eligible": "There are no other eligible entries to draw from.",
+  "no-claim": "That member has no open prize in this giveaway.",
 };
 
 export async function execute(interaction) {
@@ -160,8 +196,10 @@ export async function execute(interaction) {
   if (subcommand === "end") {
     content = END_REPLIES[await endGiveaway(interaction.client, messageId)];
   } else {
-    const { result, winnerId } = await rerollGiveaway(interaction.client, messageId);
-    content = result === "rerolled" ? `New winner: <@${winnerId}>` : REROLL_REPLIES[result];
+    const winner = interaction.options.getUser("winner")?.id;
+    const { result, winnerId, replacedId } = await rerollGiveaway(interaction.client, messageId, winner);
+    const replaced = replacedId ? ` (replaces <@${replacedId}>)` : " (no earlier claim was closed)";
+    content = result === "rerolled" ? `New winner: <@${winnerId}>${replaced}` : REROLL_REPLIES[result];
   }
   await interaction.editReply({ content, allowedMentions: NO_PINGS });
 }
@@ -174,7 +212,14 @@ function participantList(entries) {
 }
 
 export async function handleButton(interaction) {
-  const [, action] = interaction.customId.split(":");
+  const [, action, claimGiveawayId] = interaction.customId.split(":");
+  if (action in TRADE_REPLIES) {
+    if (action !== "missing") return runTradeAction(interaction, action, claimGiveawayId);
+    const giveaway = getGiveaway(claimGiveawayId);
+    const claim = giveaway?.claims?.find((c) => c.threadId === interaction.channelId);
+    const reason = refusal(action, giveaway, claim, interaction.user.id);
+    return reason ? interaction.reply(ephemeral(reason)) : interaction.showModal(buildMissingForm(claimGiveawayId));
+  }
   const messageId = interaction.message.id;
   const giveaway = getGiveaway(messageId);
   if (!giveaway) return interaction.reply(ephemeral("This giveaway no longer exists."));

@@ -2,7 +2,8 @@
 import { randomInt } from "node:crypto";
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder } from "discord.js";
 import { PANEL_COLOR } from "../config/theme.js";
-import { getAllGiveaways, getGiveaway, saveGiveaway } from "./giveawayStore.js";
+import { getAllGiveaways, getGiveaway, saveGiveaway, withLock } from "./giveawayStore.js";
+import { applyAction, needsTradeWork, newTrade, noteReply, refusal, runTradeWork, syncClaim } from "./giveawayTrade.js";
 
 // Members need at least one of these roles to enter and to win.
 // A giveaway can be limited to some of them.
@@ -91,17 +92,6 @@ export async function drawWinners(guild, userIds, count, roleIds) {
   return winners;
 }
 
-// One end/reroll at a time per giveaway.
-const queues = new Map();
-function withLock(messageId, task) {
-  const result = (queues.get(messageId) ?? Promise.resolve()).then(task);
-  const tail = result.catch(() => {}).then(() => {
-    if (queues.get(messageId) === tail) queues.delete(messageId);
-  });
-  queues.set(messageId, tail);
-  return result;
-}
-
 async function fetchPost(client, giveaway, messageId) {
   const channel = await client.channels.fetch(giveaway.channelId);
   const message = await channel.messages.fetch({ message: messageId, force: true });
@@ -163,9 +153,11 @@ async function openClaimThreads(client, messageId, giveaway, channel) {
         nonce: `${thread.id}c`.slice(-25),
         enforceNonce: true,
       });
-      giveaway.claims = [...(giveaway.claims ?? []), { threadId: thread.id, winnerId, dueAt: Date.now() + CLAIM_DEADLINE_MS }];
+      const claim = { threadId: thread.id, winnerId, dueAt: Date.now() + CLAIM_DEADLINE_MS, trade: newTrade() };
+      giveaway.claims = [...(giveaway.claims ?? []), claim];
       giveaway.pendingClaims = giveaway.pendingClaims.filter((other) => other !== pending);
       saveGiveaway(messageId, giveaway);
+      await syncClaim(client, messageId, giveaway, claim);
     } catch (error) {
       console.error(`Failed to open a claim thread for ${winnerId}:`, error.message);
     }
@@ -228,8 +220,58 @@ export function endGiveaway(client, messageId) {
   });
 }
 
-// Draws one additional winner. Resolves to { result, winnerId }.
-export function rerollGiveaway(client, messageId) {
+const isCompleted = (giveaway, winnerId) =>
+  giveaway.claims?.some((claim) => claim.winnerId === winnerId && claim.trade?.completedAt);
+
+// Winners whose prize is still open and who haven't been replaced.
+const openWinners = (giveaway) =>
+  [...giveaway.winners, ...(giveaway.rerolled ?? [])].filter(
+    (id) => !giveaway.replaced?.includes(id) && !isCompleted(giveaway, id)
+  );
+
+// Whom a reroll replaces when the host didn't say: the only open winner, or the only one who didn't collect.
+function guessReplaced(giveaway) {
+  const open = openWinners(giveaway);
+  if (open.length === 1) return open[0];
+  const idle = open.filter((id) => giveaway.claims?.some((claim) => claim.winnerId === id && claim.trade?.notCollected));
+  return idle.length === 1 ? idle[0] : undefined;
+}
+
+// Stops all reminders for a replaced winner and updates their card.
+async function closeClaims(client, messageId, giveaway, winnerId) {
+  giveaway.replaced = [...(giveaway.replaced ?? []), winnerId];
+  giveaway.pendingClaims = (giveaway.pendingClaims ?? []).filter((pending) => pending.winnerId !== winnerId);
+  const claims = (giveaway.claims ?? []).filter((claim) => claim.winnerId === winnerId);
+  for (const claim of claims) {
+    claim.done = true;
+    if (claim.trade) Object.assign(claim.trade, { rerolledAt: Date.now(), dirty: true });
+  }
+  saveGiveaway(messageId, giveaway);
+  for (const claim of claims) if (claim.trade) await syncClaim(client, messageId, giveaway, claim);
+}
+
+// A button on a trade status card. Resolves to the reason it was refused, or null.
+export function tradeAction(client, messageId, threadId, userId, action, text) {
+  return withLock(messageId, async () => {
+    const giveaway = getGiveaway(messageId);
+    const claim = giveaway?.claims?.find((c) => c.threadId === threadId);
+    const reason = refusal(action, giveaway, claim, userId);
+    if (reason) return reason;
+    applyAction(action, claim, text);
+    await syncClaim(client, messageId, giveaway, claim);
+    return null;
+  });
+}
+
+export function checkTrades(client, messageId) {
+  return withLock(messageId, async () => {
+    const giveaway = getGiveaway(messageId);
+    for (const claim of giveaway?.claims ?? []) await runTradeWork(client, messageId, giveaway, claim);
+  });
+}
+
+// Draws one additional winner, replacing `replacedId` if given. Resolves to { result, winnerId, replacedId }.
+export function rerollGiveaway(client, messageId, replacedId) {
   return withLock(messageId, async () => {
     const giveaway = getGiveaway(messageId);
     if (!giveaway) return { result: "not-found" };
@@ -237,6 +279,8 @@ export function rerollGiveaway(client, messageId) {
 
     const rerolled = giveaway.rerolled ?? [];
     const previous = new Set([...giveaway.winners, ...rerolled]);
+    if (replacedId && !openWinners(giveaway).includes(replacedId)) return { result: "no-claim" };
+    const replaced = replacedId ?? guessReplaced(giveaway);
     try {
       const { channel, message } = await fetchPost(client, giveaway, messageId);
       const [winnerId] = await drawWinners(channel.guild, giveaway.entries.filter((id) => !previous.has(id)), 1, giveaway.roleIds);
@@ -247,11 +291,12 @@ export function rerollGiveaway(client, messageId) {
       giveaway.rerolled = [...rerolled, winnerId];
       queueClaims(giveaway, sent.id, [winnerId]);
       saveGiveaway(messageId, giveaway);
+      if (replaced) await closeClaims(client, messageId, giveaway, replaced);
       await openClaimThreads(client, messageId, giveaway, channel);
       await message.edit(buildGiveawayMessage(client, giveaway)).catch((error) => {
         console.error(`Failed to update giveaway ${messageId}:`, error.message);
       });
-      return { result: "rerolled", winnerId };
+      return { result: "rerolled", winnerId, replacedId: replaced };
     } catch (error) {
       if (isGone(error)) return { result: "gone" };
       throw error;
@@ -268,12 +313,14 @@ export function checkClaims(client, messageId) {
       try {
         const thread = await client.channels.fetch(claim.threadId);
         const messages = await thread.messages.fetch({ limit: 100 });
-        const replied = [...messages.values()].some((m) => m.author.id === claim.winnerId);
+        // Pressing a winner button counts as a reply too.
+        const replied = noteReply(claim, messages) || Boolean(claim.trade?.repliedAt);
         if (!replied) {
           await thread.send({
             content: `<@${giveaway.hostId}> the winner has not replied within 24 hours. To draw a new winner: \`/giveaway reroll message_id:${messageId}\``,
             allowedMentions: { parse: [], users: [giveaway.hostId] },
           });
+          if (claim.trade) Object.assign(claim.trade, { notCollected: true, dirty: true });
         }
       } catch (error) {
         if (!UNKNOWN_THREAD_CODES.includes(error.code)) {
@@ -295,6 +342,7 @@ export async function checkGiveaways(client) {
   const now = Date.now();
   for (const [messageId, giveaway] of Object.entries(getAllGiveaways())) {
     if (giveaway.claims?.some((claim) => !claim.done && claim.dueAt <= now)) await checkClaims(client, messageId);
+    if (giveaway.claims?.some((claim) => needsTradeWork(messageId, giveaway, claim, now))) await checkTrades(client, messageId);
     if (giveaway.pendingClaims?.length && !(retries.get(`claim:${messageId}`)?.nextAt > now)) {
       const key = `claim:${messageId}`;
       try {

@@ -41,3 +41,14 @@ export function saveGiveaway(messageId, giveaway) {
   all[messageId] = giveaway;
   writeAll(all);
 }
+
+// One change at a time per giveaway.
+const queues = new Map();
+export function withLock(messageId, task) {
+  const result = (queues.get(messageId) ?? Promise.resolve()).then(task);
+  const tail = result.catch(() => {}).then(() => {
+    if (queues.get(messageId) === tail) queues.delete(messageId);
+  });
+  queues.set(messageId, tail);
+  return result;
+}

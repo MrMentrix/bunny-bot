@@ -28,8 +28,11 @@ export const SECTIONS = [
     lines: [
       "`/giveaway start` · form: prize, duration (up to 72h), winners (up to 5), who can enter",
       "`/giveaway end message_id` · end it now",
-      "`/giveaway reroll message_id` · draw one new winner",
+      "`/giveaway reroll message_id winner` · draw one new winner; `winner` is the one being replaced",
       "Winners get a claim thread. No reply in 24h: the host is reminded to reroll.",
+      "Trade card in the thread: host presses **Items sent**; only the winner can press **I got everything** or **Something's missing**.",
+      "Not sent 24h after the winner replied: host reminded (48h: noted in the log). Not confirmed 24h after sending: winner reminded (48h: host told to reroll).",
+      "Staff can follow every winner in the giveaway-log channel.",
     ],
   },
   {

@@ -10,6 +10,7 @@ import { getNeighborhood } from "./utils/neighborhoodStore.js";
 import { handleThreadsOnlyMessage } from "./utils/threadsOnly.js";
 import { startRoleCounters } from "./utils/roleCounters.js";
 import { startGiveawayScheduler } from "./utils/giveawayScheduler.js";
+import { setupGiveawayLog } from "./utils/giveawayTrade.js";
 import { whitenZoneRoles } from "./commands/timezone.js";
 import { whitenTopicRoles } from "./commands/notifications.js";
 import { handleMemberJoin } from "./utils/welcome.js";
@@ -104,6 +105,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   }
   for (const guild of readyClient.guilds.cache.values()) {
     setupStaffGuide(guild).catch((error) => console.error("Failed to set up the staff guide:", error.message));
+    setupGiveawayLog(guild).catch((error) => console.error("Failed to set up the giveaway log:", error.message));
     setupStaffDuties(guild).catch((error) => console.error("Failed to set up the staff duties:", error.message));
   }
   for (const guild of readyClient.guilds.cache.values()) {

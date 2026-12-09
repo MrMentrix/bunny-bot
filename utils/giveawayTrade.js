@@ -1,0 +1,270 @@
+// Trade status of a prize claim: the card in the claim thread, the staff log and the reminders.
+// State lives in claim.trade inside the giveaway store; claims from before have none and are left alone.
+// Functions that take a giveaway must run inside withLock(messageId).
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder, PermissionFlagsBits } from "discord.js";
+import { PANEL_COLOR } from "../config/theme.js";
+import { saveGiveaway } from "./giveawayStore.js";
+
+const STAFF_CATEGORY_ID = "1548676088341856396";
+const LOG_CHANNEL_NAME = "giveaway-log";
+const DAY_MS = 24 * 60 * 60 * 1000;
+const REPLY_CHECK_MS = 60 * 60 * 1000;
+const REPLY_WATCH_MS = 14 * DAY_MS; // after this, stop looking for a first reply
+const RETRY_MS = 10 * 60 * 1000;
+const UNKNOWN_CHANNEL = 10003;
+const UNKNOWN_MESSAGE = 10008;
+const NO_PINGS = { parse: [] };
+
+export const newTrade = () => ({ openedAt: Date.now(), dirty: true });
+
+const isClosed = (trade) => Boolean(trade.completedAt || trade.rerolledAt || trade.gone);
+
+function statusText(trade) {
+  if (trade.rerolledAt) return "🔁 Rerolled";
+  if (trade.completedAt) return "✅ Completed";
+  if (trade.missing) return `⚠️ Missing items: ${trade.missing}`;
+  if (trade.sentAt) return "📦 Sent, waiting for the winner to confirm";
+  if (trade.notCollected) return "💤 Not collected";
+  return "⏳ Waiting for the host to send the items";
+}
+
+function staffNotes(trade) {
+  if (isClosed(trade)) return trade.gone && !trade.completedAt && !trade.rerolledAt ? ["The claim thread was deleted."] : [];
+  if (trade.sentAt) {
+    return trade.rerollReminded && Date.now() >= trade.sentAt + 2 * DAY_MS
+      ? ["Not confirmed 48 hours after sending. The host was told about `/giveaway reroll`."]
+      : [];
+  }
+  return trade.staffTold && !trade.missing ? ["The host has not sent the items 48 hours after the winner replied."] : [];
+}
+
+export function buildCard(messageId, giveaway, claim) {
+  const { trade } = claim;
+  const closed = isClosed(trade);
+  const button = (action, label, style, disabled) =>
+    new ButtonBuilder().setCustomId(`giveaway:${action}:${messageId}`).setLabel(label).setStyle(style).setDisabled(disabled);
+  return {
+    embeds: [
+      new EmbedBuilder()
+        .setTitle("🤝 Trade status")
+        .setDescription(
+          [
+            `**Prize:** ${giveaway.prize}`,
+            `**Host:** <@${giveaway.hostId}>`,
+            `**Winner:** <@${claim.winnerId}>`,
+            `**Status:** ${statusText(trade)}`,
+            "",
+            "Host: press **Items sent** once you've sent everything.",
+            "Winner: press **I got everything** only when the full amount has arrived.",
+          ].join("\n")
+        )
+        .setColor(PANEL_COLOR),
+    ],
+    components: [
+      new ActionRowBuilder().addComponents(
+        button("sent", "Items sent", ButtonStyle.Primary, closed || Boolean(trade.sentAt)),
+        button("got", "I got everything", ButtonStyle.Success, closed),
+        button("missing", "Something's missing", ButtonStyle.Danger, closed)
+      ),
+    ],
+    allowedMentions: NO_PINGS,
+  };
+}
+
+export function buildLogEntry(giveaway, claim) {
+  const lines = [
+    `**Host:** <@${giveaway.hostId}>`,
+    `**Winner:** <@${claim.winnerId}>`,
+    `**Prize:** ${giveaway.prize}`,
+    `**Status:** ${statusText(claim.trade)}`,
+    ...staffNotes(claim.trade).map((note) => `❗ ${note}`),
+    `**Claim thread:** <#${claim.threadId}>`,
+  ];
+  return { embeds: [new EmbedBuilder().setDescription(lines.join("\n")).setColor(PANEL_COLOR)], allowedMentions: NO_PINGS };
+}
+
+const logChannels = new Map(); // guildId -> promise, so the channel is only created once
+
+export function setupGiveawayLog(guild) {
+  const cached = logChannels.get(guild.id) ?? Promise.resolve(null);
+  const next = cached
+    .catch(() => null)
+    .then(async (known) => {
+      if (known && guild.channels.cache.has(known.id)) return known;
+      const category = guild.channels.cache.get(STAFF_CATEGORY_ID);
+      if (!category) throw new Error("staff category not found");
+      const existing = guild.channels.cache.find((c) => c.parentId === category.id && c.name.endsWith(LOG_CHANNEL_NAME));
+      if (existing) return existing;
+      const channel = await guild.channels.create({ name: LOG_CHANNEL_NAME, type: ChannelType.GuildText, parent: category, reason: "Giveaway log" });
+      if (channel.permissionsFor(guild.roles.everyone).has(PermissionFlagsBits.ViewChannel)) {
+        await channel.permissionOverwrites.edit(guild.roles.everyone, { ViewChannel: false });
+      }
+      console.log(`Created the giveaway log channel ${channel.id}.`);
+      return channel;
+    });
+  logChannels.set(guild.id, next);
+  return next;
+}
+
+// Edits the saved message, or posts it if there is none (any more).
+async function upsert(channel, savedId, payload, nonce) {
+  if (savedId) {
+    try {
+      const message = await channel.messages.fetch(savedId);
+      await message.edit(payload);
+      return savedId;
+    } catch (error) {
+      if (error.code !== UNKNOWN_MESSAGE) throw error;
+    }
+  }
+  const sent = await channel.send(savedId ? payload : { ...payload, nonce, enforceNonce: true });
+  return sent.id;
+}
+
+// Brings card and staff log up to date. A failure leaves the claim marked, so the scheduler retries.
+export async function syncClaim(client, messageId, giveaway, claim) {
+  const { trade } = claim;
+  trade.dirty = true;
+  saveGiveaway(messageId, giveaway);
+  try {
+    if (!trade.gone) {
+      try {
+        const thread = await client.channels.fetch(claim.threadId);
+        if (thread.archived) await thread.setArchived(false);
+        trade.cardId = await upsert(thread, trade.cardId, buildCard(messageId, giveaway, claim), `${claim.threadId}t`.slice(-25));
+        saveGiveaway(messageId, giveaway);
+      } catch (error) {
+        if (error.code !== UNKNOWN_CHANNEL) throw error;
+        trade.gone = true;
+      }
+    }
+    const guild = await client.guilds.fetch(giveaway.guildId);
+    const log = await setupGiveawayLog(guild);
+    trade.logId = await upsert(log, trade.logId, buildLogEntry(giveaway, claim), `${claim.threadId}g`.slice(-25));
+    trade.dirty = false;
+    delete trade.retryAt;
+  } catch (error) {
+    console.error(`Failed to update the trade status of ${claim.threadId}:`, error.message);
+    trade.retryAt = Date.now() + RETRY_MS;
+  }
+  saveGiveaway(messageId, giveaway);
+}
+
+// The reminders that are due now: [flag, user to tag or null for the staff log only, text].
+function dueReminders(messageId, giveaway, claim, now) {
+  const { trade } = claim;
+  if (isClosed(trade) || trade.remindAt > now) return [];
+  const due = (flag, since, delay) => since && !trade[flag] && now >= since + delay;
+  const host = giveaway.hostId;
+  const found = [];
+  if (trade.sentAt) {
+    if (due("winnerReminded", trade.sentAt, DAY_MS)) {
+      found.push(["winnerReminded", claim.winnerId, "the items were marked as sent. Please press **I got everything** or **Something's missing** on the trade status card."]);
+    }
+    if (due("rerollReminded", trade.sentAt, 2 * DAY_MS)) {
+      found.push(["rerollReminded", host, `the winner has not confirmed for 48 hours. You can draw a new winner with \`/giveaway reroll message_id:${messageId}\` and pick this winner in the \`winner\` option.`]);
+    }
+  } else if (!trade.missing) {
+    if (due("hostReminded", trade.repliedAt, DAY_MS)) {
+      found.push(["hostReminded", host, "the winner is waiting. Please send the items, then press **Items sent** on the trade status card."]);
+    }
+    if (due("staffTold", trade.repliedAt, 2 * DAY_MS)) found.push(["staffTold", null]);
+  }
+  return found;
+}
+
+const awaitsReply = (trade, now) =>
+  !isClosed(trade) &&
+  !trade.repliedAt &&
+  !trade.sentAt &&
+  !trade.missing &&
+  now >= (trade.replyCheckAt ?? trade.openedAt + DAY_MS) &&
+  now < trade.openedAt + REPLY_WATCH_MS;
+
+export function needsTradeWork(messageId, giveaway, claim, now = Date.now()) {
+  const { trade } = claim;
+  if (!trade) return false;
+  if (trade.dirty && !(trade.retryAt > now)) return true;
+  return awaitsReply(trade, now) || dueReminders(messageId, giveaway, claim, now).length > 0;
+}
+
+// Records the winner's first message in the claim thread.
+export function noteReply(claim, messages) {
+  const times = [...messages.values()].filter((m) => m.author.id === claim.winnerId).map((m) => m.createdTimestamp);
+  if (!times.length) return false;
+  if (claim.trade && !claim.trade.repliedAt) {
+    claim.trade.repliedAt = Math.min(...times);
+    claim.trade.notCollected = false;
+    claim.trade.dirty = true;
+  }
+  return true;
+}
+
+export async function runTradeWork(client, messageId, giveaway, claim) {
+  const { trade } = claim;
+  const now = Date.now();
+  if (!needsTradeWork(messageId, giveaway, claim, now)) return;
+  try {
+    if (awaitsReply(trade, now)) {
+      const thread = await client.channels.fetch(claim.threadId);
+      if (!noteReply(claim, await thread.messages.fetch({ limit: 100 }))) trade.replyCheckAt = now + REPLY_CHECK_MS;
+      saveGiveaway(messageId, giveaway);
+    }
+    for (const [flag, userId, text] of dueReminders(messageId, giveaway, claim, now)) {
+      if (userId) {
+        const thread = await client.channels.fetch(claim.threadId);
+        await thread.send({
+          content: `<@${userId}> ${text}`,
+          allowedMentions: { parse: [], users: [userId] },
+          nonce: `${claim.threadId}${flag[0]}`.slice(-25),
+          enforceNonce: true,
+        });
+      }
+      trade[flag] = true;
+      if (flag === "staffTold" || flag === "rerollReminded") trade.dirty = true;
+      saveGiveaway(messageId, giveaway);
+    }
+  } catch (error) {
+    if (error.code === UNKNOWN_CHANNEL) {
+      trade.gone = true;
+      trade.dirty = true;
+    } else {
+      console.error(`Failed to remind in claim thread ${claim.threadId}:`, error.message);
+      trade.remindAt = now + RETRY_MS;
+      trade.replyCheckAt = now + RETRY_MS;
+    }
+    saveGiveaway(messageId, giveaway);
+  }
+  if (trade.dirty && !(trade.retryAt > Date.now())) await syncClaim(client, messageId, giveaway, claim);
+}
+
+// Why this user may not press the button, or null if they may.
+export function refusal(action, giveaway, claim, userId) {
+  if (!claim?.trade) return "This claim can't be updated.";
+  if (action === "sent" && userId !== giveaway.hostId) return "Only the host can press this.";
+  if (action !== "sent" && (userId !== claim.winnerId || userId === giveaway.hostId)) return "Only the winner can press this.";
+  if (claim.trade.rerolledAt) return "This winner has been rerolled.";
+  if (claim.trade.completedAt) return "This trade is already completed.";
+  if (action === "sent" && claim.trade.sentAt) return "The items are already marked as sent.";
+  return null;
+}
+
+export function applyAction(action, claim, text) {
+  const { trade } = claim;
+  const now = Date.now();
+  trade.notCollected = false;
+  if (action === "sent") {
+    trade.sentAt = now;
+    delete trade.missing;
+    return;
+  }
+  trade.repliedAt ??= now;
+  if (action === "got") {
+    trade.completedAt = now;
+    delete trade.missing;
+    claim.done = true;
+  } else {
+    trade.missing = text;
+    delete trade.sentAt; // the host has to send the rest
+  }
+}
