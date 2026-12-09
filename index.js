@@ -24,6 +24,7 @@ import { setupStaffGuide } from "./utils/staffGuide.js";
 import { setupStaffDuties } from "./utils/staffDuties.js";
 import { startTaskReset } from "./utils/taskReset.js";
 import { sendWebhookOnce } from "./utils/webhookOnce.js";
+import { postGiveawayOnce } from "./utils/giveawayOnce.js";
 import { startSeasons } from "./utils/seasons.js";
 import { startDerbyRegistration } from "./utils/derbyRegistration.js";
 import { startDerbyViolations } from "./utils/derbyViolations.js";
@@ -89,6 +90,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   startTaskReset(readyClient);
   startDerbyRegistration(readyClient);
   startDerbyViolations(readyClient);
+  setTimeout(() => postGiveawayOnce(readyClient).catch((error) => console.error("Failed to post the one-off giveaway:", error.message)), 15_000);
   for (const guild of readyClient.guilds.cache.values()) {
     setTimeout(() => sendWebhookOnce(guild).catch((error) => console.error("Failed to send the one-off webhook post:", error.message)), 20_000);
   }

@@ -1,0 +1,41 @@
+// One-off giveaway posted on the founder's behalf. Spec in data/giveaway-once.json:
+// { "id", "channelId", "hostId", "prize", "message", "roleIds", "winnerCount", "hours" }. Each id is posted once.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { buildGiveawayMessage } from "./giveawayScheduler.js";
+import { saveGiveaway } from "./giveawayStore.js";
+
+const dataDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data");
+const specPath = path.join(dataDir, "giveaway-once.json");
+const donePath = path.join(dataDir, "giveaway-once.done.json");
+
+export async function postGiveawayOnce(client) {
+  if (!fs.existsSync(specPath)) return;
+  const spec = JSON.parse(fs.readFileSync(specPath, "utf8"));
+  const done = fs.existsSync(donePath) ? JSON.parse(fs.readFileSync(donePath, "utf8")) : [];
+  if (done.includes(spec.id)) return;
+  const channel = await client.channels.fetch(spec.channelId);
+  const giveaway = {
+    guildId: channel.guildId,
+    channelId: channel.id,
+    hostId: spec.hostId,
+    prize: spec.prize,
+    message: spec.message,
+    roleIds: spec.roleIds,
+    winnerCount: spec.winnerCount,
+    endsAt: Date.now() + spec.hours * 3_600_000,
+    status: "active",
+    entries: [],
+    winners: [],
+  };
+  // Marked first: a crash must never post (and ping) twice.
+  fs.writeFileSync(donePath, JSON.stringify([...done, spec.id]));
+  const message = await channel.send({
+    ...buildGiveawayMessage(client, giveaway),
+    content: spec.roleIds.map((id) => `<@&${id}>`).join(" "),
+    allowedMentions: { parse: [], roles: spec.roleIds },
+  });
+  saveGiveaway(message.id, giveaway);
+  console.log(`Posted the giveaway ${spec.id} as ${message.id}.`);
+}
