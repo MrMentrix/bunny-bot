@@ -5,6 +5,7 @@ import { PANEL_COLOR } from "../config/theme.js";
 const TAGS = {
   cream: { name: "CreamBunnies", tag: "#GQPC89LJ" },
   sugar: { name: "SugarBunnies", tag: "#R8J2QRL9" },
+  honey: { name: "HoneyBunnies", tag: "#GYP80G08" },
 };
 
 export const data = new SlashCommandBuilder()
