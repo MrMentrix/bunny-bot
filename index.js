@@ -30,6 +30,7 @@ import { startSeasons } from "./utils/seasons.js";
 import { startDerbyRegistration } from "./utils/derbyRegistration.js";
 import { startDerbyViolations } from "./utils/derbyViolations.js";
 import { refreshTodo } from "./commands/todo.js";
+import { startBunnyReminders } from "./commands/bunnyreminder.js";
 import { refreshPanel as refreshBunnyTimePanel } from "./commands/bunnytime.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -92,6 +93,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   startDerbyRegistration(readyClient);
   startDerbyViolations(readyClient);
   startFreebieReminder(readyClient);
+  startBunnyReminders(readyClient);
   setTimeout(() => postGiveawayOnce(readyClient).catch((error) => console.error("Failed to post the one-off giveaway:", error.message)), 15_000);
   for (const guild of readyClient.guilds.cache.values()) {
     setTimeout(() => sendWebhookOnce(guild).catch((error) => console.error("Failed to send the one-off webhook post:", error.message)), 20_000);
