@@ -93,7 +93,7 @@ function buildStartForm() {
 
 const TRADE_REPLIES = {
   sent: "Marked as sent. The winner can now confirm.",
-  got: "Thank you! The trade is completed.",
+  got: "Thank you! The giveaway is completed.",
   missing: "Noted. Staff can see what is missing in their log.",
 };
 

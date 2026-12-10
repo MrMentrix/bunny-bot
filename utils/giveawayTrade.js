@@ -46,7 +46,7 @@ export function buildCard(messageId, giveaway, claim) {
     return {
       embeds: [
         new EmbedBuilder()
-          .setTitle("✅ TRADE COMPLETED")
+          .setTitle("✅ GIVEAWAY COMPLETED")
           .setDescription(
             [
               `**Prize:** ${giveaway.prize}`,
@@ -66,7 +66,7 @@ export function buildCard(messageId, giveaway, claim) {
   return {
     embeds: [
       new EmbedBuilder()
-        .setTitle("🤝 Trade status")
+        .setTitle("🎁 Giveaway status")
         .setDescription(
           [
             `**Prize:** ${giveaway.prize}`,
@@ -179,14 +179,14 @@ function dueReminders(messageId, giveaway, claim, now) {
   const found = [];
   if (trade.sentAt) {
     if (due("winnerReminded", trade.sentAt, DAY_MS)) {
-      found.push(["winnerReminded", claim.winnerId, "the items were marked as sent. Please press **I got everything** or **Something's missing** on the trade status card."]);
+      found.push(["winnerReminded", claim.winnerId, "the items were marked as sent. Please press **I got everything** or **Something's missing** on the giveaway status card."]);
     }
     if (due("rerollReminded", trade.sentAt, 2 * DAY_MS)) {
       found.push(["rerollReminded", host, `the winner has not confirmed for 48 hours. You can draw a new winner with \`/giveaway reroll message_id:${messageId}\` and pick this winner in the \`winner\` option.`]);
     }
   } else if (!trade.missing) {
     if (due("hostReminded", trade.repliedAt, DAY_MS)) {
-      found.push(["hostReminded", host, "the winner is waiting. Please send the items, then press **Items sent** on the trade status card."]);
+      found.push(["hostReminded", host, "the winner is waiting. Please send the items, then press **Items sent** on the giveaway status card."]);
     }
     if (due("staffTold", trade.repliedAt, 2 * DAY_MS)) found.push(["staffTold", null]);
   }
@@ -263,7 +263,7 @@ export function actionNotice(action, giveaway, claim) {
   const winner = claim.winnerId;
   const host = giveaway.hostId;
   if (action === "got") {
-    return { content: `✅ **Trade completed!** <@${winner}> confirmed they got everything from <@${host}>.`, allowedMentions: NO_PINGS };
+    return { content: `✅ **Giveaway completed!** <@${winner}> confirmed they got everything from <@${host}>.`, allowedMentions: NO_PINGS };
   }
   const [userId, content] =
     action === "sent"
@@ -289,7 +289,7 @@ export function refusal(action, giveaway, claim, userId) {
   if (action === "sent" && userId !== giveaway.hostId) return "Only the host can press this.";
   if (action !== "sent" && (userId !== claim.winnerId || userId === giveaway.hostId)) return "Only the winner can press this.";
   if (claim.trade.rerolledAt) return "This winner has been rerolled.";
-  if (claim.trade.completedAt) return "This trade is already completed.";
+  if (claim.trade.completedAt) return "This giveaway is already completed.";
   if (action === "sent" && claim.trade.sentAt) return "The items are already marked as sent.";
   return null;
 }
