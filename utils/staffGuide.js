@@ -82,7 +82,7 @@ export const SECTIONS = [
       "`/bunnyreminder set` · tag CreamBunnies Bunny Time after a chosen time · `/bunnyreminder cancel`",
       "`/farmname` · set server name to farm name and level",
       "`/farmtag save` · save own farm tag (staff can pick another member)",
-      "`/tag` · look up a farm tag. Or press and hold a name > Apps > Farm tag",
+      "`/tag` · share your own farm tag, or pick a member to look theirs up. Or press and hold a name > Apps > Farm tag",
       "`/birthday set` · `/birthday remove`",
       "`/supplies` · ask neighbours for supplies",
       "`/suggest` · send an idea to the suggestion box",
