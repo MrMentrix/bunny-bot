@@ -41,6 +41,26 @@ function staffNotes(trade) {
 export function buildCard(messageId, giveaway, claim) {
   const { trade } = claim;
   const closed = isClosed(trade);
+  // A finished trade gets its own unmistakable card: green, no instructions, no buttons.
+  if (trade.completedAt) {
+    return {
+      embeds: [
+        new EmbedBuilder()
+          .setTitle("✅ TRADE COMPLETED")
+          .setDescription(
+            [
+              `**Prize:** ${giveaway.prize}`,
+              `**Host:** <@${giveaway.hostId}>`,
+              `**Winner:** <@${claim.winnerId}>`,
+              `**Confirmed:** <t:${Math.floor(trade.completedAt / 1000)}:f>`,
+            ].join("\n")
+          )
+          .setColor(0x57f287),
+      ],
+      components: [],
+      allowedMentions: NO_PINGS,
+    };
+  }
   const button = (action, label, style, disabled) =>
     new ButtonBuilder().setCustomId(`giveaway:${action}:${messageId}`).setLabel(label).setStyle(style).setDisabled(disabled);
   return {
@@ -236,6 +256,31 @@ export async function runTradeWork(client, messageId, giveaway, claim) {
     saveGiveaway(messageId, giveaway);
   }
   if (trade.dirty && !(trade.retryAt > Date.now())) await syncClaim(client, messageId, giveaway, claim);
+}
+
+// The message that follows a button press, so everyone sees what happened.
+export function actionNotice(action, giveaway, claim) {
+  const winner = claim.winnerId;
+  const host = giveaway.hostId;
+  if (action === "got") {
+    return { content: `✅ **Trade completed!** <@${winner}> confirmed they got everything from <@${host}>.`, allowedMentions: NO_PINGS };
+  }
+  const [userId, content] =
+    action === "sent"
+      ? [winner, `📦 <@${winner}> your items are marked as sent. Once they've all arrived, press **I got everything**.`]
+      : [host, `⚠️ <@${host}> something's missing: ${claim.trade.missing}`];
+  return { content, allowedMentions: { parse: [], users: [userId] } };
+}
+
+// A tick in front of the thread name shows finished trades in the thread list.
+export async function announceAction(client, action, giveaway, claim) {
+  try {
+    const thread = await client.channels.fetch(claim.threadId);
+    await thread.send(actionNotice(action, giveaway, claim));
+    if (action === "got" && !thread.name.startsWith("✅")) await thread.setName(`✅ ${thread.name}`.slice(0, 100));
+  } catch (error) {
+    console.error(`Failed to announce the trade step in ${claim.threadId}:`, error.message);
+  }
 }
 
 // Why this user may not press the button, or null if they may.

@@ -3,7 +3,7 @@ import { randomInt } from "node:crypto";
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder } from "discord.js";
 import { PANEL_COLOR } from "../config/theme.js";
 import { getAllGiveaways, getGiveaway, saveGiveaway, withLock } from "./giveawayStore.js";
-import { applyAction, needsTradeWork, newTrade, noteReply, refusal, runTradeWork, syncClaim } from "./giveawayTrade.js";
+import { announceAction, applyAction, needsTradeWork, newTrade, noteReply, refusal, runTradeWork, syncClaim } from "./giveawayTrade.js";
 
 // Members need at least one of these roles to enter and to win.
 // A giveaway can be limited to some of them.
@@ -44,7 +44,7 @@ export function buildGiveawayEmbed(giveaway, thumbnailUrl) {
     `**Hosted by:** <@${giveaway.hostId}>`,
   ];
   if (ended) {
-    lines.push("", giveaway.winners.length ? `**Won by:** ${mentions(giveaway.winners)}` : "**No eligible entries.**");
+    lines.push("", giveaway.winners.length ? `**Won by:** ${giveaway.winners.map((id) => `<@${id}>${isCompleted(giveaway, id) ? " ✅" : ""}`).join(", ")}` : "**No eligible entries.**");
     if (giveaway.rerolled?.length) lines.push(`**Rerolled winners:** ${mentions(giveaway.rerolled)}`);
   }
   return new EmbedBuilder()
@@ -259,6 +259,13 @@ export function tradeAction(client, messageId, threadId, userId, action, text) {
     if (reason) return reason;
     applyAction(action, claim, text);
     await syncClaim(client, messageId, giveaway, claim);
+    await announceAction(client, action, giveaway, claim);
+    if (action === "got") {
+      // Ticks the winner on the giveaway post.
+      await fetchPost(client, giveaway, messageId)
+        .then(({ message }) => message.edit(buildGiveawayMessage(client, giveaway)))
+        .catch((error) => console.error("Failed to tick the giveaway post:", error.message));
+    }
     return null;
   });
 }
