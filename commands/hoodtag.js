@@ -7,6 +7,7 @@ const TAGS = {
   sugar: { name: "SugarBunnies", tag: "#R8J2QRL9" },
   honey: { name: "HoneyBunnies", tag: "#GYP80G08" },
   fudge: { name: "FudgeBunnies", tag: "#R8U89G99" },
+  butter: { name: "ButterBunnies", tag: "#RPYJ9VGG" },
 };
 
 export const data = new SlashCommandBuilder()
