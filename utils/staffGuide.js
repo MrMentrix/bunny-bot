@@ -73,6 +73,10 @@ export const SECTIONS = [
     ],
   },
   {
+    title: "📝 Applications (staff)",
+    lines: ["`/hoodtag` · post the CreamBunnies tag when you accept an applicant"],
+  },
+  {
     title: "🐇 What members can use",
     lines: [
       "`/farmname` · set server name to farm name and level",
