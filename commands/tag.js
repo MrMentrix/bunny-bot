@@ -1,22 +1,21 @@
 import { MessageFlags, SlashCommandBuilder, escapeMarkdown } from "discord.js";
-import { getTags, replyWithTags } from "../utils/farmTags.js";
+import { getTags } from "../utils/farmTags.js";
 
 export const data = new SlashCommandBuilder()
   .setName("tag")
-  .setDescription("Share your farm tag, or look up someone else's")
-  .addUserOption((option) => option.setName("member").setDescription("Leave empty to share your own"));
+  .setDescription("Share your farm tag, or someone else's")
+  .addUserOption((option) => option.setName("member").setDescription("Leave empty for your own"));
 
+// Everyone in the channel sees the tag; only a missing one is answered privately.
 export async function execute(interaction) {
-  const user = interaction.options.getUser("member");
-  if (user) return replyWithTags(interaction, user.id, interaction.options.getMember("member")?.displayName ?? user.username);
-
-  // Your own tag is shown to everyone, so you never have to type it out.
-  const tags = getTags(interaction.user.id);
+  const user = interaction.options.getUser("member") ?? interaction.user;
+  const own = user.id === interaction.user.id;
+  const member = own ? interaction.member : interaction.options.getMember("member");
+  const name = escapeMarkdown(member?.displayName ?? user.username);
+  const tags = getTags(user.id);
   if (!tags.length) {
-    return interaction.reply({ content: "Save it once with `/farmtag save`, then `/tag` shares it.", flags: MessageFlags.Ephemeral });
+    const content = own ? "Save it once with `/farmtag save`, then `/tag` shares it." : `I don't have a farm tag for **${name}** yet. They can add it with \`/farmtag save\`.`;
+    return interaction.reply({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
   }
-  await interaction.reply({
-    content: `🏷️ **${escapeMarkdown(interaction.member.displayName)}**\n\`\`\`\n${tags.join("\n")}\n\`\`\``,
-    allowedMentions: { parse: [] },
-  });
+  await interaction.reply({ content: `🏷️ **${name}**\n\`\`\`\n${tags.join("\n")}\n\`\`\``, allowedMentions: { parse: [] } });
 }
