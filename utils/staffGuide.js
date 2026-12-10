@@ -74,7 +74,7 @@ export const SECTIONS = [
   },
   {
     title: "📝 Applications (staff)",
-    lines: ["`/hoodtag` · post the CreamBunnies tag when you accept an applicant"],
+    lines: ["`/hoodtag` · post a neighbourhood tag when you accept an applicant (CreamBunnies unless you pick another)"],
   },
   {
     title: "🐇 What members can use",
