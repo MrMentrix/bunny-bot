@@ -72,7 +72,7 @@ async function tick(client) {
       state.asked[start] = true;
       save(state);
       const user = await client.users.fetch(FOUNDER_ID);
-      await user.send("The derby has ended, but I don't know its type, so I haven't posted the header in the task logs. Please run `/derby header` and pick the type.");
+      await user.send("The derby has ended, but I don't know its type, so I haven't posted the header in the task logs. Please run `/tasklog header` and pick the type.");
     }
   }
 }
