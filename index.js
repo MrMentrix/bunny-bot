@@ -24,6 +24,7 @@ import { setupStaffGuide } from "./utils/staffGuide.js";
 import { setupStaffDuties } from "./utils/staffDuties.js";
 import { startTaskReset } from "./utils/taskReset.js";
 import { sendWebhookOnce } from "./utils/webhookOnce.js";
+import { addTagsOnce } from "./utils/tagOnce.js";
 import { startFreebieReminder } from "./utils/freebieReminder.js";
 import { postGiveawayOnce } from "./utils/giveawayOnce.js";
 import { startSeasons } from "./utils/seasons.js";
@@ -93,6 +94,9 @@ client.once(Events.ClientReady, async (readyClient) => {
   startDerbyRegistration(readyClient);
   startDerbyViolations(readyClient);
   startFreebieReminder(readyClient);
+  for (const guild of readyClient.guilds.cache.values()) {
+    addTagsOnce(guild).catch((error) => console.error("Failed to add the farm tags:", error.message));
+  }
   startBunnyReminders(readyClient);
   setTimeout(() => postGiveawayOnce(readyClient).catch((error) => console.error("Failed to post the one-off giveaway:", error.message)), 15_000);
   for (const guild of readyClient.guilds.cache.values()) {
