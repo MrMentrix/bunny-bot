@@ -91,6 +91,14 @@ async function candidates(guild, hood, derby, kind) {
   return optedIn.filter((m) => !posted.has(m.id));
 }
 
+// Live check for /derby check: opted-in members without a task log image so far. Declined/unanswered members are never counted.
+export async function missingTaskLogs(guild, hood, start) {
+  const derby = getDerby(guild.id, hood.key, start);
+  if (!derby) return null;
+  const found = await candidates(guild, hood, derby, "tasks");
+  return found?.map((m) => m.displayName).sort((a, b) => a.localeCompare(b)) ?? null;
+}
+
 async function postList(guild, hood, start, kind, now) {
   const save = (change) => updateDerby(guild.id, hood.key, start, change);
   let derby = getDerby(guild.id, hood.key, start);

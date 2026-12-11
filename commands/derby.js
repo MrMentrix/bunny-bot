@@ -1,6 +1,7 @@
 // /derby (staff) and the buttons, modal and menus of the derby registration and violation warnings.
 import {
   ActionRowBuilder,
+  escapeMarkdown,
   MessageFlags,
   ModalBuilder,
   PermissionFlagsBits,
@@ -23,6 +24,7 @@ import {
   handleRemoveButton,
   handleWarnButton,
   manualWarning,
+  missingTaskLogs,
   unwarnMember,
 } from "../utils/derbyViolations.js";
 import { latestStart, postHeaders } from "../utils/derbyHeader.js";
@@ -59,6 +61,7 @@ export const data = new SlashCommandBuilder()
           .addChoices(...Object.entries(TYPES).map(([value, name]) => ({ name, value })))
       )
   )
+  .addSubcommand((sub) => sub.setName("check").setDescription("Who opted in but has no task log image yet (declined members are not counted)"))
   .addSubcommand((sub) => sub.setName("open").setDescription("Post the registration for the next derby now"))
   .addSubcommand((sub) =>
     sub
@@ -94,6 +97,21 @@ export async function execute(interaction) {
   if (subcommand === "header") {
     const failed = await postHeaders(guild, interaction.options.getString("type"), latestStart(Date.now()));
     return interaction.editReply(failed.length ? `Posted, but not in: ${failed.join(", ")}.` : "Posted in all task logs.");
+  }
+
+  if (subcommand === "check") {
+    const start = latestStart(Date.now());
+    const lines = [`Opted in, but no task log image yet — derby of ${stamp(start, "D")}. Members who declined or didn't answer are not counted.`];
+    for (const hood of HOODS) {
+      try {
+        const names = await missingTaskLogs(guild, hood, start);
+        if (!names) lines.push(`**${hood.name}**: no registration found for this derby.`);
+        else lines.push(`**${hood.name}** (${names.length}): ${names.length ? names.map(escapeMarkdown).join(", ") : "everyone has posted ✅"}`);
+      } catch (error) {
+        lines.push(`**${hood.name}**: ${error.message}`);
+      }
+    }
+    return interaction.editReply({ content: lines.join("\n").slice(0, 2000), allowedMentions: { parse: [] } });
   }
 
   if (subcommand === "open") {
