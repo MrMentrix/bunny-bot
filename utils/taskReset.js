@@ -10,7 +10,8 @@ const DAY = 86_400_000;
 const GRACE = 3_600_000; // still send if the bot was down at midnight
 const filePath = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data", "taskReset.json");
 
-const MESSAGE = "**Daily task reset!** 🐇\nYour 5 daily derby tasks have reset. Hop to it!";
+const ROLE_ID = "1544223386924753006"; // CreamBunnies
+const MESSAGE = "<@&1544223386924753006>\n**Daily task reset!** 🐇\nYour 5 daily derby tasks have reset. Hop to it!";
 
 const lastSent = () => (fs.existsSync(filePath) ? JSON.parse(fs.readFileSync(filePath, "utf8")).last : 0);
 
@@ -33,7 +34,7 @@ async function send(client) {
     content: MESSAGE,
     username: style?.name ?? "Strongman",
     avatarURL: style?.avatarURL({ size: 256 }) ?? undefined,
-    allowedMentions: { parse: [] },
+    allowedMentions: { parse: [], roles: [ROLE_ID] },
   });
 }
 
