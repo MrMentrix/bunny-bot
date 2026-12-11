@@ -77,6 +77,10 @@ export const SECTIONS = [
     lines: ["`/hoodtag` · post a neighbourhood tag when you accept an applicant (CreamBunnies unless you pick another)"],
   },
   {
+    title: "🎓 Bunny Academy (staff)",
+    lines: ["`/academy add` · post a tip (title, text, picture, topic) as the Teacher webhook"],
+  },
+  {
     title: "🐇 What members can use",
     lines: [
       "`/bunnyreminder set` · tag CreamBunnies Bunny Time after a chosen time · `/bunnyreminder cancel`",
