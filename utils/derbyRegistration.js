@@ -52,7 +52,7 @@ async function styledWebhook(guild, channel, pattern, fallback) {
   return { hook, as: { username: style?.name ?? fallback, avatarURL: style?.avatarURL({ size: 256 }) ?? undefined } };
 }
 
-const grandMaster = (guild, channel) => styledWebhook(guild, channel, /grand\s*master/i, "Grand Master");
+export const grandMaster = (guild, channel) => styledWebhook(guild, channel, /grand\s*master/i, "Grand Master");
 
 // Resolves to { status: "posted" | "exists" | "no-channel", url }. `manual` also replaces a deleted post.
 export function openRegistration(guild, hood, start, { manual = false, now = Date.now() } = {}) {

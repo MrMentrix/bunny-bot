@@ -31,7 +31,7 @@ export const TYPES = {
 
 // When tasks may be taken. Only a chill derby has no delayed start.
 export const startNote = (type) => {
-  if (type === "chill") return "🐇 **Chill derby:** no delayed start, take a task as soon as it's bunny time.";
+  if (type === "chill") return "🐇 **Chill derby:** you may take tasks as soon as the derby begins **or** wait for bunny time. It's up to you, waiting is not mandatory in this derby.";
   if (!type) return "⚠️ **Don't take any tasks when the derby starts**, unless it's a chill derby.";
   return "⚠️ **Don't take any tasks when the derby starts!** Wait for the official start announcement (14-hour delayed start).";
 };

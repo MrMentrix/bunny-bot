@@ -53,7 +53,7 @@ function listFields(title, lines, budget) {
     if (last && last.length + line.length + 1 > 1024) chunks.push(line);
     else chunks[chunks.length - 1] = last ? `${last}\n${line}` : line;
   }
-  return chunks.map((value, index) => ({ name: index ? `${title} (continued)` : title, value: value || "-" }));
+  return chunks.map((value, index) => ({ name: index ? `${title} (continued)` : title, value: value || "Nobody yet" }));
 }
 
 export function buildRegistration(hood, derby, type, closed = false) {
@@ -66,7 +66,7 @@ export function buildRegistration(hood, derby, type, closed = false) {
     .setColor(PANEL_COLOR)
     .setDescription(
       [
-        `**Type:** ${TYPES[type] ?? "to be announced"}`,
+        `**Type:** ${type === "chill" ? "Chilly Bunny Derby" : TYPES[type] ?? "to be announced"}`,
         `**Start:** ${stamp(derby.start)} (${stamp(derby.start, "R")})`,
         `**Goal:** ${goalFor(type)}`,
         `**Rules:** <#${hood.rulesChannelId}>`,
@@ -77,15 +77,15 @@ export function buildRegistration(hood, derby, type, closed = false) {
       ].join("\n")
     )
     .addFields(
-      ...listFields(`✅ Opted in (${players} players, ${playing.length} farms)`, playing.map((e) => escapeMarkdown(e.farm)), 3500),
+      ...listFields(`✅ Opted in (${playing.length})`, playing.map((e) => escapeMarkdown(e.farm)), 3500),
       ...listFields(`💤 Opted out (${out.length})`, out.map((e) => escapeMarkdown(e.farm)), 1500)
     );
 
   const button = (action, label, style) =>
     new ButtonBuilder().setCustomId(`derby:${action}:${hood.key}:${derby.start}`).setLabel(label).setStyle(style).setDisabled(closed);
   const row = new ActionRowBuilder().addComponents(
-    button("join", "Opt in", ButtonStyle.Success),
-    button("multi", "Multiple farms", ButtonStyle.Primary),
+    button("join", "Opt in", ButtonStyle.Secondary),
+    button("multi", "Multiple farms", ButtonStyle.Secondary),
     button("out", "Opt out", ButtonStyle.Secondary)
   );
   return { embeds: [embed], components: [row] };

@@ -1,12 +1,12 @@
-// One-off demo of the derby registration, sent only to the founder as a DM (buttons disabled).
-// Triggered by data/demo-once.json; the file is removed afterwards.
+// One-off demo of the derby registration for the founder only: Grand Master posts it in a private thread
+// (parent: derby-checklist) that only she is added to. Triggered by data/demo-once.json, removed afterwards.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { ChannelType } from "discord.js";
 import { HOODS } from "../config/derby.js";
-import { nextStart } from "./derbyViews.js";
-import { buildRegistration } from "./derbyViews.js";
-import { readState } from "./derbyStore.js";
+import { buildRegistration, nextStart } from "./derbyViews.js";
+import { checklistChannel, grandMaster } from "./derbyRegistration.js";
 
 const specPath = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data", "demo-once.json");
 const FOUNDER_ID = "1229714525859872778";
@@ -14,15 +14,20 @@ const FOUNDER_ID = "1229714525859872778";
 export async function sendDemoOnce(client) {
   if (!fs.existsSync(specPath)) return;
   fs.unlinkSync(specPath); // first, so a failure never repeats it
-  const start = nextStart(Date.now());
-  const type = readState().types?.[start] ?? "chill";
-  const { embeds, components } = buildRegistration(HOODS[0], { start, answers: {}, verified: [] }, type);
-  for (const row of components) for (const c of row.components) c.setDisabled(true);
-  const user = await client.users.fetch(FOUNDER_ID);
-  await user.send({
-    content: `**Demo of the registration post** (only you see this; the buttons are switched off). The real post tags the CreamBunnies role and is sent by Grand Master. The type shown is a sample.`,
-    embeds,
-    components,
+  const guild = client.guilds.cache.first();
+  const parent = await checklistChannel(guild);
+  const thread = await parent.threads.create({
+    name: "registration-demo",
+    type: ChannelType.PrivateThread,
+    invitable: false,
+    reason: "Private registration demo",
   });
-  console.log("Sent the registration demo.");
+  await thread.members.add(FOUNDER_ID);
+  const start = nextStart(Date.now());
+  const { hook, as } = await grandMaster(guild, parent);
+  const { embeds, components } = buildRegistration(HOODS[0], { start, answers: {}, verified: [] }, "chill");
+  for (const row of components) for (const c of row.components) c.setDisabled(true);
+  await hook.send({ ...as, threadId: thread.id, embeds, components, allowedMentions: { parse: [] } });
+  await thread.send({ content: "Demo of the new registration post (buttons switched off, no ping). Only you are in this thread.", allowedMentions: { parse: [] } });
+  console.log("Posted the registration demo thread.");
 }
