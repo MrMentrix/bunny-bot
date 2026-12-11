@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ChannelType } from "discord.js";
+import { getGuildConfig } from "./configStore.js";
 
 const COMMUNITY_CATEGORY_ID = "1548676301844520990";
 const NAME = "📚∣│bunny-academy";
@@ -67,6 +68,16 @@ export async function setupAcademy(guild) {
     });
     write({ channelId: forum.id });
     console.log(`Created the Bunny Academy forum ${forum.id}.`);
+  }
+  // Private for now (once only, so later permission changes stay as they are): staff roles keep access.
+  if (!read().privatised) {
+    const config = getGuildConfig(guild.id);
+    await forum.permissionOverwrites.edit(guild.roles.everyone, { ViewChannel: false });
+    for (const key of ["supporter-role", "moderator-role"]) {
+      if (config[key]) await forum.permissionOverwrites.edit(config[key], { ViewChannel: true });
+    }
+    write({ ...read(), privatised: true });
+    console.log("Made the Bunny Academy private.");
   }
   if (read().startPostId) return;
   const { hook, as } = await teacherWebhook(guild, forum);
