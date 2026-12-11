@@ -19,6 +19,14 @@ export const DUTIES = [
       "• Tag the Hay Day Freebies role, so everyone who wants freebies sees it",
     ],
   },
+  {
+    title: "🎓 Bunny Academy Tutor",
+    lines: [
+      "• Answer members' questions in the Bunny Academy",
+      "• Keep the guides there accurate and up to date",
+      "• Help new players learn derby basics, especially for our lowest hood",
+    ],
+  },
 ];
 
 export const buildEmbeds = () =>
