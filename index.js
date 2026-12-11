@@ -33,6 +33,7 @@ import { startSeasons } from "./utils/seasons.js";
 import { startDerbyRegistration } from "./utils/derbyRegistration.js";
 import { startDerbyHeaders } from "./utils/derbyHeader.js";
 import { sendDemoOnce } from "./utils/demoOnce.js";
+import { lockRegistrationsOnce } from "./utils/registrationLock.js";
 import { startDerbyViolations } from "./utils/derbyViolations.js";
 import { refreshTodo } from "./commands/todo.js";
 import { startBunnyReminders } from "./commands/bunnyreminder.js";
@@ -97,6 +98,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   startTaskReset(readyClient);
   startDerbyRegistration(readyClient);
   startDerbyHeaders(readyClient);
+  for (const guild of readyClient.guilds.cache.values()) lockRegistrationsOnce(guild).catch((error) => console.error("Registration lock failed:", error.message));
   sendDemoOnce(readyClient).catch((error) => console.error("Demo failed:", error.message));
   startDerbyViolations(readyClient);
   startFreebieReminder(readyClient);

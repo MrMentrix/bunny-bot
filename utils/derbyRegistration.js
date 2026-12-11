@@ -1,6 +1,7 @@
 // Derby registration: posting, reminders, closing and the staff checklist.
 import { ChannelType, PermissionFlagsBits } from "discord.js";
 import { HOODS, STAFF_CATEGORY_ID, startNote, TYPES, UPCOMING_CHANNEL } from "../config/derby.js";
+import { openQuestionsThread } from "./registrationLock.js";
 import { derbyKey, getDerby, mutate, readState, updateDerby } from "./derbyStore.js";
 import {
   buildChecklist,
@@ -94,6 +95,7 @@ export function openRegistration(guild, hood, start, { manual = false, now = Dat
     const saved = updateDerby(guild.id, hood.key, start, (d) => {
       d.post = { channelId: channel.id, messageId: message.id, webhookId: hook.id, at: now };
     });
+    await openQuestionsThread(channel, message.id).catch((error) => console.error("Questions thread failed:", error.message));
     console.log(`Posted the ${hood.name} derby registration for ${new Date(start).toISOString()}.`);
     await updateChecklist(guild, hood, start).catch((error) => console.error("Failed to post the derby checklist:", error.message));
     return { status: "posted", url: messageUrl(guild.id, saved.post) };
