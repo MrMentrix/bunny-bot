@@ -25,6 +25,7 @@ import { setupStaffDuties } from "./utils/staffDuties.js";
 import { startTaskReset } from "./utils/taskReset.js";
 import { sendWebhookOnce } from "./utils/webhookOnce.js";
 import { setupAcademy } from "./utils/academy.js";
+import { postAcademyOnce } from "./utils/academyOnce.js";
 import { addTagsOnce } from "./utils/tagOnce.js";
 import { startFreebieReminder } from "./utils/freebieReminder.js";
 import { postGiveawayOnce } from "./utils/giveawayOnce.js";
@@ -96,7 +97,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   startDerbyViolations(readyClient);
   startFreebieReminder(readyClient);
   for (const guild of readyClient.guilds.cache.values()) {
-    setupAcademy(guild).catch((error) => console.error("Failed to set up the academy:", error.message));
+    setupAcademy(guild).then(() => postAcademyOnce(guild)).catch((error) => console.error("Failed to set up the academy:", error.message));
   }
   for (const guild of readyClient.guilds.cache.values()) {
     addTagsOnce(guild).catch((error) => console.error("Failed to add the farm tags:", error.message));

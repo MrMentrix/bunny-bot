@@ -1,6 +1,6 @@
 // /academy add: a tip post in the Bunny Academy forum, posted as the Teacher webhook.
 import { MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
-import { findAcademy, teacherWebhook, tagIds, TOPIC_TAGS } from "../utils/academy.js";
+import { findAcademy, postTip, TOPIC_TAGS } from "../utils/academy.js";
 
 export const data = new SlashCommandBuilder()
   .setName("academy")
@@ -26,16 +26,13 @@ export async function execute(interaction) {
   if (picture && !picture.contentType?.startsWith("image/")) return interaction.editReply("The picture has to be an image.");
   const topic = interaction.options.getString("topic");
   try {
-    const { hook, as } = await teacherWebhook(interaction.guild, forum);
-    const message = await hook.send({
-      ...as,
-      threadName: interaction.options.getString("title"),
-      content: interaction.options.getString("text"),
-      appliedTags: tagIds(forum, "Tip", ...(topic ? [topic] : [])),
+    const postId = await postTip(interaction.guild, forum, {
+      title: interaction.options.getString("title"),
+      text: interaction.options.getString("text"),
+      topic,
       files: picture ? [{ attachment: picture.url, name: picture.name }] : [],
-      allowedMentions: { parse: [] },
     });
-    await interaction.editReply(`Posted: <#${message.channelId}>`);
+    await interaction.editReply(`Posted: <#${postId}>`);
   } catch (error) {
     console.error("Failed to post the academy tip:", error.message);
     await interaction.editReply("I couldn't post it. I need Manage Webhooks in the academy forum.");

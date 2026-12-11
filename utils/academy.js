@@ -93,3 +93,17 @@ export async function setupAcademy(guild) {
   await thread?.pin().catch((error) => console.error("Could not pin the Start here post:", error.message));
   console.log("Posted the Bunny Academy start post.");
 }
+
+// A tip post as the Teacher webhook. `files` are attachment objects or paths. Resolves to the new post's id.
+export async function postTip(guild, forum, { title, text, topic, files = [] }) {
+  const { hook, as } = await teacherWebhook(guild, forum);
+  const message = await hook.send({
+    ...as,
+    threadName: title,
+    content: text,
+    appliedTags: tagIds(forum, "Tip", ...(topic ? [topic] : [])),
+    files,
+    allowedMentions: { parse: [] },
+  });
+  return message.channelId;
+}
