@@ -39,6 +39,7 @@ export const SECTIONS = [
     title: "🏇 Derby registration (staff)",
     lines: [
       "`/derby set type photo` · type of the upcoming derby; the photo goes to upcoming events",
+      "`/derby header type` · post the derby header (e.g. Chill Bunny Derby | 8 – 14 December) in all task logs. Bunny does it by itself Monday after the derby ends, if the type was set",
       "`/derby open` · post the registration for the next derby now",
       "Opens by itself Saturday 11:30 UTC, closes Tuesday 08:00 UTC. Reminders 24h and 3h before.",
       "Tick farms you've checked in-game in the derby-checklist channel.",

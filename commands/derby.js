@@ -25,6 +25,7 @@ import {
   manualWarning,
   unwarnMember,
 } from "../utils/derbyViolations.js";
+import { latestStart, postHeaders } from "../utils/derbyHeader.js";
 import { nextStart, stamp } from "../utils/derbyViews.js";
 
 const MAX_FARMS = 10;
@@ -45,6 +46,18 @@ export const data = new SlashCommandBuilder()
           .addChoices(...Object.entries(TYPES).map(([value, name]) => ({ name, value })))
       )
       .addAttachmentOption((o) => o.setName("photo").setDescription("Picture for upcoming events"))
+  )
+  .addSubcommand((sub) =>
+    sub
+      .setName("header")
+      .setDescription("Post the derby header in the task logs now (the latest derby)")
+      .addStringOption((o) =>
+        o
+          .setName("type")
+          .setDescription("Derby type")
+          .setRequired(true)
+          .addChoices(...Object.entries(TYPES).map(([value, name]) => ({ name, value })))
+      )
   )
   .addSubcommand((sub) => sub.setName("open").setDescription("Post the registration for the next derby now"))
   .addSubcommand((sub) =>
@@ -77,6 +90,11 @@ export async function execute(interaction) {
   const subcommand = interaction.options.getSubcommand();
   if (subcommand === "warn") return manualWarning(interaction);
   if (subcommand === "unwarn") return unwarnMember(interaction);
+
+  if (subcommand === "header") {
+    const failed = await postHeaders(guild, interaction.options.getString("type"), latestStart(Date.now()));
+    return interaction.editReply(failed.length ? `Posted, but not in: ${failed.join(", ")}.` : "Posted in all task logs.");
+  }
 
   if (subcommand === "open") {
     const start = nextStart(Date.now());

@@ -31,6 +31,7 @@ import { startFreebieReminder } from "./utils/freebieReminder.js";
 import { postGiveawayOnce } from "./utils/giveawayOnce.js";
 import { startSeasons } from "./utils/seasons.js";
 import { startDerbyRegistration } from "./utils/derbyRegistration.js";
+import { startDerbyHeaders } from "./utils/derbyHeader.js";
 import { startDerbyViolations } from "./utils/derbyViolations.js";
 import { refreshTodo } from "./commands/todo.js";
 import { startBunnyReminders } from "./commands/bunnyreminder.js";
@@ -94,6 +95,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   startSeasons(readyClient);
   startTaskReset(readyClient);
   startDerbyRegistration(readyClient);
+  startDerbyHeaders(readyClient);
   startDerbyViolations(readyClient);
   startFreebieReminder(readyClient);
   for (const guild of readyClient.guilds.cache.values()) {
