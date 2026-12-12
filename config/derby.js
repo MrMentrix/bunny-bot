@@ -38,7 +38,7 @@ export const startNote = (type) => {
 
 export const goalFor = (type) => {
   if (!type) return "to be announced";
-  if (type === "power") return "18 tasks, each asking for half the amount of a normal derby task";
+  if (type === "power") return "18 tasks / 5,760 points (each task asks for half the amount of a normal derby task)";
   if (type === "chill") return "5 daily tasks";
   return "6 tasks / 1,920 points";
 };
