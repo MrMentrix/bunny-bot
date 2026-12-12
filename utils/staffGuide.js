@@ -42,7 +42,7 @@ export const SECTIONS = [
       "`/tasklog check` · who opted in but has no task log image yet (declined members aren't counted). Use it before the derby ends; the final list with Warn buttons comes Monday 08:00 UTC",
       "`/tasklog header type` · post the derby header (e.g. Chill Bunny Derby | 8 – 14 December) in all task logs. Bunny does it by itself Monday after the derby ends, if the type was set",
       "`/derby open` · post the registration for the next derby now",
-      "Opens by itself Saturday 11:30 UTC, closes Tuesday 08:00 UTC. Reminders 24h and 3h before.",
+      "Opens by itself once the type is set with `/derby set` (earliest Saturday 11:30 UTC; without a type it opens Sunday 12:00 UTC), closes Tuesday 08:00 UTC. Reminders 24h and 3h before.",
       "Tick farms you've checked in-game in the derby-checklist channel.",
     ],
   },
