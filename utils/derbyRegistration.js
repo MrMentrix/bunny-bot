@@ -20,7 +20,7 @@ const REMINDERS = [
   { id: "24h", before: 24 * HOUR, grace: 2 * HOUR },
   { id: "3h", before: 3 * HOUR, grace: HOUR },
 ];
-const WAIT_LIMIT = 44 * HOUR;
+const WAIT_LIMIT = 24 * HOUR;
 const UNKNOWN_MESSAGE = 10008;
 const UNKNOWN_WEBHOOK = 10015;
 
@@ -231,7 +231,7 @@ export async function tick(guild, now = Date.now()) {
     const attempt = (what, task) => task().catch((error) => console.error(`Derby ${what} failed:`, error.message));
 
     const upcoming = nextStart(now);
-    // Waits for /derby set; without a type it opens anyway once only 44 hours (Sunday 12:00 UTC) are left.
+    // Waits for /derby set; without a type it opens anyway once only 24 hours (Monday 08:00 UTC) are left.
     const ready = typeFor(upcoming) || now >= upcoming - WAIT_LIMIT;
     if (ready && now >= opensAt(upcoming) && !getDerby(guild.id, hood.key, upcoming)?.post) {
       await attempt("registration", () => openRegistration(guild, hood, upcoming, { now }));
