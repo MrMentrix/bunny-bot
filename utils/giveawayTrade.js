@@ -186,7 +186,7 @@ function dueReminders(messageId, giveaway, claim, now) {
     }
   } else if (!trade.missing) {
     if (due("hostReminded", trade.repliedAt, DAY_MS)) {
-      found.push(["hostReminded", host, "this giveaway hasn't taken place yet. Please agree on a time with the winner: you both need to be online before the items are put in the shop, or they could be stolen. Then press **Items sent** on the giveaway status card."]);
+      found.push(["hostReminded", [host, claim.winnerId], "this giveaway hasn't taken place yet. Please agree on a time that suits you both, and be online together before the items go in the shop. Then press **Items sent**."]);
     }
     if (due("staffTold", trade.repliedAt, 2 * DAY_MS)) found.push(["staffTold", null]);
   }
@@ -232,10 +232,11 @@ export async function runTradeWork(client, messageId, giveaway, claim) {
     }
     for (const [flag, userId, text] of dueReminders(messageId, giveaway, claim, now)) {
       if (userId) {
+        const users = [...new Set([userId].flat())];
         const thread = await client.channels.fetch(claim.threadId);
         await thread.send({
-          content: `<@${userId}> ${text}`,
-          allowedMentions: { parse: [], users: [userId] },
+          content: `${users.map((id) => `<@${id}>`).join(" ")} ${text}`,
+          allowedMentions: { parse: [], users },
           nonce: `${claim.threadId}${flag[0]}`.slice(-25),
           enforceNonce: true,
         });
