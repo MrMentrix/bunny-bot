@@ -26,7 +26,7 @@ export const SECTIONS = [
   {
     title: "🎉 Giveaways (founder only)",
     lines: [
-      "`/giveaway start` · form: prize, duration (up to 72h), winners (up to 5), who can enter",
+      "`/giveaway start [host]` · pick another member as host (default: you). Form: prize, duration (up to 72h), winners (up to 5), who can enter",
       "`/giveaway end message_id` · end it now",
       "`/giveaway reroll message_id winner` · draw one new winner; `winner` is the one being replaced",
       "Winners get a claim thread. No reply in 24h: the host is reminded to reroll.",
