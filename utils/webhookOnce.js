@@ -1,6 +1,6 @@
 // One-off webhook posts. Put the picture in data/ and the post in data/webhook-once.json:
 // [{ "id", "channel": "regex on the channel name", "role": "regex on the role to tag", "webhook": "regex on the style webhook",
-//    "text", "file": "name in data/" }] ("role", "member" (regex, tagged where {member} stands in the text) and "file" are optional). Each id is sent once (tracked in data/webhook-once.done.json).
+//    "text", "file": "name in data/" }] ("role", "member" (regex) + "memberSearch" (start of the name, for the lookup), tagged where {member} stands in the text and "file" are optional). Each id is sent once (tracked in data/webhook-once.done.json).
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,7 +21,7 @@ export async function sendWebhookOnce(guild) {
     );
     // "member": regex on the display name or username of one member who is tagged in the text as {member}.
     const found = spec.member
-      ? (await guild.members.fetch()).filter((m) => new RegExp(spec.member, "i").test(`${m.displayName} ${m.user.username}`))
+      ? (await guild.members.search({ query: spec.memberSearch ?? spec.member, limit: 25 })).filter((m) => new RegExp(spec.member, "i").test(`${m.displayName} ${m.user.username}`))
       : null;
     if (spec.member && found.size !== 1) {
       console.error(`Webhook post ${spec.id} skipped: ${found.size} members match "${spec.member}": ${found.map((m) => m.displayName).join(", ")}.`);
