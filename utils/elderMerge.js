@@ -1,5 +1,5 @@
-// Merges all roles with "elder" in the name into ONE role called "Elder": the members of every elder role get it,
-// then the other elder roles are deleted. Runs once (marker data/elderMerge.done.json); stops if it finds something unexpected.
+// One "Elder" role for all hoods (a tag only reaches elders who can see that hood's channels).
+// If there are several elder roles they are merged into one; if there are none, one is created. Runs once.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,19 +11,24 @@ export async function mergeElderRolesOnce(guild) {
   if (fs.existsSync(markerPath)) return;
   await guild.roles.fetch();
   const elders = guild.roles.cache.filter((r) => /elder/i.test(r.name.normalize("NFKD")) && !r.managed);
-  console.log(`Elder merge: ${guild.roles.cache.size} roles; found [${elders.map((r) => `${r.name} (${r.members.size})`).join(", ")}].`);
-  if (!elders.size) console.log(`Elder merge: role names are [${guild.roles.cache.map((r) => r.name).join(" | ")}].`);
-  if (elders.size < 2 || elders.size > 8) {
-    console.error(`Elder merge: ${elders.size} elder roles, expected 2 to 8. Nothing changed.`);
+  console.log(`Elder roles: found [${elders.map((r) => `${r.name} (${r.members.size})`).join(", ")}].`);
+  if (elders.size > 8) {
+    console.error(`Elder roles: ${elders.size} found, expected at most 8. Nothing changed.`);
     return;
   }
-  const members = await allMembers(guild, true);
-  if (!members) throw new Error("could not load all members, will try again at the next start");
+  if (elders.size === 0) {
+    const role = await guild.roles.create({ name: "Elder", mentionable: true, reason: "One Elder role for all hoods" });
+    fs.writeFileSync(markerPath, JSON.stringify({ created: role.id }));
+    console.log(`Elder role created (${role.id}).`);
+    return;
+  }
+  const members = elders.size > 1 ? await allMembers(guild, true) : null;
+  if (elders.size > 1 && !members) throw new Error("could not load all members, will try again at the next start");
 
   const [target, ...rest] = [...elders.values()].sort((a, b) => b.position - a.position);
-  await target.edit({ name: "Elder", reason: "One Elder role for all hoods" });
+  if (target.name !== "Elder") await target.edit({ name: "Elder", reason: "One Elder role for all hoods" });
   let given = 0;
-  for (const member of members.values()) {
+  for (const member of members?.values() ?? []) {
     if (rest.some((r) => member.roles.cache.has(r.id)) && !member.roles.cache.has(target.id)) {
       await member.roles.add(target, "Elder roles merged");
       given++;
