@@ -32,6 +32,7 @@ export function isEligible(member, roleIds = ELIGIBLE_ROLE_IDS) {
   return roleIds.some((roleId) => member?.roles?.cache?.has(roleId));
 }
 
+import { explain } from "../config/giveawayTerms.js";
 const mentions = (userIds) => userIds.map((id) => `<@${id}>`).join(", ");
 
 export function buildGiveawayEmbed(giveaway, thumbnailUrl) {
@@ -49,7 +50,7 @@ export function buildGiveawayEmbed(giveaway, thumbnailUrl) {
   }
   return new EmbedBuilder()
     .setTitle(giveaway.prize)
-    .setDescription([...(giveaway.message ? [giveaway.message, ""] : []), ...lines].join("\n"))
+    .setDescription([...(giveaway.message ? [giveaway.message, ""] : []), ...explain(giveaway.prize).flatMap((t) => [t, ""]), ...lines].join("\n"))
     .setThumbnail(thumbnailUrl)
     .setColor(PANEL_COLOR);
 }
