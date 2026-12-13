@@ -42,17 +42,16 @@ const OPEN_BG = "#463e4a";
 const BORDER = "#463c48";
 
 const ROW_H = 56;
+const COL_MACHINE = 130;
 const COL_ICON = 60;
-const COL_ITEM = 260;
+const COL_ITEM = 250;
+const COL_LEVEL = 70;
+const COL_TIME = 120;
 const COL_QTY = 80;
-const COL_TIME = 140;
-const COL_POINTS = 80;
 const COL_STATUS = 180;
 const PAD = 20;
 const HEADER_H = 34;
-const GAP = 40;
-
-const COL_W = COL_ICON + COL_ITEM + COL_QTY + COL_TIME + COL_POINTS + COL_STATUS;
+const COL_W = COL_MACHINE + COL_ICON + COL_ITEM + COL_LEVEL + COL_TIME + COL_QTY + COL_STATUS;
 
 function roundRectPath(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -64,31 +63,48 @@ function roundRectPath(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-async function drawColumn(ctx, originX, items, reservedCounts, indexOffset) {
-  let hx = originX + COL_ICON;
+// Splits a machine name into lines that fit the machine column.
+function wrap(ctx, text, maxWidth) {
+  const lines = [];
+  let line = "";
+  for (const word of text.split(" ")) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && ctx.measureText(next).width > maxWidth) {
+      lines.push(line);
+      line = word;
+    } else line = next;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+// One column of up to 20 rows: machine | item | level | production time of ONE item | max quantity | status.
+async function drawColumn(ctx, originX, items, reservedCounts) {
   ctx.fillStyle = HEADER_BG;
   ctx.fillRect(originX, PAD, COL_W, HEADER_H);
   ctx.fillStyle = SUBTEXT;
   ctx.font = '14px "DejaVu Sans"';
-  ctx.fillText("Item", hx + 8, PAD + 22);
-  hx += COL_ITEM;
-  ctx.fillText("Qty", hx + 8, PAD + 22);
-  hx += COL_QTY;
-  ctx.fillText("Time", hx + 8, PAD + 22);
-  hx += COL_TIME;
-  ctx.fillText("Pts", hx + 8, PAD + 22);
-  hx += COL_POINTS;
-  ctx.fillText("Status", hx + 8, PAD + 22);
+  let hx = originX;
+  for (const [label, width] of [
+    ["Machine", COL_MACHINE + COL_ICON],
+    ["Item", COL_ITEM],
+    ["Lvl", COL_LEVEL],
+    ["Time", COL_TIME],
+    ["Qty", COL_QTY],
+    ["Status", COL_STATUS],
+  ]) {
+    ctx.fillText(label, hx + 8, PAD + 22);
+    hx += width;
+  }
 
-  let y = PAD + HEADER_H;
+  const top = PAD + HEADER_H;
+  let y = top;
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
-    const globalIndex = indexOffset + i;
     ctx.fillStyle = i % 2 === 0 ? ROW_A : ROW_B;
     ctx.fillRect(originX, y, COL_W, ROW_H);
 
-    let x = originX;
-
+    let x = originX + COL_MACHINE;
     const icon = await getIcon(item.item);
     if (icon) {
       const size = 40;
@@ -101,18 +117,18 @@ async function drawColumn(ctx, originX, items, reservedCounts, indexOffset) {
     ctx.fillText(item.item, x, y + ROW_H / 2 + 6);
     x += COL_ITEM;
 
-    ctx.fillText(String(item.maxQuantity), x, y + ROW_H / 2 + 6);
-    x += COL_QTY;
-
     ctx.fillStyle = SUBTEXT;
-    ctx.fillText(item.time, x, y + ROW_H / 2 + 6);
+    ctx.fillText(String(item.level ?? ""), x + 8, y + ROW_H / 2 + 6);
+    x += COL_LEVEL;
+
+    ctx.fillText(item.prodTime ?? item.time, x, y + ROW_H / 2 + 6);
     x += COL_TIME;
 
     ctx.fillStyle = BRAND;
-    ctx.fillText(String(item.points), x, y + ROW_H / 2 + 6);
-    x += COL_POINTS;
+    ctx.fillText(String(item.maxQuantity), x, y + ROW_H / 2 + 6);
+    x += COL_QTY;
 
-    const count = reservedCounts[globalIndex] ?? 0;
+    const count = reservedCounts[i] ?? 0;
     const btnW = COL_STATUS - 30;
     const btnH = 36;
     const bx = x + 10;
@@ -139,32 +155,45 @@ async function drawColumn(ctx, originX, items, reservedCounts, indexOffset) {
     ctx.strokeStyle = BORDER;
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(originX, y);
+    ctx.moveTo(originX + COL_MACHINE, y);
     ctx.lineTo(originX + COL_W, y);
     ctx.stroke();
+  }
+
+  // The machine of each run of items, written once and centred over its rows, with a line between machines.
+  ctx.font = '15px "DejaVu Sans Bold"';
+  for (let start = 0; start < items.length; ) {
+    let end = start;
+    while (end < items.length && items[end].building === items[start].building) end++;
+    const runTop = top + start * ROW_H;
+    const runH = (end - start) * ROW_H;
+    ctx.fillStyle = HEADER_BG;
+    ctx.fillRect(originX, runTop, COL_MACHINE, runH);
+    const lines = wrap(ctx, items[start].building ?? "", COL_MACHINE - 16);
+    ctx.fillStyle = TEXT;
+    lines.forEach((line, n) => {
+      const w = ctx.measureText(line).width;
+      ctx.fillText(line, originX + (COL_MACHINE - w) / 2, runTop + runH / 2 + (n - (lines.length - 1) / 2) * 20 + 5);
+    });
+    ctx.strokeStyle = BRAND;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(originX, runTop + runH);
+    ctx.lineTo(originX + COL_W, runTop + runH);
+    ctx.stroke();
+    start = end;
   }
 }
 
 export async function renderDerbyChunk(chunk, reservedCounts) {
   ensureFonts();
-
-  const leftCount = Math.ceil(chunk.length / 2);
-  const left = chunk.slice(0, leftCount);
-  const right = chunk.slice(leftCount);
-  const rows = Math.max(left.length, right.length);
-
-  const width = right.length > 0 ? PAD * 2 + COL_W * 2 + GAP : PAD * 2 + COL_W;
-  const height = PAD + HEADER_H + ROW_H * rows + PAD;
+  const width = PAD * 2 + COL_W;
+  const height = PAD + HEADER_H + ROW_H * chunk.length + PAD;
 
   const canvas = createCanvas(width, height);
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = BG;
   ctx.fillRect(0, 0, width, height);
-
-  await drawColumn(ctx, PAD, left, reservedCounts, 0);
-  if (right.length > 0) {
-    await drawColumn(ctx, PAD + COL_W + GAP, right, reservedCounts, leftCount);
-  }
-
+  await drawColumn(ctx, PAD, chunk, reservedCounts);
   return canvas.encode("png");
 }

@@ -279,11 +279,11 @@ const sorted = ITEMS.map((row, i) => ({ row, i }))
   .sort((a, b) => BUILDINGS.indexOf(a.row[1]) - BUILDINGS.indexOf(b.row[1]) || a.row[2] - b.row[2] || a.i - b.i)
   .map((x) => x.row);
 
-const result = sorted.map(([item, , , perUnit]) => {
+const result = sorted.map(([item, building, level, perUnit]) => {
   const maxQuantity = QUANTITIES[item];
   const prev = old.get(item === "Butter Popcorn" ? "buttered popcorn" : item.toLowerCase());
   const time = prev && prev.maxQuantity === maxQuantity ? prev.time : formatTime(perUnit * maxQuantity * TIME_FACTOR);
-  return { item, maxQuantity, time, points: 320 };
+  return { item, building, level, prodTime: formatTime(perUnit), maxQuantity, time, points: 320 };
 });
 
 fs.writeFileSync(outFile, JSON.stringify(result, null, 2) + "\n");

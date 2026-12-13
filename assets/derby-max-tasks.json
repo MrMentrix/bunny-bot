@@ -1,726 +1,1089 @@
 [
   {
     "item": "Cookie",
+    "building": "Bakery",
+    "level": 10,
+    "prodTime": "1 h",
     "maxQuantity": 25,
     "time": "1 d 21 h",
     "points": 320
   },
   {
     "item": "Raspberry Muffin",
+    "building": "Bakery",
+    "level": 19,
+    "prodTime": "45 min",
     "maxQuantity": 25,
     "time": "1 d 10 h",
     "points": 320
   },
   {
     "item": "Blackberry Muffin",
+    "building": "Bakery",
+    "level": 26,
+    "prodTime": "45 min",
     "maxQuantity": 20,
     "time": "1 d 3 h",
     "points": 320
   },
   {
     "item": "Potato Bread",
+    "building": "Bakery",
+    "level": 39,
+    "prodTime": "45 min",
     "maxQuantity": 16,
     "time": "1 d 21 h",
     "points": 320
   },
   {
     "item": "Frutti di Mare Pizza",
+    "building": "Bakery",
+    "level": 45,
+    "prodTime": "15 min",
     "maxQuantity": 29,
     "time": "14 h",
     "points": 320
   },
   {
     "item": "Banana Bread",
+    "building": "Bakery",
+    "level": 91,
+    "prodTime": "30 min",
     "maxQuantity": 27,
     "time": "1 d 10 h",
     "points": 320
   },
   {
     "item": "Macaroons",
+    "building": "Bakery",
+    "level": 101,
+    "prodTime": "30 min",
     "maxQuantity": 24,
     "time": "21 h 36 min",
     "points": 320
   },
   {
     "item": "Pineapple Coconut Bars",
+    "building": "Bakery",
+    "level": 120,
+    "prodTime": "40 min",
     "maxQuantity": 22,
     "time": "1 d 2 h 24 min",
     "points": 320
   },
   {
     "item": "Goat Cheese",
+    "building": "Dairy",
+    "level": 33,
+    "prodTime": "1 h 30 min",
     "maxQuantity": 17,
     "time": "1 d 22 h",
     "points": 320
   },
   {
     "item": "Syrup",
+    "building": "Sugar Mill",
+    "level": 18,
+    "prodTime": "1 h 30 min",
     "maxQuantity": 17,
     "time": "1 d 22 h",
     "points": 320
   },
   {
     "item": "Butter Popcorn",
+    "building": "Popcorn Pot",
+    "level": 16,
+    "prodTime": "1 h",
     "maxQuantity": 25,
     "time": "1 d 21 h",
     "points": 320
   },
   {
     "item": "Chili Popcorn",
+    "building": "Popcorn Pot",
+    "level": 25,
+    "prodTime": "2 h",
     "maxQuantity": 13,
     "time": "1 d 23 h",
     "points": 320
   },
   {
     "item": "Honey Popcorn",
+    "building": "Popcorn Pot",
+    "level": 40,
+    "prodTime": "1 h 30 min",
     "maxQuantity": 17,
     "time": "1 d 22 h",
     "points": 320
   },
   {
     "item": "Snack Mix",
+    "building": "Popcorn Pot",
+    "level": 64,
+    "prodTime": "45 min",
     "maxQuantity": 25,
     "time": "1 d 9 h 45 min",
     "points": 320
   },
   {
     "item": "Bacon and Eggs",
+    "building": "BBQ Grill",
+    "level": 11,
+    "prodTime": "1 h",
     "maxQuantity": 22,
     "time": "1 d 16 h",
     "points": 320
   },
   {
     "item": "Hamburger",
+    "building": "BBQ Grill",
+    "level": 18,
+    "prodTime": "2 h",
     "maxQuantity": 13,
     "time": "1 d 23 h",
     "points": 320
   },
   {
     "item": "Roasted Tomatoes",
+    "building": "BBQ Grill",
+    "level": 30,
+    "prodTime": "1 h 30 min",
     "maxQuantity": 17,
     "time": "1 d 22 h",
     "points": 320
   },
   {
     "item": "Baked Potato",
+    "building": "BBQ Grill",
+    "level": 35,
+    "prodTime": "35 min",
     "maxQuantity": 17,
     "time": "18 h",
     "points": 320
   },
   {
     "item": "Fish and Chips",
+    "building": "BBQ Grill",
+    "level": 41,
+    "prodTime": "1 h 30 min",
     "maxQuantity": 12,
     "time": "1 d 9 h",
     "points": 320
   },
   {
     "item": "Lobster Skewer",
+    "building": "BBQ Grill",
+    "level": 48,
+    "prodTime": "40 min",
     "maxQuantity": 19,
     "time": "23 h",
     "points": 320
   },
   {
     "item": "Grilled Onion",
+    "building": "BBQ Grill",
+    "level": 68,
+    "prodTime": "1 h",
     "maxQuantity": 24,
     "time": "1 d 20 h",
     "points": 320
   },
   {
     "item": "Stuffed Peppers",
+    "building": "BBQ Grill",
+    "level": 80,
+    "prodTime": "20 min",
     "maxQuantity": 30,
     "time": "18 h",
     "points": 320
   },
   {
     "item": "Grilled Eggplant",
+    "building": "BBQ Grill",
+    "level": 90,
+    "prodTime": "40 min",
     "maxQuantity": 16,
     "time": "20 h",
     "points": 320
   },
   {
     "item": "Banana Pancakes",
+    "building": "BBQ Grill",
+    "level": 94,
+    "prodTime": "1 h",
     "maxQuantity": 15,
     "time": "1 d 3 h",
     "points": 320
   },
   {
     "item": "Carrot Pie",
+    "building": "Pie Oven",
+    "level": 14,
+    "prodTime": "1 h",
     "maxQuantity": 25,
     "time": "1 d 21 h",
     "points": 320
   },
   {
     "item": "Pumpkin Pie",
+    "building": "Pie Oven",
+    "level": 15,
+    "prodTime": "2 h",
     "maxQuantity": 13,
     "time": "1 d 21 h",
     "points": 320
   },
   {
     "item": "Feta Pie",
+    "building": "Pie Oven",
+    "level": 34,
+    "prodTime": "1 h 30 min",
     "maxQuantity": 14,
     "time": "1 d 14 h",
     "points": 320
   },
   {
     "item": "Chocolate Pie",
+    "building": "Pie Oven",
+    "level": 65,
+    "prodTime": "1 h 15 min",
     "maxQuantity": 12,
     "time": "1 d 3 h",
     "points": 320
   },
   {
     "item": "Passion Fruit Pie",
+    "building": "Pie Oven",
+    "level": 92,
+    "prodTime": "50 min",
     "maxQuantity": 25,
     "time": "1 d 13 h 30 min",
     "points": 320
   },
   {
     "item": "Mushroom Pot Pie",
+    "building": "Pie Oven",
+    "level": 97,
+    "prodTime": "1 h",
     "maxQuantity": 25,
     "time": "1 d 21 h",
     "points": 320
   },
   {
     "item": "Eggplant Parmesan",
+    "building": "Pie Oven",
+    "level": 99,
+    "prodTime": "45 min",
     "maxQuantity": 12,
     "time": "17 h",
     "points": 320
   },
   {
     "item": "Sweater",
+    "building": "Loom",
+    "level": 17,
+    "prodTime": "2 h",
     "maxQuantity": 13,
     "time": "1 d 23 h",
     "points": 320
   },
   {
     "item": "Blue Woolly Hat",
+    "building": "Loom",
+    "level": 19,
+    "prodTime": "1 h",
     "maxQuantity": 25,
     "time": "1 d 3 h",
     "points": 320
   },
   {
     "item": "Cotton Shirt",
+    "building": "Sewing Machine",
+    "level": 19,
+    "prodTime": "45 min",
     "maxQuantity": 20,
     "time": "1 d 3 h",
     "points": 320
   },
   {
     "item": "Carrot Cake",
+    "building": "Cake Oven",
+    "level": 21,
+    "prodTime": "1 h 30 min",
     "maxQuantity": 17,
     "time": "1 d 22 h",
     "points": 320
   },
   {
     "item": "Red Berry Cake",
+    "building": "Cake Oven",
+    "level": 23,
+    "prodTime": "1 h",
     "maxQuantity": 18,
     "time": "1 d 9 h",
     "points": 320
   },
   {
     "item": "Fancy Cake",
+    "building": "Cake Oven",
+    "level": 54,
+    "prodTime": "15 min",
     "maxQuantity": 22,
     "time": "9 h 54 min",
     "points": 320
   },
   {
     "item": "Pineapple Cake",
+    "building": "Cake Oven",
+    "level": 65,
+    "prodTime": "1 h 15 min",
     "maxQuantity": 12,
     "time": "1 d 3 h",
     "points": 320
   },
   {
     "item": "Apple Juice",
+    "building": "Juice Press",
+    "level": 28,
+    "prodTime": "2 h",
     "maxQuantity": 13,
     "time": "1 d 23 h",
     "points": 320
   },
   {
     "item": "Tomato Juice",
+    "building": "Juice Press",
+    "level": 31,
+    "prodTime": "1 h 30 min",
     "maxQuantity": 17,
     "time": "1 d 22 h",
     "points": 320
   },
   {
     "item": "Pineapple Juice",
+    "building": "Juice Press",
+    "level": 52,
+    "prodTime": "45 min",
     "maxQuantity": 25,
     "time": "1 d 10 h",
     "points": 320
   },
   {
     "item": "Passion Fruit Juice",
+    "building": "Juice Press",
+    "level": 88,
+    "prodTime": "45 min",
     "maxQuantity": 25,
     "time": "1 d 9 h 45 min",
     "points": 320
   },
   {
     "item": "Watermelon Juice",
+    "building": "Juice Press",
+    "level": 92,
+    "prodTime": "1 h",
     "maxQuantity": 25,
     "time": "1 d 21 h",
     "points": 320
   },
   {
     "item": "Mango Juice",
+    "building": "Juice Press",
+    "level": 97,
+    "prodTime": "50 min",
     "maxQuantity": 22,
     "time": "1 d 9 h",
     "points": 320
   },
   {
     "item": "Guava Juice",
+    "building": "Juice Press",
+    "level": 104,
+    "prodTime": "55 min",
     "maxQuantity": 21,
     "time": "1 d 10 h 39 min",
     "points": 320
   },
   {
     "item": "Vanilla Ice Cream",
+    "building": "Ice Cream Maker",
+    "level": 29,
+    "prodTime": "2 h",
     "maxQuantity": 13,
     "time": "1 d 23 h",
     "points": 320
   },
   {
     "item": "Sesame Ice Cream",
+    "building": "Ice Cream Maker",
+    "level": 50,
+    "prodTime": "2 h",
     "maxQuantity": 13,
     "time": "1 d 23 h",
     "points": 320
   },
   {
     "item": "Affogato",
+    "building": "Ice Cream Maker",
+    "level": 78,
+    "prodTime": "20 min",
     "maxQuantity": 23,
     "time": "13 h 48 min",
     "points": 320
   },
   {
     "item": "Coconut Ice Cream",
+    "building": "Ice Cream Maker",
+    "level": 102,
+    "prodTime": "15 min",
     "maxQuantity": 29,
     "time": "13 h 3 min",
     "points": 320
   },
   {
     "item": "Hot Chocolate",
+    "building": "Coffee Kiosk",
+    "level": 47,
+    "prodTime": "25 min",
     "maxQuantity": 30,
     "time": "1 d 20 h",
     "points": 320
   },
   {
     "item": "Asparagus Soup",
+    "building": "Soup Kitchen",
+    "level": 51,
+    "prodTime": "1 h",
     "maxQuantity": 20,
     "time": "1 d 12 h",
     "points": 320
   },
   {
     "item": "Cabbage Soup",
+    "building": "Soup Kitchen",
+    "level": 65,
+    "prodTime": "1 h 30 min",
     "maxQuantity": 12,
     "time": "1 d 8 h 24 min",
     "points": 320
   },
   {
     "item": "Bell Pepper Soup",
+    "building": "Soup Kitchen",
+    "level": 81,
+    "prodTime": "1 h",
     "maxQuantity": 12,
     "time": "22 h",
     "points": 320
   },
   {
     "item": "Broccoli Soup",
+    "building": "Soup Kitchen",
+    "level": 87,
+    "prodTime": "1 h 30 min",
     "maxQuantity": 13,
     "time": "1 d 6 h",
     "points": 320
   },
   {
     "item": "Mushroom Soup",
+    "building": "Soup Kitchen",
+    "level": 104,
+    "prodTime": "1 h 20 min",
     "maxQuantity": 17,
     "time": "1 d 17 h",
     "points": 320
   },
   {
     "item": "Strawberry Candle",
+    "building": "Candle Maker",
+    "level": 48,
+    "prodTime": "2 h",
     "maxQuantity": 11,
     "time": "1 d 16 h",
     "points": 320
   },
   {
     "item": "Raspberry Candle",
+    "building": "Candle Maker",
+    "level": 52,
+    "prodTime": "1 h 45 min",
     "maxQuantity": 12,
     "time": "1 d 14 h",
     "points": 320
   },
   {
     "item": "Colorful Candles",
+    "building": "Candle Maker",
+    "level": 84,
+    "prodTime": "1 h 50 min",
     "maxQuantity": 13,
     "time": "1 d 18 h 54 min",
     "points": 320
   },
   {
     "item": "Rustic Bouquet",
+    "building": "Flower Shop",
+    "level": 49,
+    "prodTime": "45 min",
     "maxQuantity": 21,
     "time": "1 d 5 h",
     "points": 320
   },
   {
     "item": "Bright Bouquet",
+    "building": "Flower Shop",
+    "level": 65,
+    "prodTime": "20 min",
     "maxQuantity": 28,
     "time": "17 h",
     "points": 320
   },
   {
     "item": "Gracious Bouquet",
+    "building": "Flower Shop",
+    "level": 73,
+    "prodTime": "40 min",
     "maxQuantity": 14,
     "time": "16 h 48 min",
     "points": 320
   },
   {
     "item": "Birthday Bouquet",
+    "building": "Flower Shop",
+    "level": 92,
+    "prodTime": "20 min",
     "maxQuantity": 29,
     "time": "17 h 24 min",
     "points": 320
   },
   {
     "item": "Veggie Bouquet",
+    "building": "Flower Shop",
+    "level": 106,
+    "prodTime": "15 min",
     "maxQuantity": 29,
     "time": "13 h 3 min",
     "points": 320
   },
   {
     "item": "Toffee",
+    "building": "Candy Machine",
+    "level": 52,
+    "prodTime": "1 h 30 min",
     "maxQuantity": 16,
     "time": "1 d 20 h",
     "points": 320
   },
   {
     "item": "Honey Peanuts",
+    "building": "Candy Machine",
+    "level": 63,
+    "prodTime": "40 min",
     "maxQuantity": 25,
     "time": "1 d 6 h",
     "points": 320
   },
   {
     "item": "Sesame Brittle",
+    "building": "Candy Machine",
+    "level": 78,
+    "prodTime": "1 h",
     "maxQuantity": 25,
     "time": "1 d 21 h",
     "points": 320
   },
   {
     "item": "Olive Oil",
+    "building": "Sauce Maker",
+    "level": 60,
+    "prodTime": "45 min",
     "maxQuantity": 17,
     "time": "1 d 21 h",
     "points": 320
   },
   {
     "item": "Lemon Curd",
+    "building": "Sauce Maker",
+    "level": 66,
+    "prodTime": "25 min",
     "maxQuantity": 26,
     "time": "1 d 21 h",
     "points": 320
   },
   {
     "item": "Olive Dip",
+    "building": "Sauce Maker",
+    "level": 66,
+    "prodTime": "45 min",
     "maxQuantity": 11,
     "time": "15 h",
     "points": 320
   },
   {
     "item": "Sushi Roll",
+    "building": "Sushi Bar",
+    "level": 56,
+    "prodTime": "1 h",
     "maxQuantity": 12,
     "time": "1 d 1 h",
     "points": 320
   },
   {
     "item": "Rice Ball",
+    "building": "Sushi Bar",
+    "level": 110,
+    "prodTime": "45 min",
     "maxQuantity": 12,
     "time": "16 h 12 min",
     "points": 320
   },
   {
     "item": "Beetroot Salad",
+    "building": "Salad Bar",
+    "level": 76,
+    "prodTime": "45 min",
     "maxQuantity": 20,
     "time": "1 d 3 h",
     "points": 320
   },
   {
     "item": "Summer Rolls",
+    "building": "Salad Bar",
+    "level": 78,
+    "prodTime": "1 h",
     "maxQuantity": 16,
     "time": "1 d 5 h",
     "points": 320
   },
   {
     "item": "Mushroom Salad",
+    "building": "Salad Bar",
+    "level": 89,
+    "prodTime": "1 h",
     "maxQuantity": 24,
     "time": "1 d 20 h",
     "points": 320
   },
   {
     "item": "Honey Toast",
+    "building": "Sandwich Bar",
+    "level": 69,
+    "prodTime": "1 h",
     "maxQuantity": 25,
     "time": "1 d 21 h",
     "points": 320
   },
   {
     "item": "Cucumber Sandwich",
+    "building": "Sandwich Bar",
+    "level": 79,
+    "prodTime": "35 min",
     "maxQuantity": 11,
     "time": "11 h",
     "points": 320
   },
   {
     "item": "Goat Cheese Toast",
+    "building": "Sandwich Bar",
+    "level": 92,
+    "prodTime": "50 min",
     "maxQuantity": 16,
     "time": "1 d",
     "points": 320
   },
   {
     "item": "Hummus Wrap",
+    "building": "Sandwich Bar",
+    "level": 109,
+    "prodTime": "30 min",
     "maxQuantity": 27,
     "time": "1 d 18 min",
     "points": 320
   },
   {
     "item": "Green Smoothie",
+    "building": "Smoothie Mixer",
+    "level": 66,
+    "prodTime": "45 min",
     "maxQuantity": 15,
     "time": "1 d 21 h",
     "points": 320
   },
   {
     "item": "Cucumber Smoothie",
+    "building": "Smoothie Mixer",
+    "level": 70,
+    "prodTime": "40 min",
     "maxQuantity": 25,
     "time": "1 d 6 h",
     "points": 320
   },
   {
     "item": "Yogurt Smoothie",
+    "building": "Smoothie Mixer",
+    "level": 70,
+    "prodTime": "1 h",
     "maxQuantity": 14,
     "time": "1 d 23 h",
     "points": 320
   },
   {
     "item": "Mixed Smoothie",
+    "building": "Smoothie Mixer",
+    "level": 88,
+    "prodTime": "30 min",
     "maxQuantity": 22,
     "time": "20 h",
     "points": 320
   },
   {
     "item": "Black Sesame Smoothie",
+    "building": "Smoothie Mixer",
+    "level": 93,
+    "prodTime": "45 min",
     "maxQuantity": 19,
     "time": "1 d 2 h",
     "points": 320
   },
   {
     "item": "Plum Smoothie",
+    "building": "Smoothie Mixer",
+    "level": 102,
+    "prodTime": "35 min",
     "maxQuantity": 13,
     "time": "14 h",
     "points": 320
   },
   {
     "item": "Tropical Smoothie",
+    "building": "Smoothie Mixer",
+    "level": 104,
+    "prodTime": "40 min",
     "maxQuantity": 12,
     "time": "14 h 24 min",
     "points": 320
   },
   {
     "item": "Fried Rice",
+    "building": "Wok Kitchen",
+    "level": 69,
+    "prodTime": "1 h",
     "maxQuantity": 22,
     "time": "1 d 15 h 36 min",
     "points": 320
   },
   {
     "item": "Peanut Noodles",
+    "building": "Wok Kitchen",
+    "level": 86,
+    "prodTime": "45 min",
     "maxQuantity": 16,
     "time": "21 h 36 min",
     "points": 320
   },
   {
     "item": "Broccoli Pasta",
+    "building": "Pasta Kitchen",
+    "level": 83,
+    "prodTime": "1 h",
     "maxQuantity": 15,
     "time": "1 d 3 h",
     "points": 320
   },
   {
     "item": "Mushroom Pasta",
+    "building": "Pasta Kitchen",
+    "level": 101,
+    "prodTime": "1 h 15 min",
     "maxQuantity": 14,
     "time": "1d 8h",
     "points": 320
   },
   {
     "item": "Hot Dog",
+    "building": "Hot Dog Stand",
+    "level": 75,
+    "prodTime": "30 min",
     "maxQuantity": 27,
     "time": "1 d 21 h",
     "points": 320
   },
   {
     "item": "Tofu Dog",
+    "building": "Hot Dog Stand",
+    "level": 76,
+    "prodTime": "45 min",
     "maxQuantity": 14,
     "time": "19 h",
     "points": 320
   },
   {
     "item": "Sprinkled Donut",
+    "building": "Donut Maker",
+    "level": 79,
+    "prodTime": "20 min",
     "maxQuantity": 30,
     "time": "18 h",
     "points": 320
   },
   {
     "item": "Bacon Donut",
+    "building": "Donut Maker",
+    "level": 88,
+    "prodTime": "30 min",
     "maxQuantity": 23,
     "time": "20 h 42 min",
     "points": 320
   },
   {
     "item": "Filled Donut",
+    "building": "Donut Maker",
+    "level": 93,
+    "prodTime": "35 min",
     "maxQuantity": 14,
     "time": "14 h 42 min",
     "points": 320
   },
   {
     "item": "Colorful Omelet",
+    "building": "Omelet Station",
+    "level": 77,
+    "prodTime": "1 h",
     "maxQuantity": 25,
     "time": "1 d 21 h",
     "points": 320
   },
   {
     "item": "Spring Omelet",
+    "building": "Omelet Station",
+    "level": 77,
+    "prodTime": "40 min",
     "maxQuantity": 21,
     "time": "1 d 1 h 12 min",
     "points": 320
   },
   {
     "item": "Potato Omelet",
+    "building": "Omelet Station",
+    "level": 87,
+    "prodTime": "1 h 15 min",
     "maxQuantity": 11,
     "time": "1 d 45 min",
     "points": 320
   },
   {
     "item": "Taco",
+    "building": "Taco Kitchen",
+    "level": 77,
+    "prodTime": "45 min",
     "maxQuantity": 13,
     "time": "18 h",
     "points": 320
   },
   {
     "item": "Quesadilla",
+    "building": "Taco Kitchen",
+    "level": 82,
+    "prodTime": "1 h",
     "maxQuantity": 20,
     "time": "1 d 12 h",
     "points": 320
   },
   {
     "item": "Milk Tea",
+    "building": "Tea Stand",
+    "level": 81,
+    "prodTime": "45 min",
     "maxQuantity": 23,
     "time": "1d 8h",
     "points": 320
   },
   {
     "item": "Honey Tea",
+    "building": "Tea Stand",
+    "level": 83,
+    "prodTime": "40 min",
     "maxQuantity": 22,
     "time": "1 d 3 h",
     "points": 320
   },
   {
     "item": "Orange Tea",
+    "building": "Tea Stand",
+    "level": 89,
+    "prodTime": "40 min",
     "maxQuantity": 19,
     "time": "23 h",
     "points": 320
   },
   {
     "item": "Mint Tea",
+    "building": "Tea Stand",
+    "level": 97,
+    "prodTime": "35 min",
     "maxQuantity": 18,
     "time": "19 h",
     "points": 320
   },
   {
     "item": "Pomegranate Tea",
+    "building": "Tea Stand",
+    "level": 107,
+    "prodTime": "34 min",
     "maxQuantity": 16,
     "time": "16 h 19 min",
     "points": 320
   },
   {
     "item": "Chocolate Fondue",
+    "building": "Fondue Pot",
+    "level": 81,
+    "prodTime": "25 min",
     "maxQuantity": 18,
     "time": "13 h 30 min",
     "points": 320
   },
   {
     "item": "Bacon Fondue",
+    "building": "Fondue Pot",
+    "level": 86,
+    "prodTime": "30 min",
     "maxQuantity": 21,
     "time": "18 h 54 min",
     "points": 320
   },
   {
     "item": "Cheese Fondue",
+    "building": "Fondue Pot",
+    "level": 91,
+    "prodTime": "20 min",
     "maxQuantity": 22,
     "time": "13 h 12 min",
     "points": 320
   },
   {
     "item": "Tropical Fondue",
+    "building": "Fondue Pot",
+    "level": 100,
+    "prodTime": "35 min",
     "maxQuantity": 13,
     "time": "13 h 39 min",
     "points": 320
   },
   {
     "item": "Honey Soap",
+    "building": "Bath Kiosk",
+    "level": 84,
+    "prodTime": "1 h",
     "maxQuantity": 17,
     "time": "1 d 6 h 36 min",
     "points": 320
   },
   {
     "item": "Exfoliating Soap",
+    "building": "Bath Kiosk",
+    "level": 93,
+    "prodTime": "1 h",
     "maxQuantity": 14,
     "time": "1 d 1 h 12 min",
     "points": 320
   },
   {
     "item": "Honey Face Mask",
+    "building": "Bath Kiosk",
+    "level": 99,
+    "prodTime": "1 h 30 min",
     "maxQuantity": 15,
     "time": "1 d 16 h 30 min",
     "points": 320
   },
   {
     "item": "Rich Soap",
+    "building": "Bath Kiosk",
+    "level": 121,
+    "prodTime": "1 h 10 min",
     "maxQuantity": 14,
     "time": "1 d 5 h 24 min",
     "points": 320
   },
   {
     "item": "Chili Poppers",
+    "building": "Deep Fryer",
+    "level": 98,
+    "prodTime": "40 min",
     "maxQuantity": 13,
     "time": "15 h 36 min",
     "points": 320
   },
   {
     "item": "Falafel",
+    "building": "Deep Fryer",
+    "level": 98,
+    "prodTime": "55 min",
     "maxQuantity": 20,
     "time": "1 d 9 h",
     "points": 320
   },
   {
     "item": "Fried Candy Bar",
+    "building": "Deep Fryer",
+    "level": 100,
+    "prodTime": "15 min",
     "maxQuantity": 25,
     "time": "11 h 15 min",
     "points": 320
   },
   {
     "item": "Samosa",
+    "building": "Deep Fryer",
+    "level": 103,
+    "prodTime": "1 h 15 min",
     "maxQuantity": 13,
     "time": "1 d 5 h 15 min",
     "points": 320
   },
   {
     "item": "Plain Yogurt",
+    "building": "Yogurt Maker",
+    "level": 103,
+    "prodTime": "2 h",
     "maxQuantity": 11,
     "time": "1 d 15 h 36 min",
     "points": 320
   },
   {
     "item": "Strawberry Yogurt",
+    "building": "Yogurt Maker",
+    "level": 105,
+    "prodTime": "40 min",
     "maxQuantity": 12,
     "time": "14 h 24 min",
     "points": 320
   },
   {
     "item": "Chickpea Stew",
+    "building": "Stew Pot",
+    "level": 106,
+    "prodTime": "1 h 30 min",
     "maxQuantity": 12,
     "time": "1 d 8 h 24 min",
     "points": 320
   },
   {
     "item": "Plain Cupcake",
+    "building": "Cupcake Maker",
+    "level": 109,
+    "prodTime": "40 min",
     "maxQuantity": 14,
     "time": "16 h 48 min",
     "points": 320
   },
   {
     "item": "Breakfast Waffles",
+    "building": "Waffle Maker",
+    "level": 119,
+    "prodTime": "45 min",
     "maxQuantity": 11,
     "time": "14 h 51 min",
     "points": 320

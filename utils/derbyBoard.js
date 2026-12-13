@@ -115,9 +115,9 @@ export async function reseedOnce(client) {
   }
 }
 
-// Once at startup (marker data/board-ordered.done): posts the boards again with the new items and order.
+// Once at startup (marker data/board-layout2.done): posts the boards again with the new items and order.
 export async function repostBoardsOnce(client) {
-  const marker = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data", "board-ordered.done");
+  const marker = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data", "board-layout2.done");
   if (fs.existsSync(marker)) return;
   fs.writeFileSync(marker, "");
   for (const board of allBoards()) {
