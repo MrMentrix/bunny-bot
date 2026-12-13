@@ -12,7 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const TIME_FACTOR = 1;
+const TIME_FACTOR = 1.8;
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const outFile = path.join(root, "assets", "derby-max-tasks.json");
 

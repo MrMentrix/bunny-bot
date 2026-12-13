@@ -38,13 +38,13 @@
   {
     "item": "Macaroons",
     "maxQuantity": 24,
-    "time": "12 h",
+    "time": "21 h 36 min",
     "points": 320
   },
   {
     "item": "Pineapple Coconut Bars",
     "maxQuantity": 22,
-    "time": "14 h 40 min",
+    "time": "1 d 2 h 24 min",
     "points": 320
   },
   {
@@ -80,7 +80,7 @@
   {
     "item": "Snack Mix",
     "maxQuantity": 25,
-    "time": "18 h 45 min",
+    "time": "1 d 9 h 45 min",
     "points": 320
   },
   {
@@ -128,7 +128,7 @@
   {
     "item": "Stuffed Peppers",
     "maxQuantity": 30,
-    "time": "10 h",
+    "time": "18 h",
     "points": 320
   },
   {
@@ -164,19 +164,19 @@
   {
     "item": "Chocolate Pie",
     "maxQuantity": 12,
-    "time": "15 h",
+    "time": "1 d 3 h",
     "points": 320
   },
   {
     "item": "Passion Fruit Pie",
     "maxQuantity": 25,
-    "time": "20 h 50 min",
+    "time": "1 d 13 h 30 min",
     "points": 320
   },
   {
     "item": "Mushroom Pot Pie",
     "maxQuantity": 25,
-    "time": "1 d 1 h",
+    "time": "1 d 21 h",
     "points": 320
   },
   {
@@ -218,7 +218,7 @@
   {
     "item": "Fancy Cake",
     "maxQuantity": 22,
-    "time": "5 h 30 min",
+    "time": "9 h 54 min",
     "points": 320
   },
   {
@@ -248,7 +248,7 @@
   {
     "item": "Passion Fruit Juice",
     "maxQuantity": 25,
-    "time": "18 h 45 min",
+    "time": "1 d 9 h 45 min",
     "points": 320
   },
   {
@@ -260,13 +260,13 @@
   {
     "item": "Mango Juice",
     "maxQuantity": 22,
-    "time": "18 h 20 min",
+    "time": "1 d 9 h",
     "points": 320
   },
   {
     "item": "Guava Juice",
     "maxQuantity": 21,
-    "time": "19 h 15 min",
+    "time": "1 d 10 h 39 min",
     "points": 320
   },
   {
@@ -284,13 +284,13 @@
   {
     "item": "Affogato",
     "maxQuantity": 23,
-    "time": "7 h 40 min",
+    "time": "13 h 48 min",
     "points": 320
   },
   {
     "item": "Coconut Ice Cream",
     "maxQuantity": 29,
-    "time": "7 h 15 min",
+    "time": "13 h 3 min",
     "points": 320
   },
   {
@@ -302,13 +302,13 @@
   {
     "item": "Asparagus Soup",
     "maxQuantity": 20,
-    "time": "20 h",
+    "time": "1 d 12 h",
     "points": 320
   },
   {
     "item": "Cabbage Soup",
     "maxQuantity": 12,
-    "time": "18 h",
+    "time": "1 d 8 h 24 min",
     "points": 320
   },
   {
@@ -344,7 +344,7 @@
   {
     "item": "Colorful Candles",
     "maxQuantity": 13,
-    "time": "23 h 50 min",
+    "time": "1 d 18 h 54 min",
     "points": 320
   },
   {
@@ -362,19 +362,19 @@
   {
     "item": "Gracious Bouquet",
     "maxQuantity": 14,
-    "time": "9 h 20 min",
+    "time": "16 h 48 min",
     "points": 320
   },
   {
     "item": "Birthday Bouquet",
     "maxQuantity": 29,
-    "time": "9 h 40 min",
+    "time": "17 h 24 min",
     "points": 320
   },
   {
     "item": "Veggie Bouquet",
     "maxQuantity": 29,
-    "time": "7 h 15 min",
+    "time": "13 h 3 min",
     "points": 320
   },
   {
@@ -386,7 +386,7 @@
   {
     "item": "Honey Peanuts",
     "maxQuantity": 25,
-    "time": "16 h 40 min",
+    "time": "1 d 6 h",
     "points": 320
   },
   {
@@ -422,13 +422,13 @@
   {
     "item": "Rice Ball",
     "maxQuantity": 12,
-    "time": "9 h",
+    "time": "16 h 12 min",
     "points": 320
   },
   {
     "item": "Beetroot Salad",
     "maxQuantity": 20,
-    "time": "15 h",
+    "time": "1 d 3 h",
     "points": 320
   },
   {
@@ -464,7 +464,7 @@
   {
     "item": "Hummus Wrap",
     "maxQuantity": 27,
-    "time": "13 h 30 min",
+    "time": "1 d 18 min",
     "points": 320
   },
   {
@@ -506,19 +506,19 @@
   {
     "item": "Tropical Smoothie",
     "maxQuantity": 12,
-    "time": "8 h",
+    "time": "14 h 24 min",
     "points": 320
   },
   {
     "item": "Fried Rice",
     "maxQuantity": 22,
-    "time": "22 h",
+    "time": "1 d 15 h 36 min",
     "points": 320
   },
   {
     "item": "Peanut Noodles",
     "maxQuantity": 16,
-    "time": "12 h",
+    "time": "21 h 36 min",
     "points": 320
   },
   {
@@ -548,37 +548,37 @@
   {
     "item": "Sprinkled Donut",
     "maxQuantity": 30,
-    "time": "10 h",
+    "time": "18 h",
     "points": 320
   },
   {
     "item": "Bacon Donut",
     "maxQuantity": 23,
-    "time": "11 h 30 min",
+    "time": "20 h 42 min",
     "points": 320
   },
   {
     "item": "Filled Donut",
     "maxQuantity": 14,
-    "time": "8 h 10 min",
+    "time": "14 h 42 min",
     "points": 320
   },
   {
     "item": "Colorful Omelet",
     "maxQuantity": 25,
-    "time": "1 d 1 h",
+    "time": "1 d 21 h",
     "points": 320
   },
   {
     "item": "Spring Omelet",
     "maxQuantity": 21,
-    "time": "14 h",
+    "time": "1 d 1 h 12 min",
     "points": 320
   },
   {
     "item": "Potato Omelet",
     "maxQuantity": 11,
-    "time": "13 h 45 min",
+    "time": "1 d 45 min",
     "points": 320
   },
   {
@@ -620,109 +620,109 @@
   {
     "item": "Pomegranate Tea",
     "maxQuantity": 16,
-    "time": "9 h 4 min",
+    "time": "16 h 19 min",
     "points": 320
   },
   {
     "item": "Chocolate Fondue",
     "maxQuantity": 18,
-    "time": "7 h 30 min",
+    "time": "13 h 30 min",
     "points": 320
   },
   {
     "item": "Bacon Fondue",
     "maxQuantity": 21,
-    "time": "10 h 30 min",
+    "time": "18 h 54 min",
     "points": 320
   },
   {
     "item": "Cheese Fondue",
     "maxQuantity": 22,
-    "time": "7 h 20 min",
+    "time": "13 h 12 min",
     "points": 320
   },
   {
     "item": "Tropical Fondue",
     "maxQuantity": 13,
-    "time": "7 h 35 min",
+    "time": "13 h 39 min",
     "points": 320
   },
   {
     "item": "Honey Soap",
     "maxQuantity": 17,
-    "time": "17 h",
+    "time": "1 d 6 h 36 min",
     "points": 320
   },
   {
     "item": "Exfoliating Soap",
     "maxQuantity": 14,
-    "time": "14 h",
+    "time": "1 d 1 h 12 min",
     "points": 320
   },
   {
     "item": "Honey Face Mask",
     "maxQuantity": 15,
-    "time": "22 h 30 min",
+    "time": "1 d 16 h 30 min",
     "points": 320
   },
   {
     "item": "Rich Soap",
     "maxQuantity": 14,
-    "time": "16 h 20 min",
+    "time": "1 d 5 h 24 min",
     "points": 320
   },
   {
     "item": "Chili Poppers",
     "maxQuantity": 13,
-    "time": "8 h 40 min",
+    "time": "15 h 36 min",
     "points": 320
   },
   {
     "item": "Falafel",
     "maxQuantity": 20,
-    "time": "18 h 20 min",
+    "time": "1 d 9 h",
     "points": 320
   },
   {
     "item": "Fried Candy Bar",
     "maxQuantity": 25,
-    "time": "6 h 15 min",
+    "time": "11 h 15 min",
     "points": 320
   },
   {
     "item": "Samosa",
     "maxQuantity": 13,
-    "time": "16 h 15 min",
+    "time": "1 d 5 h 15 min",
     "points": 320
   },
   {
     "item": "Plain Yogurt",
     "maxQuantity": 11,
-    "time": "22 h",
+    "time": "1 d 15 h 36 min",
     "points": 320
   },
   {
     "item": "Strawberry Yogurt",
     "maxQuantity": 12,
-    "time": "8 h",
+    "time": "14 h 24 min",
     "points": 320
   },
   {
     "item": "Chickpea Stew",
     "maxQuantity": 12,
-    "time": "18 h",
+    "time": "1 d 8 h 24 min",
     "points": 320
   },
   {
     "item": "Plain Cupcake",
     "maxQuantity": 14,
-    "time": "9 h 20 min",
+    "time": "16 h 48 min",
     "points": 320
   },
   {
     "item": "Breakfast Waffles",
     "maxQuantity": 11,
-    "time": "8 h 15 min",
+    "time": "14 h 51 min",
     "points": 320
   }
 ]
