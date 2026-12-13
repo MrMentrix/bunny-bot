@@ -1,6 +1,9 @@
 // Trade status of a prize claim: the card in the claim thread, the staff log and the reminders.
 // State lives in claim.trade inside the giveaway store; claims from before have none and are left alone.
 // Functions that take a giveaway must run inside withLock(messageId).
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder, PermissionFlagsBits } from "discord.js";
 import { PANEL_COLOR } from "../config/theme.js";
 import { saveGiveaway } from "./giveawayStore.js";
@@ -103,6 +106,10 @@ export function buildLogEntry(giveaway, claim) {
   return { embeds: [new EmbedBuilder().setDescription(lines.join("\n")).setColor(PANEL_COLOR)], allowedMentions: NO_PINGS };
 }
 
+const logIdPath = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data", "giveawayLog.json");
+const readLogIds = () => (fs.existsSync(logIdPath) ? JSON.parse(fs.readFileSync(logIdPath, "utf8")) : {});
+const saveLogId = (guildId, id) => fs.writeFileSync(logIdPath, JSON.stringify({ ...readLogIds(), [guildId]: id }));
+
 const logChannels = new Map(); // guildId -> promise, so the channel is only created once
 
 export function setupGiveawayLog(guild) {
@@ -113,12 +120,20 @@ export function setupGiveawayLog(guild) {
       if (known && guild.channels.cache.has(known.id)) return known;
       const category = guild.channels.cache.get(STAFF_CATEGORY_ID);
       if (!category) throw new Error("staff category not found");
-      const existing = guild.channels.cache.find((c) => c.parentId === category.id && c.name.endsWith(LOG_CHANNEL_NAME));
-      if (existing) return existing;
+      // The saved id comes first, so the channel may be renamed or moved. Then any channel with the name, anywhere.
+      const saved = readLogIds()[guild.id];
+      const existing =
+        (saved && guild.channels.cache.get(saved)) ||
+        guild.channels.cache.find((c) => c.isTextBased() && c.name.endsWith(LOG_CHANNEL_NAME));
+      if (existing) {
+        saveLogId(guild.id, existing.id);
+        return existing;
+      }
       const channel = await guild.channels.create({ name: LOG_CHANNEL_NAME, type: ChannelType.GuildText, parent: category, reason: "Giveaway log" });
       if (channel.permissionsFor(guild.roles.everyone).has(PermissionFlagsBits.ViewChannel)) {
         await channel.permissionOverwrites.edit(guild.roles.everyone, { ViewChannel: false });
       }
+      saveLogId(guild.id, channel.id);
       console.log(`Created the giveaway log channel ${channel.id}.`);
       return channel;
     });
