@@ -26,8 +26,7 @@ export const SECTIONS = [
   {
     title: "📋 Reservation boards (staff)",
     lines: [
-      "`/reservation clean [neighborhood]` · after a derby: removes the reservations of players who left the server or can't see the board any more",
-      "`/reservation reset [neighborhood]` · removes ALL reservations (fresh start)",
+      "`/reservation reset [neighborhood]` · after a derby: removes all reservations from the boards (fresh start)",
     ],
   },
   {

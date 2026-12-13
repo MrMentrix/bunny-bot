@@ -1,4 +1,4 @@
-// /reservation (staff): clean up the reactions on the derby reservation boards.
+// /reservation reset (staff): clears all reservations (reactions) on the derby boards after a derby.
 import { MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
 import { allBoards } from "../utils/derbyBoardStore.js";
 import { refreshDerbyImage } from "../utils/derbyBoard.js";
@@ -9,12 +9,6 @@ export const data = new SlashCommandBuilder()
   .setDescription("Derby reservation boards (staff)")
   .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
   .setDMPermission(false)
-  .addSubcommand((sub) =>
-    sub
-      .setName("clean")
-      .setDescription("Remove the reservations of players who left the server or can't see the board any more")
-      .addStringOption((o) => o.setName("neighborhood").setDescription("Only this neighborhood (default: all)").setAutocomplete(true))
-  )
   .addSubcommand((sub) =>
     sub
       .setName("reset")
@@ -43,24 +37,18 @@ async function reactors(reaction) {
   }
 }
 
-async function cleanBoard(guild, board, mode) {
+async function resetBoard(guild, board) {
   const neighborhood = getNeighborhood(guild.id, board.neighborhoodId);
   const channel = neighborhood && (await guild.channels.fetch(neighborhood.derbyChannelId).catch(() => null));
   if (!channel) return { name: board.neighborhoodId, removed: null };
   let removed = 0;
-  const members = new Map(); // answers are the same for every emoji
   for (const image of board.images) {
     const message = await channel.messages.fetch(image.messageId).catch(() => null);
     if (!message) continue;
     for (const reaction of message.reactions.cache.values()) {
       for (const userId of await reactors(reaction)) {
-        if (!members.has(userId)) members.set(userId, await guild.members.fetch(userId).catch(() => null));
-        const member = members.get(userId);
-        const gone = !member || !channel.permissionsFor(member)?.has(PermissionFlagsBits.ViewChannel);
-        if (mode === "reset" || gone) {
-          await reaction.users.remove(userId);
-          removed++;
-        }
+        await reaction.users.remove(userId);
+        removed++;
       }
     }
     await refreshDerbyImage(message).catch(() => null);
@@ -70,7 +58,6 @@ async function cleanBoard(guild, board, mode) {
 
 export async function execute(interaction) {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-  const mode = interaction.options.getSubcommand();
   const only = interaction.options.getString("neighborhood");
   const boards = allBoards().filter((b) => b.guildId === interaction.guildId && (!only || b.neighborhoodId === only));
   if (!boards.length) return interaction.editReply("There is no reservation board yet.");
@@ -78,7 +65,7 @@ export async function execute(interaction) {
   const lines = [];
   for (const board of boards) {
     try {
-      const { name, removed } = await cleanBoard(interaction.guild, board, mode);
+      const { name, removed } = await resetBoard(interaction.guild, board);
       lines.push(removed === null ? `${name}: I can't find the board channel.` : `**${name}**: removed ${removed} reservation${removed === 1 ? "" : "s"}.`);
     } catch (error) {
       console.error("Reservation cleanup failed:", error.message);
