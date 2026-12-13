@@ -1,6 +1,6 @@
 // One-off webhook posts. Put the picture in data/ and the post in data/webhook-once.json:
 // [{ "id", "channel": "regex on the channel name", "role": "regex on the role to tag", "webhook": "regex on the style webhook",
-//    "text", "file": "name in data/" }] ("role" and "file" are optional). Each id is sent once (tracked in data/webhook-once.done.json).
+//    "text", "file": "name in data/" }] ("role", "member" (regex, tagged where {member} stands in the text) and "file" are optional). Each id is sent once (tracked in data/webhook-once.done.json).
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,6 +19,15 @@ export async function sendWebhookOnce(guild) {
     const channels = (await guild.channels.fetch()).filter(
       (c) => c?.isTextBased() && c.parentId !== STAFF_CATEGORY_ID && new RegExp(spec.channel, "i").test(c.name)
     );
+    // "member": regex on the display name or username of one member who is tagged in the text as {member}.
+    const found = spec.member
+      ? (await guild.members.fetch()).filter((m) => new RegExp(spec.member, "i").test(`${m.displayName} ${m.user.username}`))
+      : null;
+    if (spec.member && found.size !== 1) {
+      console.error(`Webhook post ${spec.id} skipped: ${found.size} members match "${spec.member}": ${found.map((m) => m.displayName).join(", ")}.`);
+      continue;
+    }
+    const person = found?.first();
     const role = spec.role ? (await guild.roles.fetch()).find((r) => new RegExp(spec.role, "i").test(r.name)) : null;
     if (channels.size !== 1 || (spec.role && !role) || (file && !fs.existsSync(file))) {
       console.error(`Webhook post ${spec.id} skipped: channels [${channels.map((c) => c.name).join(", ")}], role ${role?.name ?? "not found"}.`);
@@ -31,11 +40,11 @@ export async function sendWebhookOnce(guild) {
       hooks.find((hook) => hook.channelId === channel.id && hook.owner?.id === guild.client.user.id) ??
       (await channel.createWebhook({ name: "Bunny Notices" }));
     await own.send({
-      content: role ? `<@&${role.id}> ${spec.text}` : spec.text,
+      content: (role ? `<@&${role.id}> ` : "") + spec.text.replace("{member}", person ? `<@${person.id}>` : ""),
       files: file ? [file] : [],
       username: style?.name ?? "Bunny",
       avatarURL: style?.avatarURL({ size: 256 }) ?? undefined,
-      allowedMentions: { parse: [], roles: role ? [role.id] : [] },
+      allowedMentions: { parse: [], roles: role ? [role.id] : [], users: person ? [person.id] : [] },
     });
     done.push(spec.id);
     fs.writeFileSync(donePath, JSON.stringify(done));
