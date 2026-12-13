@@ -24,6 +24,13 @@ export const SECTIONS = [
     ],
   },
   {
+    title: "📋 Reservation boards (staff)",
+    lines: [
+      "`/reservation clean [neighborhood]` · after a derby: removes the reservations of players who left the server or can't see the board any more",
+      "`/reservation reset [neighborhood]` · removes ALL reservations (fresh start)",
+    ],
+  },
+  {
     title: "🎉 Giveaways (founder only)",
     lines: [
       "`/giveaway start [host]` · pick another member as host (default: you). Form: prize, duration (up to 72h), winners (up to 5), who can enter",
