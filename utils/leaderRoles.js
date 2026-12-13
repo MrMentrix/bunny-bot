@@ -50,3 +50,27 @@ export async function createLeaderRolesOnce(guild) {
   fs.writeFileSync(markerPath, JSON.stringify(created));
   console.log(`Leader roles ready (${created.join(", ")}); they can see ${touched} hood channel(s).`);
 }
+
+// Leaders and co-leaders may manage messages in their own hood (categories and channels). Once (data/leaderPerms.done.json).
+export async function grantLeaderPermissionsOnce(guild) {
+  const marker = path.join(path.dirname(markerPath), "leaderPerms.done.json");
+  if (fs.existsSync(marker)) return;
+  await guild.roles.fetch();
+  const channels = await guild.channels.fetch();
+  let touched = 0;
+  for (const hood of HOODS) {
+    const roles = ["Leader", "Co-Leader"].map((title) => guild.roles.cache.find((r) => r.name === `${hood.name} ${title}`)).filter(Boolean);
+    const member = channels.find((c) => c?.parentId && c.name.toLowerCase().includes(`${hood.key}bunnies-`));
+    const category = member && channels.get(member.parentId);
+    if (!category || roles.length !== 2) {
+      console.error(`Leader permissions: ${hood.key} skipped (category ${category?.name ?? "not found"}, ${roles.length} roles).`);
+      continue;
+    }
+    for (const target of [category, ...channels.filter((c) => c?.parentId === category.id).values()]) {
+      for (const role of roles) await target.permissionOverwrites.edit(role, { ManageMessages: true });
+      touched++;
+    }
+  }
+  fs.writeFileSync(marker, JSON.stringify({ touched }));
+  console.log(`Leader permissions: Manage Messages in their own hood on ${touched} channel(s).`);
+}
