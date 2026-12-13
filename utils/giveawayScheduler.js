@@ -113,8 +113,11 @@ function announcement(messageId, content, nonceSuffix, userIds) {
   };
 }
 
-const queueClaims = (giveaway, announcementId, winnerIds) => {
-  giveaway.pendingClaims = [...(giveaway.pendingClaims ?? []), ...winnerIds.map((winnerId) => ({ winnerId, announcementId }))];
+const queueClaims = (giveaway, announcementId, winnerIds, reroll = false) => {
+  giveaway.pendingClaims = [
+    ...(giveaway.pendingClaims ?? []),
+    ...winnerIds.map((winnerId) => ({ winnerId, announcementId, ...(reroll && { reroll: true }) })),
+  ];
 };
 
 // One thread per winner in the claim channel: the forwarded announcement plus a ping for winner and host.
@@ -149,7 +152,9 @@ async function openClaimThreads(client, messageId, giveaway, channel) {
         saveGiveaway(messageId, giveaway);
       }
       await thread.send({
-        content: `<@${winnerId}> <@${giveaway.hostId}>\nPlease reply here within 24 hours to claim your prize.`,
+        content: pending.reroll
+          ? `<@${winnerId}> <@${giveaway.hostId}>\nYou were drawn in a **reroll**, because the previous winner didn't claim this prize. Please reply here within 24 hours to claim it.`
+          : `<@${winnerId}> <@${giveaway.hostId}>\nPlease reply here within 24 hours to claim your prize.`,
         allowedMentions: { parse: [], users: [...new Set([winnerId, giveaway.hostId])] },
         nonce: `${thread.id}c`.slice(-25),
         enforceNonce: true,
@@ -239,7 +244,7 @@ function guessReplaced(giveaway) {
 }
 
 // Stops all reminders for a replaced winner and updates their card.
-async function closeClaims(client, messageId, giveaway, winnerId) {
+async function closeClaims(client, messageId, giveaway, winnerId, newWinnerId) {
   giveaway.replaced = [...(giveaway.replaced ?? []), winnerId];
   giveaway.pendingClaims = (giveaway.pendingClaims ?? []).filter((pending) => pending.winnerId !== winnerId);
   const claims = (giveaway.claims ?? []).filter((claim) => claim.winnerId === winnerId);
@@ -249,6 +254,19 @@ async function closeClaims(client, messageId, giveaway, winnerId) {
   }
   saveGiveaway(messageId, giveaway);
   for (const claim of claims) if (claim.trade) await syncClaim(client, messageId, giveaway, claim);
+  // The replaced member is told in their own claim thread.
+  for (const claim of claims) {
+    const hours = Math.max(1, Math.round((Date.now() - (claim.dueAt - CLAIM_DEADLINE_MS)) / (60 * 60 * 1000)));
+    try {
+      const thread = await client.channels.fetch(claim.threadId);
+      await thread.send({
+        content: `<@${winnerId}> you haven't ${claim.trade?.repliedAt ? "collected the prize" : "replied"} in ${hours} hour${hours === 1 ? "" : "s"}, so this prize was rerolled and <@${newWinnerId}> is the new winner. If this is a mistake, please tell <@${giveaway.hostId}>.`,
+        allowedMentions: { parse: [], users: [winnerId, giveaway.hostId] },
+      });
+    } catch (error) {
+      console.error(`Failed to tell the replaced winner in ${claim.threadId}:`, error.message);
+    }
+  }
 }
 
 // A button on a trade status card. Resolves to the reason it was refused, or null.
@@ -297,9 +315,9 @@ export function rerollGiveaway(client, messageId, replacedId) {
       const content = `🎉 New winner: <@${winnerId}>! You won **${giveaway.prize}**. Please claim your prize in <#${CLAIM_CHANNEL_ID}>.\nHosted by <@${giveaway.hostId}>`;
       const sent = await channel.send(announcement(messageId, content, `r${rerolled.length}`, [winnerId, giveaway.hostId]));
       giveaway.rerolled = [...rerolled, winnerId];
-      queueClaims(giveaway, sent.id, [winnerId]);
+      queueClaims(giveaway, sent.id, [winnerId], true);
       saveGiveaway(messageId, giveaway);
-      if (replaced) await closeClaims(client, messageId, giveaway, replaced);
+      if (replaced) await closeClaims(client, messageId, giveaway, replaced, winnerId);
       await openClaimThreads(client, messageId, giveaway, channel);
       await message.edit(buildGiveawayMessage(client, giveaway)).catch((error) => {
         console.error(`Failed to update giveaway ${messageId}:`, error.message);
