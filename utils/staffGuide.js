@@ -62,6 +62,7 @@ export const SECTIONS = [
   {
     title: "✍️ Messages and timers (admins)",
     lines: [
+      "`/freebie picture [item]` · posts the daily freebie as Tilly in the freebies channel and tags the Hay Day Freebies role",
       "`/message send` · `/message edit` · post or edit a message as Bunny",
       "`/embed send` · `/embed edit` · the same with a boxed message",
       "`/auto-message` · change Bunny's automatic ticket and announcement texts",

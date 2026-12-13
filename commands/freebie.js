@@ -1,0 +1,42 @@
+// /freebie (staff): posts the daily freebie in the freebies channel as Tilly and tags the Hay Day Freebies role.
+import { ChannelType, MessageFlags, PermissionFlagsBits, SlashCommandBuilder, escapeMarkdown } from "discord.js";
+
+const STAFF_CATEGORY_ID = "1548676088341856396";
+
+export const data = new SlashCommandBuilder()
+  .setName("freebie")
+  .setDescription("Post today's freebie in the freebies channel (staff)")
+  .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
+  .setDMPermission(false)
+  .addAttachmentOption((o) => o.setName("picture").setDescription("Screenshot of the freebie").setRequired(true))
+  .addStringOption((o) => o.setName("item").setDescription("What the item is, if you know it").setMaxLength(100));
+
+export async function execute(interaction) {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const { guild } = interaction;
+  const picture = interaction.options.getAttachment("picture");
+  if (!picture.contentType?.startsWith("image/")) return interaction.editReply("The picture has to be an image.");
+  const item = interaction.options.getString("item")?.trim();
+
+  const channels = guild.channels.cache.filter(
+    (c) => c.type === ChannelType.GuildText && c.parentId !== STAFF_CATEGORY_ID && /freebies/i.test(c.name)
+  );
+  if (channels.size !== 1) return interaction.editReply(`I need exactly one freebies channel, I found ${channels.size}.`);
+  const channel = channels.first();
+  const role = guild.roles.cache.find((r) => /hay\s*day\s*freebies/i.test(r.name));
+
+  const hooks = await guild.fetchWebhooks();
+  const style = hooks.find((hook) => /tilly/i.test(hook.name));
+  const hook =
+    hooks.find((h) => h.channelId === channel.id && h.owner?.id === guild.client.user.id) ??
+    (await channel.createWebhook({ name: "Bunny Notices" }));
+  const text = item ? `Today's free daily gift is up: **${escapeMarkdown(item)}**! 🎁` : "Today's free daily gift is up! 🎁";
+  await hook.send({
+    content: `${role ? `<@&${role.id}> ` : ""}${text}`,
+    files: [{ attachment: picture.url, name: picture.name }],
+    username: style?.name ?? "Tilly",
+    avatarURL: style?.avatarURL({ size: 256 }) ?? undefined,
+    allowedMentions: { parse: [], roles: role ? [role.id] : [] },
+  });
+  await interaction.editReply(`Posted in <#${channel.id}>${role ? "" : " (I couldn't find the Hay Day Freebies role, so nobody was tagged)"}.`);
+}
