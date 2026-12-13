@@ -37,6 +37,7 @@ import { sendDemoOnce } from "./utils/demoOnce.js";
 import { lockRegistrationsOnce } from "./utils/registrationLock.js";
 import { lockHoodsOnce } from "./utils/hoodAccess.js";
 import { changeChannelsOnce } from "./utils/channelOnce.js";
+import { mergeElderRolesOnce } from "./utils/elderMerge.js";
 import { createLeaderRolesOnce, grantLeaderPermissionsOnce } from "./utils/leaderRoles.js";
 import { startDerbyViolations } from "./utils/derbyViolations.js";
 import { refreshTodo } from "./commands/todo.js";
@@ -113,6 +114,7 @@ client.once(Events.ClientReady, async (readyClient) => {
     .catch((error) => console.error("Board reseed failed:", error.message));
   for (const guild of readyClient.guilds.cache.values()) changeChannelsOnce(guild).catch((error) => console.error("Channel change failed:", error.message));
   for (const guild of readyClient.guilds.cache.values()) createLeaderRolesOnce(guild).then(() => grantLeaderPermissionsOnce(guild)).catch((error) => console.error("Leader roles failed:", error.message));
+  for (const guild of readyClient.guilds.cache.values()) setTimeout(() => mergeElderRolesOnce(guild).catch((error) => console.error("Elder merge failed:", error.message)), 60_000);
   sendDemoOnce(readyClient).catch((error) => console.error("Demo failed:", error.message));
   startDerbyViolations(readyClient);
   startFreebieReminder(readyClient);
