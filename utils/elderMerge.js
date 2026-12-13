@@ -10,8 +10,9 @@ const markerPath = path.join(path.dirname(fileURLToPath(import.meta.url)), "..",
 export async function mergeElderRolesOnce(guild) {
   if (fs.existsSync(markerPath)) return;
   await guild.roles.fetch();
-  const elders = guild.roles.cache.filter((r) => /elder/i.test(r.name) && !r.managed);
-  console.log(`Elder merge: found [${elders.map((r) => `${r.name} (${r.members.size})`).join(", ")}].`);
+  const elders = guild.roles.cache.filter((r) => /elder/i.test(r.name.normalize("NFKD")) && !r.managed);
+  console.log(`Elder merge: ${guild.roles.cache.size} roles; found [${elders.map((r) => `${r.name} (${r.members.size})`).join(", ")}].`);
+  if (!elders.size) console.log(`Elder merge: role names are [${guild.roles.cache.map((r) => r.name).join(" | ")}].`);
   if (elders.size < 2 || elders.size > 8) {
     console.error(`Elder merge: ${elders.size} elder roles, expected 2 to 8. Nothing changed.`);
     return;
