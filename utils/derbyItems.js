@@ -7,11 +7,20 @@ const root = path.join(__dirname, "..");
 
 export const CHUNK_SIZE = 20;
 
+// Crop tasks are not on the reservation boards.
+export const CROPS = new Set([
+  "Bell pepper", "Broccoli", "Carrot", "Chili pepper", "Corn", "Cotton", "Cucumber", "Eggplant", "Ginger", "Grapes",
+  "Indigo", "Lettuce", "Mint", "Mushroom", "Onion", "Peony", "Pineapple", "Potato", "Pumpkin", "Rice", "Sesame",
+  "Soybean", "Strawberry", "Sugarcane", "Sunflower", "Tea leaf", "Tomato", "Watermelon", "Wheat",
+]);
+
 let cachedItems = null;
 
 export function loadDerbyItems() {
   if (!cachedItems) {
-    cachedItems = JSON.parse(fs.readFileSync(path.join(root, "assets", "derby-max-tasks.json"), "utf8"));
+    cachedItems = JSON.parse(fs.readFileSync(path.join(root, "assets", "derby-max-tasks.json"), "utf8")).filter(
+      (entry) => !CROPS.has(entry.item)
+    );
   }
   return cachedItems;
 }

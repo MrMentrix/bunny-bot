@@ -113,3 +113,17 @@ export async function reseedOnce(client) {
     console.log(`Reseeded the reservation board of ${neighborhood.name}: ${restored.length ? restored.join(", ") : "nothing missing"}.`);
   }
 }
+
+// Once at startup (marker data/board-nocrops.done): posts the boards again, now without crop tasks.
+export async function repostBoardsOnce(client) {
+  const marker = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data", "board-nocrops.done");
+  if (fs.existsSync(marker)) return;
+  fs.writeFileSync(marker, "");
+  for (const board of allBoards()) {
+    const neighborhood = getNeighborhood(board.guildId, board.neighborhoodId);
+    const channel = neighborhood && (await client.channels.fetch(neighborhood.derbyChannelId).catch(() => null));
+    if (!channel) continue;
+    const images = await postDerbyBoard(channel, board.guildId, board.neighborhoodId);
+    console.log(`Reposted the reservation board of ${neighborhood.name} without crops (${images.length} pictures).`);
+  }
+}
