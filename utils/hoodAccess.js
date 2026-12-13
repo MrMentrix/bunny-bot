@@ -15,7 +15,9 @@ export async function lockHoodsOnce(guild) {
   const staff = guild.roles.cache.filter((r) => r.id !== guild.roles.everyone.id && !r.managed && r.permissions.has(P.ManageMessages));
 
   for (const hood of HOODS.filter((h) => !done.includes(h))) {
-    const category = channels.find((c) => c?.type === 4 && new RegExp(`${hood}bunnies`, "i").test(c.name));
+    // The category names may use fancy letters, so find the category through its channels instead.
+    const member = channels.find((c) => c?.parentId && c.name.toLowerCase().includes(`${hood}bunnies-`));
+    const category = member && channels.get(member.parentId);
     const roles = guild.roles.cache.filter((r) => new RegExp(`${hood}\\s*bunnies`, "i").test(r.name) && !/time/i.test(r.name));
     if (!category || roles.size !== 1) {
       console.error(`Hood access ${hood}: category ${category?.name ?? "not found"}, roles [${roles.map((r) => r.name).join(", ")}], skipped.`);
