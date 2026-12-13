@@ -8,12 +8,39 @@ const dataDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "d
 const specPath = path.join(dataDir, "channel-once.json");
 const donePath = path.join(dataDir, "channel-once.done.json");
 
+// Letters in a fancy font (e.g. math italic) -> plain letters, so names can be matched.
+const plain = (name) => name.normalize("NFKD").replace(/[^\p{L}\p{N} ]/gu, "").toLowerCase();
+
+// Writes `text` in the same letter font as `model` (a name of an existing channel or category) and keeps its decoration.
+function inStyleOf(model, text) {
+  const chars = [...model];
+  const first = chars.findIndex((c) => /^[A-Za-z]$/.test(c.normalize("NFKD")[0] ?? "") || /\p{L}/u.test(c));
+  let last = first;
+  while (last + 1 < chars.length && /\p{L}/u.test(chars[last + 1])) last++;
+  const letter = chars[first];
+  const base = letter.normalize("NFKD")[0]; // plain letter of the model's first character
+  const upper = base === base.toUpperCase();
+  const offset = letter.codePointAt(0) - (base.toUpperCase().charCodeAt(0) - 65) - (upper ? 0 : 0);
+  const styled = [...text.toUpperCase()].map((c) => (/[A-Z]/.test(c) ? String.fromCodePoint(offset + c.charCodeAt(0) - 65) : c)).join("");
+  return chars.slice(0, first).join("") + styled + chars.slice(last + 1).join("");
+}
+
 export async function changeChannelsOnce(guild) {
   if (!fs.existsSync(specPath)) return;
   const specs = JSON.parse(fs.readFileSync(specPath, "utf8"));
   const done = fs.existsSync(donePath) ? JSON.parse(fs.readFileSync(donePath, "utf8")) : [];
   for (const spec of specs.filter((s) => !done.includes(s.id))) {
-    const channel = await guild.channels.fetch(spec.channel).catch(() => null);
+    const all = await guild.channels.fetch();
+    // "find": plain-letter name of a category, instead of an id. "styleFrom": plain name of a channel whose category name is the model.
+    const channel = spec.find
+      ? all.find((c) => c?.type === 4 && plain(c.name).includes(spec.find))
+      : await guild.channels.fetch(spec.channel).catch(() => null);
+    if (spec.styleFrom) {
+      const sample = all.find((c) => c?.parentId && c.name.toLowerCase().includes(spec.styleFrom));
+      const model = sample && all.get(sample.parentId)?.name;
+      if (model && spec.text) spec.name = inStyleOf(model, spec.text);
+      console.log(`Channel change ${spec.id}: model "${model}" -> "${spec.name}".`);
+    }
     if (!channel) {
       console.error(`Channel change ${spec.id} skipped: channel ${spec.channel} not found.`);
       continue;
