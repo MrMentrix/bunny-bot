@@ -1,7 +1,7 @@
 // /reservation reset (staff): clears all reservations (reactions) on the derby boards after a derby.
 import { MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
 import { allBoards } from "../utils/derbyBoardStore.js";
-import { refreshDerbyImage } from "../utils/derbyBoard.js";
+import { refreshDerbyImage, reseedReactions } from "../utils/derbyBoard.js";
 import { getNeighborhood, listNeighborhoods } from "../utils/neighborhoodStore.js";
 
 export const data = new SlashCommandBuilder()
@@ -53,6 +53,7 @@ async function resetBoard(guild, board) {
     }
     await refreshDerbyImage(message).catch(() => null);
   }
+  await reseedReactions(channel, board.images).catch((error) => console.error("Reseed failed:", error.message));
   return { name: neighborhood.name, removed };
 }
 

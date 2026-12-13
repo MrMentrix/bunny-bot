@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { startTimerScheduler } from "./utils/timerScheduler.js";
-import { refreshDerbyImage } from "./utils/derbyBoard.js";
+import { refreshDerbyImage, reseedOnce } from "./utils/derbyBoard.js";
 import { allBoards, findByMessageId } from "./utils/derbyBoardStore.js";
 import { getNeighborhood } from "./utils/neighborhoodStore.js";
 import { handleThreadsOnlyMessage } from "./utils/threadsOnly.js";
@@ -101,6 +101,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   startDerbyHeaders(readyClient);
   for (const guild of readyClient.guilds.cache.values()) lockRegistrationsOnce(guild).catch((error) => console.error("Registration lock failed:", error.message));
   for (const guild of readyClient.guilds.cache.values()) lockHoodsOnce(guild).catch((error) => console.error("Hood access failed:", error.message));
+  reseedOnce(readyClient).catch((error) => console.error("Board reseed failed:", error.message));
   sendDemoOnce(readyClient).catch((error) => console.error("Demo failed:", error.message));
   startDerbyViolations(readyClient);
   startFreebieReminder(readyClient);
