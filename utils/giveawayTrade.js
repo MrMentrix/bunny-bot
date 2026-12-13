@@ -25,7 +25,7 @@ function statusText(trade) {
   if (trade.missing) return `⚠️ Missing items: ${trade.missing}`;
   if (trade.sentAt) return "📦 Sent, waiting for the winner to confirm";
   if (trade.notCollected) return "💤 Not collected";
-  return "⏳ Waiting for the host to send the items";
+  return "⏳ Waiting for the giveaway to take place";
 }
 
 function staffNotes(trade) {
@@ -35,7 +35,7 @@ function staffNotes(trade) {
       ? ["Not confirmed 48 hours after sending. The host was told about `/giveaway reroll`."]
       : [];
   }
-  return trade.staffTold && !trade.missing ? ["The host has not sent the items 48 hours after the winner replied."] : [];
+  return trade.staffTold && !trade.missing ? ["The giveaway still hasn't taken place 48 hours after the winner replied."] : [];
 }
 
 export function buildCard(messageId, giveaway, claim) {
@@ -186,7 +186,7 @@ function dueReminders(messageId, giveaway, claim, now) {
     }
   } else if (!trade.missing) {
     if (due("hostReminded", trade.repliedAt, DAY_MS)) {
-      found.push(["hostReminded", host, "the winner is waiting. Please send the items, then press **Items sent** on the giveaway status card."]);
+      found.push(["hostReminded", host, "this giveaway hasn't taken place yet. Please agree on a time with the winner: you both need to be online before the items are put in the shop, or they could be stolen. Then press **Items sent** on the giveaway status card."]);
     }
     if (due("staffTold", trade.repliedAt, 2 * DAY_MS)) found.push(["staffTold", null]);
   }
