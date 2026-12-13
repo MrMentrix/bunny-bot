@@ -1,7 +1,6 @@
 // /derby (staff) and the buttons, modal and menus of the derby registration and violation warnings.
 import {
   ActionRowBuilder,
-  escapeMarkdown,
   MessageFlags,
   ModalBuilder,
   PermissionFlagsBits,
@@ -9,14 +8,11 @@ import {
   TextInputBuilder,
   TextInputStyle,
 } from "discord.js";
-import { HOODS, TYPES, VIOLATIONS } from "../config/derby.js";
+import { VIOLATIONS } from "../config/derby.js";
 import {
   hoodByKey,
-  openRegistration,
-  postDerbyPhoto,
   refreshChecklist,
   refreshRegistration,
-  setType,
 } from "../utils/derbyRegistration.js";
 import { getDerby, updateDerby } from "../utils/derbyStore.js";
 import {
@@ -24,10 +20,8 @@ import {
   handleRemoveButton,
   handleWarnButton,
   manualWarning,
-  unregistered,
   unwarnMember,
 } from "../utils/derbyViolations.js";
-import { nextStart, stamp } from "../utils/derbyViews.js";
 
 const MAX_FARMS = 10;
 
@@ -35,21 +29,6 @@ export const data = new SlashCommandBuilder()
   .setName("derby")
   .setDescription("Derby registration and violations (staff)")
   .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
-  .addSubcommand((sub) =>
-    sub
-      .setName("set")
-      .setDescription("Set the type of the upcoming derby")
-      .addStringOption((o) =>
-        o
-          .setName("type")
-          .setDescription("Derby type")
-          .setRequired(true)
-          .addChoices(...Object.entries(TYPES).map(([value, name]) => ({ name, value })))
-      )
-      .addAttachmentOption((o) => o.setName("photo").setDescription("Picture for upcoming events"))
-  )
-  .addSubcommand((sub) => sub.setName("missing").setDescription("Who hasn't answered the registration for the next derby"))
-  .addSubcommand((sub) => sub.setName("open").setDescription("Post the registration for the next derby now"))
   .addSubcommand((sub) =>
     sub
       .setName("warn")
@@ -81,49 +60,7 @@ export async function execute(interaction) {
   if (subcommand === "warn") return manualWarning(interaction);
   if (subcommand === "unwarn") return unwarnMember(interaction);
 
-  if (subcommand === "missing") {
-    const start = nextStart(Date.now());
-    const lines = [`Haven't answered the registration yet — derby starting ${stamp(start, "F")}:`];
-    for (const hood of HOODS) {
-      try {
-        const names = await unregistered(guild, hood, start);
-        if (!names) lines.push(`**${hood.name}**: the registration isn't posted yet.`);
-        else lines.push(`**${hood.name}** (${names.length}): ${names.length ? names.map(escapeMarkdown).join(", ") : "everyone has answered ✅"}`);
-      } catch (error) {
-        lines.push(`**${hood.name}**: ${error.message}`);
-      }
-    }
-    return interaction.editReply({ content: lines.join("\n").slice(0, 2000), allowedMentions: { parse: [] } });
-  }
-
-  if (subcommand === "open") {
-    const start = nextStart(Date.now());
-    const lines = [];
-    for (const hood of HOODS) {
-      const { status, url } = await openRegistration(guild, hood, start, { manual: true });
-      if (status === "posted") lines.push(`${hood.name}: registration posted: ${url}`);
-      else if (status === "exists") lines.push(`${hood.name}: already posted${url ? `: ${url}` : "."}`);
-      else lines.push(`${hood.name}: I can't find a channel with "${hood.registrationChannel}" in its name.`);
-    }
-    return interaction.editReply(lines.join("\n"));
-  }
-
-  const type = interaction.options.getString("type");
-  const photo = interaction.options.getAttachment("photo");
-  if (photo && !photo.contentType?.startsWith("image/")) return interaction.editReply("The photo has to be an image.");
-  const { start, failed } = await setType(guild, type);
-  const lines = [`The derby starting ${stamp(start)} is set to **${TYPES[type]}**.`];
-  if (failed.length) lines.push(`I couldn't update the registration of ${failed.join(", ")}.`);
-  if (photo) {
-    try {
-      const channel = await postDerbyPhoto(guild, type, start, photo);
-      lines.push(`Photo posted in <#${channel.id}>.`);
-    } catch (error) {
-      console.error("Failed to post the derby photo:", error.message);
-      lines.push("I couldn't post the photo.");
-    }
-  }
-  await interaction.editReply(lines.join("\n"));
+  return interaction.editReply("Unknown subcommand.");
 }
 
 const reply = (interaction, content) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
