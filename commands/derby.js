@@ -1,6 +1,7 @@
 // /derby (staff) and the buttons, modal and menus of the derby registration and violation warnings.
 import {
   ActionRowBuilder,
+  escapeMarkdown,
   MessageFlags,
   ModalBuilder,
   PermissionFlagsBits,
@@ -23,6 +24,7 @@ import {
   handleRemoveButton,
   handleWarnButton,
   manualWarning,
+  unregistered,
   unwarnMember,
 } from "../utils/derbyViolations.js";
 import { nextStart, stamp } from "../utils/derbyViews.js";
@@ -46,6 +48,7 @@ export const data = new SlashCommandBuilder()
       )
       .addAttachmentOption((o) => o.setName("photo").setDescription("Picture for upcoming events"))
   )
+  .addSubcommand((sub) => sub.setName("missing").setDescription("Who hasn't answered the registration for the next derby"))
   .addSubcommand((sub) => sub.setName("open").setDescription("Post the registration for the next derby now"))
   .addSubcommand((sub) =>
     sub
@@ -77,6 +80,21 @@ export async function execute(interaction) {
   const subcommand = interaction.options.getSubcommand();
   if (subcommand === "warn") return manualWarning(interaction);
   if (subcommand === "unwarn") return unwarnMember(interaction);
+
+  if (subcommand === "missing") {
+    const start = nextStart(Date.now());
+    const lines = [`Haven't answered the registration yet — derby starting ${stamp(start, "F")}:`];
+    for (const hood of HOODS) {
+      try {
+        const names = await unregistered(guild, hood, start);
+        if (!names) lines.push(`**${hood.name}**: the registration isn't posted yet.`);
+        else lines.push(`**${hood.name}** (${names.length}): ${names.length ? names.map(escapeMarkdown).join(", ") : "everyone has answered ✅"}`);
+      } catch (error) {
+        lines.push(`**${hood.name}**: ${error.message}`);
+      }
+    }
+    return interaction.editReply({ content: lines.join("\n").slice(0, 2000), allowedMentions: { parse: [] } });
+  }
 
   if (subcommand === "open") {
     const start = nextStart(Date.now());

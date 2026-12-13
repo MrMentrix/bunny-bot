@@ -91,6 +91,14 @@ async function candidates(guild, hood, derby, kind) {
   return optedIn.filter((m) => !posted.has(m.id));
 }
 
+// Members with the hood role who haven't answered the registration of the derby starting at `start`.
+export async function unregistered(guild, hood, start) {
+  const derby = getDerby(guild.id, hood.key, start);
+  if (!derby?.post) return null;
+  const found = await candidates(guild, hood, derby, "answer");
+  return found?.map((m) => m.displayName).sort((a, b) => a.localeCompare(b)) ?? null;
+}
+
 // Live check for /derby check: opted-in members without a task log image so far. Declined/unanswered members are never counted.
 export async function missingTaskLogs(guild, hood, start) {
   const derby = getDerby(guild.id, hood.key, start);
