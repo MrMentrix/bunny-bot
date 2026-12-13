@@ -6,11 +6,12 @@ import { getNeighborhood } from "./neighborhoodStore.js";
 import { loadDerbyChunks } from "./derbyItems.js";
 import { renderDerbyChunk } from "./derbyRender.js";
 import { getEmojiForItem, getItemForEmojiId } from "./derbyEmojis.js";
+import { itemKey } from "./derbyNames.js";
 import { getBoard, setBoard, addBoardImage, deleteBoard, findByMessageId, allBoards } from "./derbyBoardStore.js";
 
 function countReservations(message, chunk) {
   const counts = new Array(chunk.length).fill(0);
-  const indexByItem = new Map(chunk.map((item, i) => [item.item, i]));
+  const indexByItem = new Map(chunk.map((item, i) => [itemKey(item.item), i]));
 
   for (const reaction of message.reactions.cache.values()) {
     if (!reaction.emoji.id) continue; // not one of our custom item emoji
@@ -114,9 +115,9 @@ export async function reseedOnce(client) {
   }
 }
 
-// Once at startup (marker data/board-nocrops.done): posts the boards again, now without crop tasks.
+// Once at startup (marker data/board-ordered.done): posts the boards again with the new items and order.
 export async function repostBoardsOnce(client) {
-  const marker = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data", "board-nocrops.done");
+  const marker = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data", "board-ordered.done");
   if (fs.existsSync(marker)) return;
   fs.writeFileSync(marker, "");
   for (const board of allBoards()) {
@@ -124,6 +125,6 @@ export async function repostBoardsOnce(client) {
     const channel = neighborhood && (await client.channels.fetch(neighborhood.derbyChannelId).catch(() => null));
     if (!channel) continue;
     const images = await postDerbyBoard(channel, board.guildId, board.neighborhoodId);
-    console.log(`Reposted the reservation board of ${neighborhood.name} without crops (${images.length} pictures).`);
+    console.log(`Reposted the reservation board of ${neighborhood.name} with the new item list (${images.length} pictures).`);
   }
 }

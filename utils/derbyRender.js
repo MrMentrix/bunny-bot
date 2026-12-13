@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { itemKey } from "./derbyNames.js";
 import { createCanvas, GlobalFonts, loadImage } from "@napi-rs/canvas";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -17,12 +18,12 @@ function ensureFonts() {
 }
 
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "assets", "manifest.json"), "utf8"));
-const fileByName = new Map(manifest.map((m) => [m.name, m.file]));
+const fileByName = new Map(manifest.map((m) => [itemKey(m.name), m.file]));
 const iconCache = new Map();
 
 async function getIcon(itemName) {
   if (iconCache.has(itemName)) return iconCache.get(itemName);
-  const file = fileByName.get(itemName);
+  const file = fileByName.get(itemKey(itemName));
   if (!file) return null;
   const img = await loadImage(path.join(root, file));
   iconCache.set(itemName, img);

@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { startTimerScheduler } from "./utils/timerScheduler.js";
+import { syncDerbyEmojis } from "./utils/derbyEmojiSync.js";
 import { refreshDerbyImage, repostBoardsOnce, reseedOnce } from "./utils/derbyBoard.js";
 import { allBoards, findByMessageId } from "./utils/derbyBoardStore.js";
 import { getNeighborhood } from "./utils/neighborhoodStore.js";
@@ -101,8 +102,13 @@ client.once(Events.ClientReady, async (readyClient) => {
   startDerbyHeaders(readyClient);
   for (const guild of readyClient.guilds.cache.values()) lockRegistrationsOnce(guild).catch((error) => console.error("Registration lock failed:", error.message));
   for (const guild of readyClient.guilds.cache.values()) lockHoodsOnce(guild).catch((error) => console.error("Hood access failed:", error.message));
-  repostBoardsOnce(readyClient).catch((error) => console.error("Board repost failed:", error.message));
-  reseedOnce(readyClient).catch((error) => console.error("Board reseed failed:", error.message));
+  // New board items need emojis first; only then the one-off repost and reseed run (in this order).
+  syncDerbyEmojis(readyClient)
+    .catch((error) => console.error("Derby emoji sync failed:", error.message))
+    .then(() => repostBoardsOnce(readyClient))
+    .catch((error) => console.error("Board repost failed:", error.message))
+    .then(() => reseedOnce(readyClient))
+    .catch((error) => console.error("Board reseed failed:", error.message));
   sendDemoOnce(readyClient).catch((error) => console.error("Demo failed:", error.message));
   startDerbyViolations(readyClient);
   startFreebieReminder(readyClient);
