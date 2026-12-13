@@ -24,12 +24,6 @@ export const SECTIONS = [
     ],
   },
   {
-    title: "📋 Reservation boards (staff)",
-    lines: [
-      "`/reservation reset [neighborhood]` · after a derby: removes all reservations from the boards (fresh start)",
-    ],
-  },
-  {
     title: "🎉 Giveaways (founder only)",
     lines: [
       "`/giveaway start [host]` · pick another member as host (default: you). Form: prize, duration (up to 72h), winners (up to 5), who can enter",
@@ -49,6 +43,7 @@ export const SECTIONS = [
       "`/tasklog header type` · post the derby header (e.g. Chill Bunny Derby | 8 – 14 December) in all task logs. Bunny does it by itself Monday after the derby ends, if the type was set",
       "`/registration missing` · who hasn't answered the registration for the next derby (only you see it)",
       "`/registration open` · post the registration for the next derby now",
+      "`/reservation reset [neighborhood]` · after a derby: removes all reservations from the boards (fresh start)",
       "Opens by itself once the type is set with `/registration upcoming` (earliest Saturday 11:30 UTC; without a type it opens Monday 08:00 UTC), closes Tuesday 08:00 UTC. Reminders 24h and 3h before.",
       "Tick farms you've checked in-game in the derby-checklist channel.",
     ],
