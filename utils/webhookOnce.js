@@ -3,6 +3,7 @@
 //    "text", "file": "name in data/" }] ("role", "member" (regex) + "replace" (regex of an own earlier post to delete first; with "deleteOnly": true nothing is posted afterwards), "memberSearch" (start of the name, for the lookup), tagged where {member} stands in the text and "file" are optional). Each id is sent once (tracked in data/webhook-once.done.json).
 import fs from "node:fs";
 import path from "node:path";
+import { cropFreebie } from "./freebieCrop.js";
 import { fileURLToPath } from "node:url";
 
 const dataDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data");
@@ -16,6 +17,17 @@ export async function sendWebhookOnce(guild) {
   const done = fs.existsSync(donePath) ? JSON.parse(fs.readFileSync(donePath, "utf8")) : [];
   for (const spec of specs.filter((s) => !done.includes(s.id))) {
     const file = spec.file ? path.join(dataDir, spec.file) : null;
+    // "thread": id of a thread; the bot posts "text" and "file" there itself, no pings. With "crop": true the picture is cut to the freebie card first.
+    if (spec.thread) {
+      const thread = await guild.channels.fetch(spec.thread);
+      let attachment = fs.readFileSync(file);
+      if (spec.crop) attachment = (await cropFreebie(attachment)) ?? attachment;
+      await thread.send({ content: spec.text, files: [{ attachment, name: "freebie.png" }], allowedMentions: { parse: [] } });
+      done.push(spec.id);
+      fs.writeFileSync(donePath, JSON.stringify(done));
+      console.log(`Posted ${spec.id} in thread ${thread.name}.`);
+      continue;
+    }
     const channels = (await guild.channels.fetch()).filter(
       (c) => c?.isTextBased() && c.parentId !== STAFF_CATEGORY_ID && new RegExp(spec.channel, "i").test(c.name)
     );
