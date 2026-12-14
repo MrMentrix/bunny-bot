@@ -1,6 +1,6 @@
 // One-off webhook posts. Put the picture in data/ and the post in data/webhook-once.json:
 // [{ "id", "channel": "regex on the channel name", "role": "regex on the role to tag", "webhook": "regex on the style webhook",
-//    "text", "file": "name in data/" }] ("role", "member" (regex) + "replace" (regex of an own earlier post to delete first), "memberSearch" (start of the name, for the lookup), tagged where {member} stands in the text and "file" are optional). Each id is sent once (tracked in data/webhook-once.done.json).
+//    "text", "file": "name in data/" }] ("role", "member" (regex) + "replace" (regex of an own earlier post to delete first; with "deleteOnly": true nothing is posted afterwards), "memberSearch" (start of the name, for the lookup), tagged where {member} stands in the text and "file" are optional). Each id is sent once (tracked in data/webhook-once.done.json).
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -45,6 +45,12 @@ export async function sendWebhookOnce(guild) {
       for (const old of recent.filter((m) => m.webhookId === own.id && new RegExp(spec.replace, "i").test(m.content)).values()) {
         await old.delete();
       }
+    }
+    if (spec.deleteOnly) {
+      done.push(spec.id);
+      fs.writeFileSync(donePath, JSON.stringify(done));
+      console.log(`Deleted the matching post(s) of ${spec.id} in ${channel.name}.`);
+      continue;
     }
     await own.send({
       content: (role ? `<@&${role.id}> ` : "") + spec.text.replace("{member}", person ? `<@${person.id}>` : ""),
