@@ -1,6 +1,8 @@
 // /freebie (staff): posts the daily freebie in the freebies channel as Tilly and tags the Hay Day Freebies role.
 import { ChannelType, MessageFlags, PermissionFlagsBits, SlashCommandBuilder, escapeMarkdown } from "discord.js";
 
+import { cropFreebie } from "../utils/freebieCrop.js";
+
 const STAFF_CATEGORY_ID = "1548676088341856396";
 
 export const data = new SlashCommandBuilder()
@@ -30,10 +32,21 @@ export async function execute(interaction) {
   const hook =
     hooks.find((h) => h.channelId === channel.id && h.owner?.id === guild.client.user.id) ??
     (await channel.createWebhook({ name: "Bunny Notices" }));
+  // Crop the screenshot to the gift tile (landscape); fall back to the original if the tile isn't found.
+  let file = { attachment: picture.url, name: picture.name };
+  try {
+    const res = await fetch(picture.url);
+    if (res.ok) {
+      const cropped = await cropFreebie(Buffer.from(await res.arrayBuffer()));
+      if (cropped) file = { attachment: cropped, name: "freebie.png" };
+    }
+  } catch (error) {
+    console.error("Freebie crop failed, posting the original:", error.message);
+  }
   const text = item ? `Today's free daily gift is up: **${escapeMarkdown(item)}**! 🎁` : "Today's free daily gift is up! 🎁";
   await hook.send({
     content: `${role ? `<@&${role.id}> ` : ""}${text}`,
-    files: [{ attachment: picture.url, name: picture.name }],
+    files: [file],
     username: style?.name ?? "Tilly",
     avatarURL: style?.avatarURL({ size: 256 }) ?? undefined,
     allowedMentions: { parse: [], roles: role ? [role.id] : [] },
