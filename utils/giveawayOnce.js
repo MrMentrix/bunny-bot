@@ -1,5 +1,5 @@
 // One-off giveaway posted on the founder's behalf. Spec in data/giveaway-once.json:
-// { "id", "channelId", "hostId", "prize", "message", "roleIds", "winnerCount", "hours" }. Each id is posted once.
+// { "id", "channelId", "hostId", "prize", "message", "roleIds", "winnerCount", "hours" or "endsAt" (ms), "anonymous" }. Each id is posted once.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,7 +24,8 @@ export async function postGiveawayOnce(client) {
     message: spec.message,
     roleIds: spec.roleIds,
     winnerCount: spec.winnerCount,
-    endsAt: Date.now() + spec.hours * 3_600_000,
+    anonymous: spec.anonymous || undefined,
+    endsAt: spec.endsAt ?? Date.now() + spec.hours * 3_600_000,
     status: "active",
     entries: [],
     winners: [],
