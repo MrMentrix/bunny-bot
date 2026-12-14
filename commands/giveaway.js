@@ -50,6 +50,7 @@ export const data = new SlashCommandBuilder()
       .setName("start")
       .setDescription("Start a giveaway (opens a form)")
       .addUserOption((option) => option.setName("host").setDescription("Who hosts it (default: you)"))
+      .addBooleanOption((option) => option.setName("anonymous").setDescription("Say \"hosted by an anonymous member\" in the posts instead of naming the host"))
   )
   .addSubcommand((sub) => sub.setName("end").setDescription("End a giveaway now").addStringOption(messageIdOption))
   .addSubcommand((sub) =>
@@ -69,14 +70,14 @@ function mayManage(interaction) {
   );
 }
 
-function buildStartForm(hostId) {
+function buildStartForm(hostId, anonymous) {
   const prize = new TextInputBuilder().setCustomId("prize").setStyle(TextInputStyle.Short).setMaxLength(256).setRequired(true);
   const message = new TextInputBuilder().setCustomId("message").setStyle(TextInputStyle.Paragraph).setMaxLength(1000).setRequired(false);
   const select = (customId, options) => new StringSelectMenuBuilder().setCustomId(customId).setRequired(true).addOptions(options);
   const labelled = (label) => new LabelBuilder().setLabel(label);
 
   return new ModalBuilder()
-    .setCustomId(hostId ? `giveaway:form:${hostId}` : "giveaway:form")
+    .setCustomId(`giveaway:form:${hostId ?? "-"}:${anonymous ? "anon" : "-"}`)
     .setTitle("🎉 New giveaway")
     .addLabelComponents(
       labelled("Prize").setTextInputComponent(prize),
@@ -118,8 +119,8 @@ function buildMissingForm(messageId) {
 }
 
 export async function handleModalSubmit(interaction) {
-  const [, form, messageId] = interaction.customId.split(":");
-  const hostId = form === "form" ? messageId : undefined;
+  const [, form, messageId, anon] = interaction.customId.split(":");
+  const hostId = form === "form" && messageId !== "-" ? messageId : undefined;
   if (form === "missing") {
     const text = interaction.fields.getTextInputValue("text").trim();
     if (!text) return interaction.reply(ephemeral("Please say what is missing."));
@@ -135,7 +136,7 @@ export async function handleModalSubmit(interaction) {
   if (!prize) return interaction.reply(ephemeral("Please enter a prize."));
 
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-  await postGiveaway(interaction, { prize, message, duration: duration.ms, winnerCount, hostId }, roleIds);
+  await postGiveaway(interaction, { prize, message, duration: duration.ms, winnerCount, hostId, anonymous: anon === "anon" }, roleIds);
 }
 
 // Posts the giveaway; the interaction must already be deferred.
@@ -150,6 +151,7 @@ async function postGiveaway(interaction, setup, roleIds) {
     guildId: interaction.guildId,
     channelId: channel.id,
     hostId: setup.hostId ?? interaction.user.id,
+    anonymous: setup.anonymous || undefined,
     prize: setup.prize,
     message: setup.message || undefined,
     roleIds,
@@ -193,7 +195,7 @@ export async function execute(interaction) {
   if (!mayManage(interaction)) return interaction.reply(ephemeral("You don't have permission to manage giveaways."));
 
   const subcommand = interaction.options.getSubcommand();
-  if (subcommand === "start") return interaction.showModal(buildStartForm(interaction.options.getUser("host")?.bot ? null : interaction.options.getUser("host")?.id));
+  if (subcommand === "start") return interaction.showModal(buildStartForm(interaction.options.getUser("host")?.bot ? null : interaction.options.getUser("host")?.id, interaction.options.getBoolean("anonymous")));
 
   const messageId = interaction.options.getString("message_id", true).trim();
   const giveaway = getGiveaway(messageId);

@@ -33,6 +33,8 @@ export function isEligible(member, roleIds = ELIGIBLE_ROLE_IDS) {
 }
 
 import { explain } from "../config/giveawayTerms.js";
+// Who is named as the host in public texts; an anonymous giveaway never shows a name.
+export const hostLabel = (giveaway) => (giveaway.anonymous ? "an anonymous member" : `<@${giveaway.hostId}>`);
 const mentions = (userIds) => userIds.map((id) => `<@${id}>`).join(", ");
 
 export function buildGiveawayEmbed(giveaway, thumbnailUrl) {
@@ -42,7 +44,7 @@ export function buildGiveawayEmbed(giveaway, thumbnailUrl) {
     `**Winners:** ${giveaway.winnerCount}`,
     `**Open to:** ${(giveaway.roleIds ?? ELIGIBLE_ROLE_IDS).map((id) => `<@&${id}>`).join(", ")}`,
     `**${ended ? "Ended" : "Ends"}:** <t:${time}:F> (<t:${time}:R>)`,
-    `**Hosted by:** <@${giveaway.hostId}>`,
+    `**Hosted by:** ${hostLabel(giveaway)}`,
   ];
   if (ended) {
     lines.push("", giveaway.winners.length ? `**Won by:** ${giveaway.winners.map((id) => `<@${id}>${isCompleted(giveaway, id) ? " ✅" : ""}`).join(", ")}` : "**No eligible entries.**");
@@ -208,8 +210,8 @@ export function endGiveaway(client, messageId) {
 
       await message.edit(buildGiveawayMessage(client, giveaway));
       const content = giveaway.winners.length
-        ? `🎉 Congratulations ${mentions(giveaway.winners)}! You won **${giveaway.prize}**. Please claim your prize in <#${CLAIM_CHANNEL_ID}>.\nHosted by <@${giveaway.hostId}>`
-        : `The giveaway for **${giveaway.prize}** has ended with no eligible entries. Hosted by <@${giveaway.hostId}>`;
+        ? `🎉 Congratulations ${mentions(giveaway.winners)}! You won **${giveaway.prize}**. Please claim your prize in <#${CLAIM_CHANNEL_ID}>.\nHosted by ${hostLabel(giveaway)}`
+        : `The giveaway for **${giveaway.prize}** has ended with no eligible entries. Hosted by ${hostLabel(giveaway)}`;
       const sent = await channel.send(announcement(messageId, content, "e", [...giveaway.winners, giveaway.hostId]));
       giveaway.announced = true;
       queueClaims(giveaway, sent.id, giveaway.winners);
@@ -312,7 +314,7 @@ export function rerollGiveaway(client, messageId, replacedId) {
       const [winnerId] = await drawWinners(channel.guild, giveaway.entries.filter((id) => !previous.has(id)), 1, giveaway.roleIds);
       if (!winnerId) return { result: "no-eligible" };
 
-      const content = `🎉 New winner: <@${winnerId}>! You won **${giveaway.prize}**. Please claim your prize in <#${CLAIM_CHANNEL_ID}>.\nHosted by <@${giveaway.hostId}>`;
+      const content = `🎉 New winner: <@${winnerId}>! You won **${giveaway.prize}**. Please claim your prize in <#${CLAIM_CHANNEL_ID}>.\nHosted by ${hostLabel(giveaway)}`;
       const sent = await channel.send(announcement(messageId, content, `r${rerolled.length}`, [winnerId, giveaway.hostId]));
       giveaway.rerolled = [...rerolled, winnerId];
       queueClaims(giveaway, sent.id, [winnerId], true);
