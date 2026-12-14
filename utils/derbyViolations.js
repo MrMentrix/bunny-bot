@@ -103,6 +103,7 @@ export async function unregistered(guild, hood, start) {
 export async function missingTaskLogs(guild, hood, start) {
   const derby = getDerby(guild.id, hood.key, start);
   if (!derby) return null;
+  if (readState().types?.[start] === "chill") return [];
   const found = await candidates(guild, hood, derby, "tasks");
   return found?.map((m) => m.displayName).sort((a, b) => a.localeCompare(b)) ?? null;
 }
@@ -156,6 +157,8 @@ export async function tickViolations(guild, now = Date.now()) {
     for (const [key, derby] of Object.entries(readState().derbies)) {
       if (key !== derbyKey(guild.id, hood.key, derby.start) || !derby.post?.messageId) continue;
       for (const [kind, due] of Object.entries(LIST_DUE)) {
+        // A chill derby has no task logs, so nobody is listed for missing ones.
+        if (kind === "tasks" && readState().types?.[derby.start] === "chill") continue;
         const at = due(derby.start);
         // Lists that were due more than a day ago are skipped.
         if (now < at || now >= at + DAY || derby.lists?.[kind]?.done) continue;

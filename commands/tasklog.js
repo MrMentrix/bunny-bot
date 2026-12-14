@@ -3,6 +3,7 @@ import { MessageFlags, PermissionFlagsBits, SlashCommandBuilder, escapeMarkdown 
 import { HOODS, TYPES } from "../config/derby.js";
 import { latestStart, postHeaders } from "../utils/derbyHeader.js";
 import { missingTaskLogs } from "../utils/derbyViolations.js";
+import { readState } from "../utils/derbyStore.js";
 import { stamp } from "../utils/derbyViews.js";
 
 export const data = new SlashCommandBuilder()
@@ -34,6 +35,7 @@ export async function execute(interaction) {
     return interaction.editReply(failed.length ? `Posted, but not in: ${failed.join(", ")}.` : "Posted in all task logs.");
   }
 
+  if (readState().types?.[start] === "chill") return interaction.editReply("This is a chill derby, so there are no task logs to check.");
   const lines = [`Opted in, but no task log image yet — derby of ${stamp(start, "D")}. Members who declined or didn't answer are not counted.`];
   for (const hood of HOODS) {
     try {
