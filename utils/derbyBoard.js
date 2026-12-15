@@ -11,6 +11,7 @@ import { progressSummary, setProgress, TRACKED_MODES } from "./stackProgress.js"
 import { getBoard, setBoard, addBoardImage, deleteBoard, findByMessageId, allBoards } from "./derbyBoardStore.js";
 
 // The item list of a board: the neighborhood can use "power" mode (Power Derby tasks).
+const SHOW_PROGRESS = false;
 const modeOf = (guildId, neighborhoodId) => getNeighborhood(guildId, neighborhoodId)?.mode ?? "normal";
 
 function countReservations(message, chunk) {
@@ -78,7 +79,8 @@ export async function refreshDerbyImage(rawMessage) {
   const message = await rawMessage.fetch();
   const counts = countReservations(message, chunk);
   const mode = modeOf(found.guildId, found.neighborhoodId);
-  const progress = TRACKED_MODES.includes(mode) ? progressSummary(found.guildId, found.neighborhoodId, chunk, itemKey, counts) : [];
+  // The "going / done" notes on the board were too messy; the numbers stay in /stack (set SHOW_PROGRESS to bring them back).
+  const progress = SHOW_PROGRESS && TRACKED_MODES.includes(mode) ? progressSummary(found.guildId, found.neighborhoodId, chunk, itemKey, counts) : [];
   const buffer = await renderDerbyChunk(chunk, counts, progress);
   const attachment = new AttachmentBuilder(buffer, { name: `derby-${found.chunkIndex}.png` });
   await message.edit({ files: [attachment] });
