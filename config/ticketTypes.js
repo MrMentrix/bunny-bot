@@ -23,7 +23,7 @@ export const TICKET_TYPES = {
     autoMessageKey: "guest",
   },
   application: {
-    label: "Join Bunny Bakers",
+    label: "Join our neighbourhood",
     channelPrefix: "application",
     nameChannelAfterUser: true,
     staffRoleSettings: ["moderator-role"],

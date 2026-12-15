@@ -10,7 +10,7 @@ export const AUTO_MESSAGE_TYPES = {
       "Welcome to Bunny Bakers!\n\nWe’d love to have you hop in as a guest! You’re welcome to join our games, giveaways and competitions, chat with fellow farmers and enjoy the community without joining one of our neighbourhoods.\n\nA staff member will be along to help you settle in!",
   },
   application: {
-    label: "Join Bunny Bakers",
+    label: "Join our neighbourhood",
     default:
       "Thank you for applying to join one of our Bunny Bakers neighbourhoods!\n\nWe’d love to learn a little more about your farm and derby experience to help us determine which of our neighbourhoods would be the best fit for you.\n\nPlease answer the following questions:\n\n### Fishing Area (Level 27+)\n- How many fishing spots do you currently have unlocked?\n\n### Town (Level 34+)\n- What is your current Town reputation level?\n- What level is your Town Hall?\n- What level is your Train Station?\n- What level is your Personal Train?\n\n### Stacking\n- Are you familiar with stacking for derby tasks?\n- If yes, please briefly explain how you would prepare and use a stack during the derby.\n\n### Derby Experience\n- How long does it usually take you to complete all of your derby tasks?\n- Are you comfortable completing only 320-point tasks?\n- Are you comfortable following our 14-hour delayed start?\n\nWe appreciate you taking the time to answer our questions and look forward to speaking with you soon! In the meantime, please feel free to ask us any questions you may have about our neighbourhoods or derby requirements.",
   },

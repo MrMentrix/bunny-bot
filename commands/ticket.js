@@ -141,7 +141,7 @@ function buildApplicationModal() {
     .setRequired(true);
 
   return new ModalBuilder()
-    .setTitle("🐰 Join Bunny Bakers")
+    .setTitle("🐰 Join our neighbourhood")
     .addComponents(
       new ActionRowBuilder().addComponents(intro),
       new ActionRowBuilder().addComponents(farmName),
