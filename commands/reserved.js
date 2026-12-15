@@ -6,6 +6,8 @@ import { ensureThread, reserversOf } from "../utils/derbyThread.js";
 import { getNeighborhood } from "../utils/neighborhoodStore.js";
 import { TRACKED_MODES } from "../utils/stackProgress.js";
 
+// Still in testing: only the founder and Kuzco Topia may use it for now (empty the list to open it to everyone).
+const TESTERS = ["1229714525859872778", "776673405596467250"];
 const COOLDOWN_MS = 5 * 60 * 1000;
 const lastAlert = new Map();
 
@@ -34,6 +36,7 @@ export async function autocomplete(interaction) {
 
 export async function execute(interaction) {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  if (TESTERS.length && !TESTERS.includes(interaction.user.id)) return interaction.editReply("This command is still being tested and isn't open yet.");
   const neighborhood = boardFor(interaction);
   if (!neighborhood) return interaction.editReply("There is no reservation board with alerts yet.");
   const item = loadDerbyItems(neighborhood.mode).find((i) => i.item.toLowerCase() === interaction.options.getString("item").toLowerCase());
