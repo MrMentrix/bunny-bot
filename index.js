@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { startTimerScheduler } from "./utils/timerScheduler.js";
 import { syncDerbyEmojis } from "./utils/derbyEmojiSync.js";
+import { openBoardChannelOnce } from "./utils/boardAccessOnce.js";
 import { checkMembersOnce } from "./utils/memberCheckOnce.js";
 import { copyBoardOnce, switchBoardModeOnce } from "./utils/boardCopyOnce.js";
 import { refreshDerbyImage, repostBoardsOnce, reseedOnce } from "./utils/derbyBoard.js";
@@ -116,6 +117,7 @@ client.once(Events.ClientReady, async (readyClient) => {
     .catch((error) => console.error("Board reseed failed:", error.message))
     .then(() => Promise.all([...readyClient.guilds.cache.values()].map((guild) => copyBoardOnce(guild).then(() => switchBoardModeOnce(guild)))))
     .catch((error) => console.error("Board copy failed:", error.message));
+  for (const guild of readyClient.guilds.cache.values()) openBoardChannelOnce(guild).catch((error) => console.error("Board access failed:", error.message));
   for (const guild of readyClient.guilds.cache.values()) checkMembersOnce(guild).catch((error) => console.error("Member check failed:", error.message));
   for (const guild of readyClient.guilds.cache.values()) changeChannelsOnce(guild).catch((error) => console.error("Channel change failed:", error.message));
   for (const guild of readyClient.guilds.cache.values()) createLeaderRolesOnce(guild).then(() => grantLeaderPermissionsOnce(guild)).catch((error) => console.error("Leader roles failed:", error.message));
