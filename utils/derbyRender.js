@@ -79,7 +79,7 @@ function wrap(ctx, text, maxWidth) {
 }
 
 // One column of up to 20 rows: machine | item | level | production time of ONE item | max quantity | status.
-async function drawColumn(ctx, originX, items, reservedCounts) {
+async function drawColumn(ctx, originX, items, reservedCounts, progress = []) {
   ctx.fillStyle = HEADER_BG;
   ctx.fillRect(originX, PAD, COL_W, HEADER_H);
   ctx.fillStyle = SUBTEXT;
@@ -146,7 +146,9 @@ async function drawColumn(ctx, originX, items, reservedCounts) {
       ctx.stroke();
       ctx.fillStyle = SUBTEXT;
     }
-    const label = count > 0 ? `Reserved ×${count}` : "Unreserved";
+    const { done = 0, going = 0 } = progress[i] ?? {};
+    const note = done ? ` · ${done} done` : going ? ` · ${going} going` : "";
+    const label = count > 0 ? (note ? `×${count}${note}` : `Reserved ×${count}`) : "Unreserved";
     ctx.font = '14px "DejaVu Sans"';
     const tw = ctx.measureText(label).width;
     ctx.fillText(label, bx + (btnW - tw) / 2, by + btnH / 2 + 5);
@@ -185,7 +187,7 @@ async function drawColumn(ctx, originX, items, reservedCounts) {
   }
 }
 
-export async function renderDerbyChunk(chunk, reservedCounts) {
+export async function renderDerbyChunk(chunk, reservedCounts, progress = []) {
   ensureFonts();
   const width = PAD * 2 + COL_W;
   const height = PAD + HEADER_H + ROW_H * chunk.length + PAD;
@@ -194,6 +196,6 @@ export async function renderDerbyChunk(chunk, reservedCounts) {
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = BG;
   ctx.fillRect(0, 0, width, height);
-  await drawColumn(ctx, PAD, chunk, reservedCounts);
+  await drawColumn(ctx, PAD, chunk, reservedCounts, progress);
   return canvas.encode("png");
 }

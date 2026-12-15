@@ -8,7 +8,7 @@ import { syncDerbyEmojis } from "./utils/derbyEmojiSync.js";
 import { openBoardChannelOnce } from "./utils/boardAccessOnce.js";
 import { checkMembersOnce } from "./utils/memberCheckOnce.js";
 import { copyBoardOnce, switchBoardModeOnce } from "./utils/boardCopyOnce.js";
-import { refreshDerbyImage, repostBoardsOnce, reseedOnce } from "./utils/derbyBoard.js";
+import { clearProgress, refreshDerbyImage, repostBoardsOnce, reseedOnce } from "./utils/derbyBoard.js";
 import { allBoards, findByMessageId } from "./utils/derbyBoardStore.js";
 import { getNeighborhood } from "./utils/neighborhoodStore.js";
 import { handleThreadsOnlyMessage } from "./utils/threadsOnly.js";
@@ -186,7 +186,10 @@ client.on(Events.GuildMemberAdd, addUnverified);
 client.on(Events.GuildMemberRemove, handleMemberLeave);
 client.on(Events.GuildMemberUpdate, (_old, member) => removeUnverified(member));
 client.on(Events.MessageReactionAdd, handleDerbyReactionChange);
-client.on(Events.MessageReactionRemove, handleDerbyReactionChange);
+client.on(Events.MessageReactionRemove, (reaction, user) => {
+  if (user.id !== reaction.client.user.id) clearProgress(reaction, user);
+  return handleDerbyReactionChange(reaction, user);
+});
 
 async function replyWithError(interaction, content) {
   const payload = { content, flags: MessageFlags.Ephemeral };

@@ -7,6 +7,7 @@ import { loadDerbyChunks } from "./derbyItems.js";
 import { renderDerbyChunk } from "./derbyRender.js";
 import { getEmojiForItem, getItemForEmojiId } from "./derbyEmojis.js";
 import { itemKey } from "./derbyNames.js";
+import { progressSummary, setProgress, TRACKED_MODES } from "./stackProgress.js";
 import { getBoard, setBoard, addBoardImage, deleteBoard, findByMessageId, allBoards } from "./derbyBoardStore.js";
 
 // The item list of a board: the neighborhood can use "power" mode (Power Derby tasks).
@@ -76,12 +77,25 @@ export async function refreshDerbyImage(rawMessage) {
 
   const message = await rawMessage.fetch();
   const counts = countReservations(message, chunk);
-  const buffer = await renderDerbyChunk(chunk, counts);
+  const mode = modeOf(found.guildId, found.neighborhoodId);
+  const progress = TRACKED_MODES.includes(mode) ? progressSummary(found.guildId, found.neighborhoodId, chunk, itemKey, counts) : [];
+  const buffer = await renderDerbyChunk(chunk, counts, progress);
   const attachment = new AttachmentBuilder(buffer, { name: `derby-${found.chunkIndex}.png` });
   await message.edit({ files: [attachment] });
 }
 
 export { deleteBoard };
+
+// A player took their reservation back: their stacking progress for that item goes too.
+export function clearProgress(reaction, user) {
+  try {
+    const found = findByMessageId(reaction.message.id);
+    const name = reaction.emoji.id && getItemForEmojiId(reaction.emoji.id);
+    if (found && name) setProgress(found.guildId, found.neighborhoodId, name, user.id, 0);
+  } catch (error) {
+    console.error("Could not clear the stacking progress:", error.message);
+  }
+}
 
 // Puts back the bot's own item reactions that are missing on a board message (e.g. one was removed by hand).
 // Reservations of members are kept; a missing emoji ends up at the end of the row.
