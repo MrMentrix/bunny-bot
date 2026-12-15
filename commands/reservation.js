@@ -53,7 +53,7 @@ async function resetBoard(guild, board) {
     }
     await refreshDerbyImage(message).catch(() => null);
   }
-  await reseedReactions(channel, board.images).catch((error) => console.error("Reseed failed:", error.message));
+  await reseedReactions(channel, board.images, neighborhood.mode).catch((error) => console.error("Reseed failed:", error.message));
   return { name: neighborhood.name, removed };
 }
 

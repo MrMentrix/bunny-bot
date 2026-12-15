@@ -7,20 +7,23 @@ const root = path.join(__dirname, "..");
 
 export const CHUNK_SIZE = 20;
 
-let cachedItems = null;
+const FILES = { normal: "derby-max-tasks.json", power: "derby-power-tasks.json" };
+const cachedItems = {};
 
-export function loadDerbyItems() {
-  if (!cachedItems) {
-    cachedItems = JSON.parse(fs.readFileSync(path.join(root, "assets", "derby-max-tasks.json"), "utf8"));
-  }
-  return cachedItems;
+// mode: "normal" (all tasks) or "power" (the Power Derby tasks with their smaller amounts).
+export function loadDerbyItems(mode = "normal") {
+  const key = mode in FILES ? mode : "normal";
+  cachedItems[key] ??= JSON.parse(fs.readFileSync(path.join(root, "assets", FILES[key]), "utf8"));
+  return cachedItems[key];
 }
 
-export function loadDerbyChunks() {
-  const items = loadDerbyItems();
+export function loadDerbyChunks(mode = "normal") {
+  const items = loadDerbyItems(mode);
+  // The power board is split evenly, so the last picture isn't left with a single item.
+  const size = mode === "power" ? Math.ceil(items.length / Math.ceil(items.length / CHUNK_SIZE)) : CHUNK_SIZE;
   const chunks = [];
-  for (let i = 0; i < items.length; i += CHUNK_SIZE) {
-    chunks.push(items.slice(i, i + CHUNK_SIZE));
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
   }
   return chunks;
 }

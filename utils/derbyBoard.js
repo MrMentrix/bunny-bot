@@ -9,6 +9,9 @@ import { getEmojiForItem, getItemForEmojiId } from "./derbyEmojis.js";
 import { itemKey } from "./derbyNames.js";
 import { getBoard, setBoard, addBoardImage, deleteBoard, findByMessageId, allBoards } from "./derbyBoardStore.js";
 
+// The item list of a board: the neighborhood can use "power" mode (Power Derby tasks).
+const modeOf = (guildId, neighborhoodId) => getNeighborhood(guildId, neighborhoodId)?.mode ?? "normal";
+
 function countReservations(message, chunk) {
   const counts = new Array(chunk.length).fill(0);
   const indexByItem = new Map(chunk.map((item, i) => [itemKey(item.item), i]));
@@ -39,7 +42,7 @@ export async function postDerbyBoard(channel, guildId, neighborhoodId) {
 
   setBoard(guildId, neighborhoodId, []); // reset before reposting so partial progress starts clean
 
-  const chunks = loadDerbyChunks();
+  const chunks = loadDerbyChunks(modeOf(guildId, neighborhoodId));
   const images = [];
 
   for (let chunkIndex = 0; chunkIndex < chunks.length; chunkIndex++) {
@@ -67,7 +70,7 @@ export async function refreshDerbyImage(rawMessage) {
   const found = findByMessageId(rawMessage.id);
   if (!found) return;
 
-  const chunks = loadDerbyChunks();
+  const chunks = loadDerbyChunks(modeOf(found.guildId, found.neighborhoodId));
   const chunk = chunks[found.chunkIndex];
   if (!chunk) return;
 
@@ -82,8 +85,8 @@ export { deleteBoard };
 
 // Puts back the bot's own item reactions that are missing on a board message (e.g. one was removed by hand).
 // Reservations of members are kept; a missing emoji ends up at the end of the row.
-export async function reseedReactions(channel, boardImages) {
-  const chunks = loadDerbyChunks();
+export async function reseedReactions(channel, boardImages, mode = "normal") {
+  const chunks = loadDerbyChunks(mode);
   const restored = [];
   for (const image of boardImages) {
     const message = await channel.messages.fetch(image.messageId).catch(() => null);
@@ -110,7 +113,7 @@ export async function reseedOnce(client) {
     const neighborhood = getNeighborhood(board.guildId, board.neighborhoodId);
     const channel = neighborhood && (await client.channels.fetch(neighborhood.derbyChannelId).catch(() => null));
     if (!channel) continue;
-    const restored = await reseedReactions(channel, board.images);
+    const restored = await reseedReactions(channel, board.images, modeOf(board.guildId, board.neighborhoodId));
     console.log(`Reseeded the reservation board of ${neighborhood.name}: ${restored.length ? restored.join(", ") : "nothing missing"}.`);
   }
 }
