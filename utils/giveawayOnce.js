@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildGiveawayMessage } from "./giveawayScheduler.js";
-import { saveGiveaway } from "./giveawayStore.js";
+import { getGiveaway, saveGiveaway } from "./giveawayStore.js";
 
 const dataDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data");
 const specPath = path.join(dataDir, "giveaway-once.json");
@@ -16,6 +16,16 @@ export async function postGiveawayOnce(client) {
   const done = fs.existsSync(donePath) ? JSON.parse(fs.readFileSync(donePath, "utf8")) : [];
   if (done.includes(spec.id)) return;
   const channel = await client.channels.fetch(spec.channelId);
+  // "edit": message id of an existing giveaway whose text ("message") is replaced; nobody is pinged.
+  if (spec.edit) {
+    const giveaway = getGiveaway(spec.edit);
+    if (!giveaway) return console.error(`Giveaway ${spec.edit} not found, ${spec.id} skipped.`);
+    giveaway.message = spec.message;
+    saveGiveaway(spec.edit, giveaway);
+    await (await channel.messages.fetch(spec.edit)).edit(buildGiveawayMessage(client, giveaway));
+    fs.writeFileSync(donePath, JSON.stringify([...done, spec.id]));
+    return console.log(`Edited the giveaway ${spec.edit} (${spec.id}).`);
+  }
   const giveaway = {
     guildId: channel.guildId,
     channelId: channel.id,
