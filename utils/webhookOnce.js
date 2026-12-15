@@ -1,4 +1,5 @@
 // One-off webhook posts. Put the picture in data/ and the post in data/webhook-once.json:
+// ("at": time in ms, the post is sent then.)
 // [{ "id", "channel": "regex on the channel name", "role": "regex on the role to tag", "webhook": "regex on the style webhook",
 //    "text", "file": "name in data/" }] ("role", "member" (regex) + "replace" (regex of an own earlier post to delete first; with "deleteOnly": true nothing is posted afterwards), "memberSearch" (start of the name, for the lookup), tagged where {member} stands in the text and "file" are optional). Each id is sent once (tracked in data/webhook-once.done.json).
 import fs from "node:fs";
@@ -11,11 +12,22 @@ const specPath = path.join(dataDir, "webhook-once.json");
 const donePath = path.join(dataDir, "webhook-once.done.json");
 const STAFF_CATEGORY_ID = "1548676088341856396";
 
+const scheduled = new Set();
+
 export async function sendWebhookOnce(guild) {
   if (!fs.existsSync(specPath)) return;
   const specs = JSON.parse(fs.readFileSync(specPath, "utf8"));
   const done = fs.existsSync(donePath) ? JSON.parse(fs.readFileSync(donePath, "utf8")) : [];
   for (const spec of specs.filter((s) => !done.includes(s.id))) {
+    // "at": time in ms; the post waits until then (the timer is set again after every start).
+    if (spec.at && Date.now() < spec.at) {
+      if (!scheduled.has(spec.id)) {
+        scheduled.add(spec.id);
+        setTimeout(() => sendWebhookOnce(guild).catch((error) => console.error("Scheduled webhook post failed:", error.message)), spec.at - Date.now());
+        console.log(`Webhook post ${spec.id} is scheduled for ${new Date(spec.at).toISOString()}.`);
+      }
+      continue;
+    }
     const file = spec.file ? path.join(dataDir, spec.file) : null;
     // "thread": id of a thread; the bot posts "text" and "file" there itself, no pings. With "crop": true the picture is cut to the freebie card first.
     if (spec.thread) {
