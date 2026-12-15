@@ -16,9 +16,9 @@ export async function listNewMembersOnce(guild) {
   fs.writeFileSync(donePath, JSON.stringify([...done, spec.id]));
   const role = (await guild.roles.fetch()).find((r) => new RegExp(spec.role, "i").test(r.name));
   if (!role) return console.error(`New members ${spec.id}: role not found.`);
-  const members = await guild.members.fetch({ time: 30_000 });
+  const members = await guild.members.list({ limit: 1000 });
   const since = Date.now() - spec.days * 86_400_000;
   const list = [...members.values()].filter((m) => m.roles.cache.has(role.id) && m.joinedTimestamp >= since).sort((a, b) => a.joinedTimestamp - b.joinedTimestamp);
-  console.log(`New members ${spec.id}: ${role.name} has ${role.members.size} members, ${list.length} joined the server in the last ${spec.days} days.`);
+  console.log(`New members ${spec.id}: ${list.length} joined the server in the last ${spec.days} days.`);
   for (const m of list) console.log(`  - ${m.displayName} (@${m.user.username}) joined ${new Date(m.joinedTimestamp).toISOString()}`);
 }
