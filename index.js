@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { startTimerScheduler } from "./utils/timerScheduler.js";
 import { syncDerbyEmojis } from "./utils/derbyEmojiSync.js";
 import { openBoardChannelOnce } from "./utils/boardAccessOnce.js";
+import { copyTicketsChannelOnce } from "./utils/ticketsCopyOnce.js";
 import { refreshPanelOnce } from "./utils/panelRefreshOnce.js";
 import { listChannelsOnce } from "./utils/channelListOnce.js";
 import { checkMembersOnce } from "./utils/memberCheckOnce.js";
@@ -131,6 +132,7 @@ client.once(Events.ClientReady, async (readyClient) => {
     })
     .catch((error) => console.error("Progress message failed:", error.message));
   for (const guild of readyClient.guilds.cache.values()) openBoardChannelOnce(guild).catch((error) => console.error("Board access failed:", error.message));
+  copyTicketsChannelOnce(readyClient).catch((error) => console.error("Tickets copy failed:", error.message));
   refreshPanelOnce(readyClient).catch((error) => console.error("Panel refresh failed:", error.message));
   for (const guild of readyClient.guilds.cache.values()) listChannelsOnce(guild).catch((error) => console.error("Channel list failed:", error.message));
   for (const guild of readyClient.guilds.cache.values()) checkMembersOnce(guild).catch((error) => console.error("Member check failed:", error.message));
