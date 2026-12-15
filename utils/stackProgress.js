@@ -16,6 +16,8 @@ function readAll() {
   }
 }
 
+export const readProgress = (guildId, neighborhoodId) => readAll()[`${guildId}|${neighborhoodId}`] ?? {};
+
 const bucket = (guildId, neighborhoodId) => `${guildId}|${neighborhoodId}`;
 
 export function getProgress(guildId, neighborhoodId, key, userId) {

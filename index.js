@@ -7,6 +7,8 @@ import { startTimerScheduler } from "./utils/timerScheduler.js";
 import { syncDerbyEmojis } from "./utils/derbyEmojiSync.js";
 import { openBoardChannelOnce } from "./utils/boardAccessOnce.js";
 import { checkMembersOnce } from "./utils/memberCheckOnce.js";
+import { updateProgressMessage } from "./utils/derbyThread.js";
+import { TRACKED_MODES } from "./utils/stackProgress.js";
 import { copyBoardOnce, switchBoardModeOnce } from "./utils/boardCopyOnce.js";
 import { clearProgress, refreshDerbyImage, repostBoardsOnce, reseedOnce } from "./utils/derbyBoard.js";
 import { allBoards, findByMessageId } from "./utils/derbyBoardStore.js";
@@ -116,7 +118,16 @@ client.once(Events.ClientReady, async (readyClient) => {
     .then(() => reseedOnce(readyClient))
     .catch((error) => console.error("Board reseed failed:", error.message))
     .then(() => Promise.all([...readyClient.guilds.cache.values()].map((guild) => copyBoardOnce(guild).then(() => switchBoardModeOnce(guild)))))
-    .catch((error) => console.error("Board copy failed:", error.message));
+    .catch((error) => console.error("Board copy failed:", error.message))
+    .then(async () => {
+      // The thread and progress message of every tracked board exist (and are up to date) after each start.
+      for (const { guildId, neighborhoodId } of allBoards()) {
+        const neighborhood = getNeighborhood(guildId, neighborhoodId);
+        const guild = readyClient.guilds.cache.get(guildId);
+        if (guild && TRACKED_MODES.includes(neighborhood?.mode)) await updateProgressMessage(guild, neighborhood);
+      }
+    })
+    .catch((error) => console.error("Progress message failed:", error.message));
   for (const guild of readyClient.guilds.cache.values()) openBoardChannelOnce(guild).catch((error) => console.error("Board access failed:", error.message));
   for (const guild of readyClient.guilds.cache.values()) checkMembersOnce(guild).catch((error) => console.error("Member check failed:", error.message));
   for (const guild of readyClient.guilds.cache.values()) changeChannelsOnce(guild).catch((error) => console.error("Channel change failed:", error.message));

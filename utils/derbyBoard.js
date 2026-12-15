@@ -7,6 +7,7 @@ import { loadDerbyChunks } from "./derbyItems.js";
 import { renderDerbyChunk } from "./derbyRender.js";
 import { getEmojiForItem, getItemForEmojiId } from "./derbyEmojis.js";
 import { itemKey } from "./derbyNames.js";
+import { updateProgressMessage } from "./derbyThread.js";
 import { progressSummary, setProgress, TRACKED_MODES } from "./stackProgress.js";
 import { getBoard, setBoard, addBoardImage, deleteBoard, findByMessageId, allBoards } from "./derbyBoardStore.js";
 
@@ -93,7 +94,13 @@ export function clearProgress(reaction, user) {
   try {
     const found = findByMessageId(reaction.message.id);
     const name = reaction.emoji.id && getItemForEmojiId(reaction.emoji.id);
-    if (found && name) setProgress(found.guildId, found.neighborhoodId, name, user.id, 0);
+    if (found && name) {
+      setProgress(found.guildId, found.neighborhoodId, name, user.id, 0);
+      const neighborhood = getNeighborhood(found.guildId, found.neighborhoodId);
+      if (TRACKED_MODES.includes(neighborhood?.mode)) {
+        updateProgressMessage(reaction.message.guild, neighborhood).catch((error) => console.error("Could not update the progress message:", error.message));
+      }
+    }
   } catch (error) {
     console.error("Could not clear the stacking progress:", error.message);
   }

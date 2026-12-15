@@ -2,11 +2,11 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags, SlashCommandBuilder, StringSelectMenuBuilder } from "discord.js";
 import { PANEL_COLOR } from "../config/theme.js";
 import { allBoards } from "../utils/derbyBoardStore.js";
-import { refreshDerbyImage } from "../utils/derbyBoard.js";
-import { loadDerbyChunks, loadDerbyItems } from "../utils/derbyItems.js";
+import { loadDerbyItems } from "../utils/derbyItems.js";
 import { getItemForEmojiId } from "../utils/derbyEmojis.js";
 import { itemKey } from "../utils/derbyNames.js";
 import { getNeighborhood } from "../utils/neighborhoodStore.js";
+import { updateProgressMessage } from "../utils/derbyThread.js";
 import { getProgress, setProgress, TRACKED_MODES } from "../utils/stackProgress.js";
 
 export const data = new SlashCommandBuilder()
@@ -85,17 +85,6 @@ export async function handleSelect(interaction) {
   await interaction.update(detailView(neighborhood, Number(index), getProgress(interaction.guildId, neighborhoodId, itemKey(item.item), interaction.user.id)));
 }
 
-// Draws the board picture with the new numbers.
-async function refreshBoard(guild, neighborhood, index) {
-  const item = loadDerbyItems(neighborhood.mode)[index];
-  const chunkIndex = loadDerbyChunks(neighborhood.mode).findIndex((chunk) => chunk.includes(item));
-  const board = allBoards().find((b) => b.guildId === guild.id && b.neighborhoodId === neighborhood.id);
-  const image = board?.images.find((i) => i.chunkIndex === chunkIndex);
-  const channel = await guild.channels.fetch(neighborhood.derbyChannelId).catch(() => null);
-  const message = image && channel && (await channel.messages.fetch(image.messageId).catch(() => null));
-  if (message) await refreshDerbyImage(message);
-}
-
 export async function handleButton(interaction) {
   const [, action, neighborhoodId, indexText] = interaction.customId.split(":");
   if (action === "back") {
@@ -111,5 +100,5 @@ export async function handleButton(interaction) {
   const next = action === "done" ? item.maxQuantity : Math.max(0, Math.min(item.maxQuantity, current + Number(action)));
   setProgress(interaction.guildId, neighborhoodId, key, interaction.user.id, next);
   await interaction.update(detailView(neighborhood, index, next));
-  await refreshBoard(interaction.guild, neighborhood, index).catch((error) => console.error("Could not refresh the board:", error.message));
+  await updateProgressMessage(interaction.guild, neighborhood).catch((error) => console.error("Could not update the progress message:", error.message));
 }
