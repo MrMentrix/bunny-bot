@@ -6,6 +6,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { cropFreebie } from "./freebieCrop.js";
 import { fileURLToPath } from "node:url";
+import { saveGiveaway } from "./giveawayStore.js";
+import { openPendingClaims } from "./giveawayScheduler.js";
 
 const dataDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data");
 const specPath = path.join(dataDir, "webhook-once.json");
@@ -76,13 +78,22 @@ export async function sendWebhookOnce(guild) {
       console.log(`Deleted the matching post(s) of ${spec.id} in ${channel.name}.`);
       continue;
     }
-    await own.send({
+    const sent = await own.send({
       content: (role ? `<@&${role.id}> ` : "") + spec.text.replace("{member}", person ? `<@${person.id}>` : ""),
       files: file ? [file] : [],
       username: style?.name ?? "Bunny",
       avatarURL: style?.avatarURL({ size: 256 }) ?? undefined,
-      allowedMentions: { parse: [], roles: role ? [role.id] : [], users: person ? [person.id] : [] },
+      allowedMentions: { parse: [], roles: role ? [role.id] : [], users: [...(person ? [person.id] : []), ...(spec.users ?? [])] },
     });
+    // "claim": {winnerId, hostId, prize}: the post counts as the announcement of an ended giveaway and opens a claim thread.
+    if (spec.claim) {
+      saveGiveaway(sent.id, {
+        guildId: guild.id, channelId: channel.id, hostId: spec.claim.hostId, prize: spec.claim.prize, anonymous: true,
+        status: "ended", announced: true, endsAt: Date.now(), winnerCount: 1, winners: [spec.claim.winnerId], entries: [], roleIds: [],
+        pendingClaims: [{ winnerId: spec.claim.winnerId, announcementId: sent.id }],
+      });
+      await openPendingClaims(guild.client, sent.id).catch((error) => console.error("Claim thread failed:", error.message));
+    }
     done.push(spec.id);
     fs.writeFileSync(donePath, JSON.stringify(done));
     console.log(`Posted ${spec.id} in ${channel.name} as ${style?.name ?? "Bunny"}.`);
