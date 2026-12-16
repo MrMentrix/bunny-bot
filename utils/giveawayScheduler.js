@@ -261,7 +261,7 @@ async function closeClaims(client, messageId, giveaway, winnerId, newWinnerId) {
     const hours = Math.max(1, Math.round((Date.now() - (claim.dueAt - CLAIM_DEADLINE_MS)) / (60 * 60 * 1000)));
     try {
       const thread = await client.channels.fetch(claim.threadId);
-      if (!/^[✅🔁]/u.test(thread.name)) await thread.setName(`🔁 ${thread.name}`.slice(0, 100)).catch((error) => console.error("Failed to rename the rerolled thread:", error.message));
+      if (!/^[✅⏪]/u.test(thread.name)) await thread.setName(`⏪ ${thread.name}`.slice(0, 100)).catch((error) => console.error("Failed to rename the rerolled thread:", error.message));
       await thread.send({
         content: `<@${winnerId}> you haven't ${claim.trade?.repliedAt ? "collected the prize" : "replied"} in ${hours} hour${hours === 1 ? "" : "s"}, so this prize was rerolled and <@${newWinnerId}> is the new winner. If this is a mistake, please tell <@${giveaway.hostId}>.`,
         allowedMentions: { parse: [], users: [winnerId, giveaway.hostId] },
