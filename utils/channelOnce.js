@@ -47,8 +47,8 @@ export async function changeChannelsOnce(guild) {
     }
     if (spec.parent) await channel.setParent(spec.parent, { lockPermissions: false });
     if (spec.name) await channel.setName(spec.name);
-    // "prefix": puts this in front of the current name, replacing a leading 🎁/⏪/✅ (for claim threads).
-    if (spec.prefix) await channel.setName(`${spec.prefix} ${channel.name.replace(/^(🎁|⏪|✅)\s*/u, "")}`.slice(0, 100));
+    // "prefix": puts this in front of the current name, replacing a leading 🎁/🔂/✅ (for claim threads).
+    if (spec.prefix) await channel.setName(`${spec.prefix} ${channel.name.replace(/^(🎁|🔂|✅)\s*/u, "")}`.slice(0, 100));
     done.push(spec.id);
     fs.writeFileSync(donePath, JSON.stringify(done));
     console.log(`Channel change ${spec.id} done: ${channel.name} (parent ${channel.parentId}).`);
