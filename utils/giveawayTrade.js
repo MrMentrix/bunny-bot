@@ -23,7 +23,7 @@ export const newTrade = () => ({ openedAt: Date.now(), dirty: true });
 const isClosed = (trade) => Boolean(trade.completedAt || trade.rerolledAt || trade.gone);
 
 function statusText(trade) {
-  if (trade.rerolledAt) return "🔁 Rerolled";
+  if (trade.rerolledAt) return "🔂 Rerolled";
   if (trade.completedAt) return "✅ Completed";
   if (trade.missing) return `⚠️ Missing items: ${trade.missing}`;
   if (trade.sentAt) return "📦 Sent, waiting for the winner to confirm";
@@ -293,7 +293,7 @@ export async function announceAction(client, action, giveaway, claim) {
   try {
     const thread = await client.channels.fetch(claim.threadId);
     await thread.send(actionNotice(action, giveaway, claim));
-    if (action === "got" && !thread.name.startsWith("✅")) await thread.setName(`✅ ${thread.name.replace(/^(🎁|🔁)\s*/u, "")}`.slice(0, 100));
+    if (action === "got" && !thread.name.startsWith("✅")) await thread.setName(`✅ ${thread.name.replace(/^(🎁|🔂)\s*/u, "")}`.slice(0, 100));
   } catch (error) {
     console.error(`Failed to announce the trade step in ${claim.threadId}:`, error.message);
   }
