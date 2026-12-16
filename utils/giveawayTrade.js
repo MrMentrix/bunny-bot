@@ -288,12 +288,12 @@ export function actionNotice(action, giveaway, claim) {
   return { content, allowedMentions: { parse: [], users: [userId] } };
 }
 
-// A gift in front of the thread name shows finished trades in the thread list.
+// A green tick in front of the thread name shows finished trades in the thread list.
 export async function announceAction(client, action, giveaway, claim) {
   try {
     const thread = await client.channels.fetch(claim.threadId);
     await thread.send(actionNotice(action, giveaway, claim));
-    if (action === "got" && !thread.name.startsWith("🎁")) await thread.setName(`🎁 ${thread.name.replace(/^✅\s*/, "")}`.slice(0, 100));
+    if (action === "got" && !thread.name.startsWith("✅")) await thread.setName(`✅ ${thread.name.replace(/^(🎁|🔁)\s*/u, "")}`.slice(0, 100));
   } catch (error) {
     console.error(`Failed to announce the trade step in ${claim.threadId}:`, error.message);
   }
