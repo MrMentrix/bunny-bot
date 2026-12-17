@@ -19,6 +19,7 @@ export async function execute(interaction) {
   const picture = interaction.options.getAttachment("picture");
   if (!picture.contentType?.startsWith("image/")) return interaction.editReply("The picture has to be an image.");
   const item = interaction.options.getString("item")?.trim();
+  console.log(`/freebie options: ${interaction.options.data.map((o) => `${o.name}${o.name === "item" ? `="${o.value}"` : ""}`).join(", ")}`);
 
   const channels = guild.channels.cache.filter(
     (c) => c.type === ChannelType.GuildText && c.parentId !== STAFF_CATEGORY_ID && /freebies/i.test(c.name)
