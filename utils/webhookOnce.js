@@ -60,6 +60,11 @@ export async function sendWebhookOnce(guild) {
       continue;
     }
     const channel = channels.first();
+    // "newHook": {name, avatar (file in data/)}: creates a webhook with that name and picture in the channel if none exists there yet.
+    if (spec.newHook && !(await guild.fetchWebhooks()).some((hook) => hook.channelId === channel.id && hook.name === spec.newHook.name)) {
+      await channel.createWebhook({ name: spec.newHook.name, avatar: path.join(dataDir, spec.newHook.avatar), reason: "Rules posts" });
+      console.log(`Created webhook ${spec.newHook.name} in ${channel.name}.`);
+    }
     const hooks = await guild.fetchWebhooks();
     const style = hooks.find((hook) => new RegExp(spec.webhook, "i").test(hook.name));
     const own =
@@ -72,10 +77,22 @@ export async function sendWebhookOnce(guild) {
         await old.delete();
       }
     }
+    // "deleteIds": ids of messages in the channel that are deleted first (the old post that the new ones replace).
+    for (const id of spec.deleteIds ?? []) await channel.messages.delete(id).catch((error) => console.error(`Could not delete ${id}:`, error.message));
     if (spec.deleteOnly) {
       done.push(spec.id);
       fs.writeFileSync(donePath, JSON.stringify(done));
       console.log(`Deleted the matching post(s) of ${spec.id} in ${channel.name}.`);
+      continue;
+    }
+    // "embeds": [{title, description}] with "color" (number): every embed is its own message, in this order.
+    if (spec.embeds) {
+      for (const embed of spec.embeds) {
+        await own.send({ embeds: [{ ...embed, color: spec.color }], username: style?.name ?? "Bunny", avatarURL: style?.avatarURL({ size: 256 }) ?? undefined, allowedMentions: { parse: [] } });
+      }
+      done.push(spec.id);
+      fs.writeFileSync(donePath, JSON.stringify(done));
+      console.log(`Posted ${spec.embeds.length} embeds of ${spec.id} in ${channel.name} as ${style?.name ?? "Bunny"}.`);
       continue;
     }
     const sent = await own.send({
