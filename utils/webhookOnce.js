@@ -3,6 +3,7 @@
 // [{ "id", "channel": "regex on the channel name", "role": "regex on the role to tag", "webhook": "regex on the style webhook",
 //    "text", "file": "name in data/" }] ("role", "member" (regex) + "replace" (regex of an own earlier post to delete first; with "deleteOnly": true nothing is posted afterwards), "memberSearch" (start of the name, for the lookup), tagged where {member} stands in the text and "file" are optional). Each id is sent once (tracked in data/webhook-once.done.json).
 import fs from "node:fs";
+import { ChannelType, PermissionFlagsBits } from "discord.js";
 import path from "node:path";
 import { cropFreebie } from "./freebieCrop.js";
 import { fileURLToPath } from "node:url";
@@ -42,6 +43,20 @@ export async function sendWebhookOnce(guild) {
       console.log(`Posted ${spec.id} in thread ${thread.name}.`);
       continue;
     }
+    // "createChannel": {name, viewers: [user ids]}: makes a private text channel (only these members and the bot see it) if no channel with that name exists.
+    if (spec.createChannel && !(await guild.channels.fetch()).some((c) => c?.name === spec.createChannel.name)) {
+      await guild.channels.create({
+        name: spec.createChannel.name,
+        type: ChannelType.GuildText,
+        permissionOverwrites: [
+          { id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
+          { id: guild.client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ManageWebhooks] },
+          ...spec.createChannel.viewers.map((id) => ({ id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory] })),
+        ],
+        reason: "Private preview of posts",
+      });
+      console.log(`Created private channel ${spec.createChannel.name}.`);
+    }
     const channels = (await guild.channels.fetch()).filter(
       (c) => c?.isTextBased() && c.parentId !== STAFF_CATEGORY_ID && new RegExp(spec.channel, "i").test(c.name)
     );
@@ -66,7 +81,9 @@ export async function sendWebhookOnce(guild) {
       console.log(`Created webhook ${spec.newHook.name} in ${channel.name}.`);
     }
     const hooks = await guild.fetchWebhooks();
-    const style = hooks.find((hook) => new RegExp(spec.webhook, "i").test(hook.name));
+    const style =
+      hooks.find((hook) => hook.channelId === channel.id && new RegExp(spec.webhook, "i").test(hook.name)) ??
+      hooks.find((hook) => new RegExp(spec.webhook, "i").test(hook.name));
     const own =
       hooks.find((hook) => hook.channelId === channel.id && hook.owner?.id === guild.client.user.id) ??
       (await channel.createWebhook({ name: "Bunny Notices" }));
