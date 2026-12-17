@@ -11,7 +11,7 @@ export const data = new SlashCommandBuilder()
   .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
   .setDMPermission(false)
   .addAttachmentOption((o) => o.setName("picture").setDescription("Screenshot of the freebie").setRequired(true))
-  .addStringOption((o) => o.setName("item").setDescription("What the item is, if you know it").setMaxLength(100));
+  .addStringOption((o) => o.setName("item").setDescription("What the freebie is, e.g. 25 Holly").setRequired(true).setMaxLength(100));
 
 export async function execute(interaction) {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
