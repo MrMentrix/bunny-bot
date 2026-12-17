@@ -10,6 +10,7 @@ import { addDefaultChannelsOnce } from "./utils/onboardingOnce.js";
 import { listNewMembersOnce } from "./utils/newMembersOnce.js";
 import { copyTicketsChannelOnce } from "./utils/ticketsCopyOnce.js";
 import { refreshPanelOnce } from "./utils/panelRefreshOnce.js";
+import { dumpMessagesOnce } from "./utils/messageDumpOnce.js";
 import { listChannelsOnce } from "./utils/channelListOnce.js";
 import { checkMembersOnce } from "./utils/memberCheckOnce.js";
 import { updateProgressMessage } from "./utils/derbyThread.js";
@@ -138,6 +139,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   for (const guild of readyClient.guilds.cache.values()) setTimeout(() => listNewMembersOnce(guild).catch((error) => console.error("New members failed:", error.message)), 20_000);
   copyTicketsChannelOnce(readyClient).catch((error) => console.error("Tickets copy failed:", error.message));
   refreshPanelOnce(readyClient).catch((error) => console.error("Panel refresh failed:", error.message));
+  for (const guild of readyClient.guilds.cache.values()) dumpMessagesOnce(guild).catch((error) => console.error("Message dump failed:", error.message));
   for (const guild of readyClient.guilds.cache.values()) listChannelsOnce(guild).catch((error) => console.error("Channel list failed:", error.message));
   for (const guild of readyClient.guilds.cache.values()) checkMembersOnce(guild).catch((error) => console.error("Member check failed:", error.message));
   for (const guild of readyClient.guilds.cache.values()) changeChannelsOnce(guild).catch((error) => console.error("Channel change failed:", error.message));
