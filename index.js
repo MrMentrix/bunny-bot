@@ -1,4 +1,4 @@
-import { Client, Collection, Events, GatewayIntentBits, Partials, MessageFlags, Options } from "discord.js";
+import { Client, Collection, Events, GatewayIntentBits, Partials, MessageFlags, Options, Status } from "discord.js";
 import "dotenv/config";
 import fs from "node:fs";
 import path from "node:path";
@@ -291,4 +291,37 @@ client.on(Events.InteractionCreate, async (interaction) => {
   }
 });
 
-client.login(process.env.DISCORD_TOKEN);
+// --- Resilience: survive network/Internet outages and recover on its own ---------------------------------
+// Stray promise errors are logged, not fatal. A real crash exits with 1 so Docker (restart: unless-stopped) starts a clean process.
+process.on("unhandledRejection", (error) => console.error("Unhandled rejection:", error));
+process.on("uncaughtException", (error) => {
+  console.error("Uncaught exception, exiting so Docker restarts the bot:", error);
+  process.exit(1);
+});
+client.on(Events.Error, (error) => console.error("Discord client error:", error.message));
+client.on(Events.ShardDisconnect, (event, id) => console.warn(`Shard ${id} disconnected (code ${event.code}), discord.js will reconnect.`));
+client.on(Events.ShardReconnecting, (id) => console.warn(`Shard ${id} reconnecting...`));
+client.on(Events.ShardResume, (id) => console.log(`Shard ${id} resumed.`));
+
+// Watchdog: discord.js reconnects by itself after short outages. If the connection is still not ready after
+// MAX_OFFLINE_MS (e.g. the Internet was gone for a long time and the session is stuck), exit so Docker restarts the bot.
+const MAX_OFFLINE_MS = 10 * 60 * 1000;
+let offlineSince = null;
+setInterval(() => {
+  if (client.ws.status === Status.Ready) {
+    if (offlineSince) console.log(`Discord connection is back after ${Math.round((Date.now() - offlineSince) / 1000)}s.`);
+    offlineSince = null;
+    return;
+  }
+  offlineSince ??= Date.now();
+  if (Date.now() - offlineSince > MAX_OFFLINE_MS) {
+    console.error("Discord connection has been down for more than 10 minutes, exiting so Docker restarts the bot.");
+    process.exit(1);
+  }
+}, 30_000).unref();
+
+// If the first login fails (e.g. no Internet right after a power cut), exit so Docker retries with its own backoff.
+client.login(process.env.DISCORD_TOKEN).catch((error) => {
+  console.error("Discord login failed, exiting so Docker retries:", error.message);
+  process.exit(1);
+});
