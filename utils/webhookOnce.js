@@ -117,8 +117,9 @@ export async function sendWebhookOnce(guild) {
       files: file ? [file] : [],
       username: style?.name ?? "Bunny",
       avatarURL: style?.avatarURL({ size: 256 }) ?? undefined,
-      allowedMentions: { parse: [], roles: role ? [role.id] : [], users: [...(person ? [person.id] : []), ...(spec.users ?? [])] },
+      allowedMentions: { parse: [], roles: role ? [role.id] : [], users: [...(person && !spec.quiet ? [person.id] : []), ...(spec.users ?? [])] },
     });
+    // "quiet": true: the {member} mention is shown but doesn't ping.
     // "claim": {winnerId, hostId, prize}: the post counts as the announcement of an ended giveaway and opens a claim thread.
     if (spec.claim) {
       saveGiveaway(sent.id, {
