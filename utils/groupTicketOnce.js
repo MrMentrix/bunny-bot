@@ -26,10 +26,10 @@ export async function openGroupTicketOnce(guild) {
     type: ChannelType.GuildText,
     parent: spec.categoryId,
     permissionOverwrites: [
-      { id: guild.roles.everyone.id, deny: [PermissionsBitField.Flags.ViewChannel] },
-      { id: guild.client.user.id, allow: [...access, PermissionsBitField.Flags.ManageChannels] },
-      ...spec.members.map((id) => ({ id, allow: access })),
-      ...staffRoles.map((id) => ({ id, allow: access })),
+      { id: guild.roles.everyone.id, type: 0, deny: [PermissionsBitField.Flags.ViewChannel] },
+      { id: guild.client.user.id, type: 1, allow: [...access, PermissionsBitField.Flags.ManageChannels] },
+      ...spec.members.map((id) => ({ id, type: 1, allow: access })),
+      ...staffRoles.map((id) => ({ id, type: 0, allow: access })),
     ],
   });
   createTicket(channel.id, { guildId: guild.id, type: "support-services", creatorId: spec.creatorId, createdAt: Date.now() });
