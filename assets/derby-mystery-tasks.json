@@ -1,0 +1,443 @@
+[
+  {
+    "item": "Cookie",
+    "building": "Bakery",
+    "level": 10,
+    "prodTime": "1 h",
+    "maxQuantity": 25,
+    "points": 400,
+    "totalTime": "1 d 21 h"
+  },
+  {
+    "item": "Raspberry Muffin",
+    "building": "Bakery",
+    "level": 19,
+    "prodTime": "45 min",
+    "maxQuantity": 25,
+    "points": 400,
+    "totalTime": "1 d 10 h"
+  },
+  {
+    "item": "Blackberry Muffin",
+    "building": "Bakery",
+    "level": 26,
+    "prodTime": "45 min",
+    "maxQuantity": 20,
+    "points": 400,
+    "totalTime": "1 d 3 h"
+  },
+  {
+    "item": "Potato Bread",
+    "building": "Bakery",
+    "level": 39,
+    "prodTime": "45 min",
+    "maxQuantity": 16,
+    "points": 400,
+    "totalTime": "1 d 21 h"
+  },
+  {
+    "item": "Frutti di Mare Pizza",
+    "building": "Bakery",
+    "level": 45,
+    "prodTime": "15 min",
+    "maxQuantity": 29,
+    "points": 400,
+    "totalTime": "14 h"
+  },
+  {
+    "item": "Banana Bread",
+    "building": "Bakery",
+    "level": 91,
+    "prodTime": "30 min",
+    "maxQuantity": 27,
+    "points": 400,
+    "totalTime": "1 d 10 h"
+  },
+  {
+    "item": "Goat Cheese",
+    "building": "Dairy",
+    "level": 33,
+    "prodTime": "1 h 30 min",
+    "maxQuantity": 17,
+    "points": 400,
+    "totalTime": "1 d 22 h"
+  },
+  {
+    "item": "Syrup",
+    "building": "Sugar Mill",
+    "level": 18,
+    "prodTime": "1 h 30 min",
+    "maxQuantity": 17,
+    "points": 400,
+    "totalTime": "1 d 22 h"
+  },
+  {
+    "item": "Butter Popcorn",
+    "building": "Popcorn Pot",
+    "level": 16,
+    "prodTime": "1 h",
+    "maxQuantity": 25,
+    "points": 400,
+    "totalTime": "1 d 21 h"
+  },
+  {
+    "item": "Chili Popcorn",
+    "building": "Popcorn Pot",
+    "level": 25,
+    "prodTime": "2 h",
+    "maxQuantity": 13,
+    "points": 400,
+    "totalTime": "1 d 23 h"
+  },
+  {
+    "item": "Honey Popcorn",
+    "building": "Popcorn Pot",
+    "level": 40,
+    "prodTime": "1 h 30 min",
+    "maxQuantity": 17,
+    "points": 400,
+    "totalTime": "1 d 22 h"
+  },
+  {
+    "item": "Bacon and Eggs",
+    "building": "BBQ Grill",
+    "level": 11,
+    "prodTime": "1 h",
+    "maxQuantity": 22,
+    "points": 400,
+    "totalTime": "1 d 16 h"
+  },
+  {
+    "item": "Hamburger",
+    "building": "BBQ Grill",
+    "level": 18,
+    "prodTime": "2 h",
+    "maxQuantity": 13,
+    "points": 400,
+    "totalTime": "1 d 23 h"
+  },
+  {
+    "item": "Roasted Tomatoes",
+    "building": "BBQ Grill",
+    "level": 30,
+    "prodTime": "1 h 30 min",
+    "maxQuantity": 17,
+    "points": 400,
+    "totalTime": "1 d 22 h"
+  },
+  {
+    "item": "Baked Potato",
+    "building": "BBQ Grill",
+    "level": 35,
+    "prodTime": "35 min",
+    "maxQuantity": 17,
+    "points": 400,
+    "totalTime": "18 h"
+  },
+  {
+    "item": "Fish and Chips",
+    "building": "BBQ Grill",
+    "level": 41,
+    "prodTime": "1 h 30 min",
+    "maxQuantity": 12,
+    "points": 400,
+    "totalTime": "1 d 9 h"
+  },
+  {
+    "item": "Lobster Skewer",
+    "building": "BBQ Grill",
+    "level": 48,
+    "prodTime": "40 min",
+    "maxQuantity": 19,
+    "points": 400,
+    "totalTime": "23 h"
+  },
+  {
+    "item": "Grilled Onion",
+    "building": "BBQ Grill",
+    "level": 68,
+    "prodTime": "1 h",
+    "maxQuantity": 24,
+    "points": 400,
+    "totalTime": "1 d 20 h"
+  },
+  {
+    "item": "Banana Pancakes",
+    "building": "BBQ Grill",
+    "level": 94,
+    "prodTime": "1 h",
+    "maxQuantity": 15,
+    "points": 400,
+    "totalTime": "1 d 3 h"
+  },
+  {
+    "item": "Carrot Pie",
+    "building": "Pie Oven",
+    "level": 14,
+    "prodTime": "1 h",
+    "maxQuantity": 25,
+    "points": 400,
+    "totalTime": "1 d 21 h"
+  },
+  {
+    "item": "Pumpkin Pie",
+    "building": "Pie Oven",
+    "level": 15,
+    "prodTime": "2 h",
+    "maxQuantity": 13,
+    "points": 400,
+    "totalTime": "1 d 21 h"
+  },
+  {
+    "item": "Feta Pie",
+    "building": "Pie Oven",
+    "level": 34,
+    "prodTime": "1 h 30 min",
+    "maxQuantity": 14,
+    "points": 400,
+    "totalTime": "1 d 14 h"
+  },
+  {
+    "item": "Sweater",
+    "building": "Loom",
+    "level": 17,
+    "prodTime": "2 h",
+    "maxQuantity": 13,
+    "points": 400,
+    "totalTime": "1 d 23 h"
+  },
+  {
+    "item": "Blue Woolly Hat",
+    "building": "Loom",
+    "level": 19,
+    "prodTime": "1 h",
+    "maxQuantity": 25,
+    "points": 400,
+    "totalTime": "1 d 3 h"
+  },
+  {
+    "item": "Cotton Shirt",
+    "building": "Sewing Machine",
+    "level": 19,
+    "prodTime": "45 min",
+    "maxQuantity": 20,
+    "points": 400,
+    "totalTime": "1 d 3 h"
+  },
+  {
+    "item": "Carrot Cake",
+    "building": "Cake Oven",
+    "level": 21,
+    "prodTime": "1 h 30 min",
+    "maxQuantity": 17,
+    "points": 400,
+    "totalTime": "1 d 22 h"
+  },
+  {
+    "item": "Red Berry Cake",
+    "building": "Cake Oven",
+    "level": 23,
+    "prodTime": "1 h",
+    "maxQuantity": 18,
+    "points": 400,
+    "totalTime": "1 d 9 h"
+  },
+  {
+    "item": "Apple Juice",
+    "building": "Juice Press",
+    "level": 28,
+    "prodTime": "2 h",
+    "maxQuantity": 13,
+    "points": 400,
+    "totalTime": "1 d 23 h"
+  },
+  {
+    "item": "Tomato Juice",
+    "building": "Juice Press",
+    "level": 31,
+    "prodTime": "1 h 30 min",
+    "maxQuantity": 17,
+    "points": 400,
+    "totalTime": "1 d 22 h"
+  },
+  {
+    "item": "Vanilla Ice Cream",
+    "building": "Ice Cream Maker",
+    "level": 29,
+    "prodTime": "2 h",
+    "maxQuantity": 13,
+    "points": 400,
+    "totalTime": "1 d 23 h"
+  },
+  {
+    "item": "Hot Chocolate",
+    "building": "Coffee Kiosk",
+    "level": 47,
+    "prodTime": "25 min",
+    "maxQuantity": 30,
+    "points": 400,
+    "totalTime": "1 d 20 h"
+  },
+  {
+    "item": "Strawberry Candle",
+    "building": "Candle Maker",
+    "level": 48,
+    "prodTime": "2 h",
+    "maxQuantity": 11,
+    "points": 400,
+    "totalTime": "1 d 16 h"
+  },
+  {
+    "item": "Raspberry Candle",
+    "building": "Candle Maker",
+    "level": 52,
+    "prodTime": "1 h 45 min",
+    "maxQuantity": 12,
+    "points": 400,
+    "totalTime": "1 d 14 h"
+  },
+  {
+    "item": "Toffee",
+    "building": "Candy Machine",
+    "level": 52,
+    "prodTime": "1 h 30 min",
+    "maxQuantity": 16,
+    "points": 400,
+    "totalTime": "1 d 20 h"
+  },
+  {
+    "item": "Olive Oil",
+    "building": "Sauce Maker",
+    "level": 60,
+    "prodTime": "45 min",
+    "maxQuantity": 17,
+    "points": 400,
+    "totalTime": "1 d 21 h"
+  },
+  {
+    "item": "Lemon Curd",
+    "building": "Sauce Maker",
+    "level": 66,
+    "prodTime": "25 min",
+    "maxQuantity": 26,
+    "points": 400,
+    "totalTime": "1 d 21 h"
+  },
+  {
+    "item": "Sushi Roll",
+    "building": "Sushi Bar",
+    "level": 56,
+    "prodTime": "1 h",
+    "maxQuantity": 12,
+    "points": 400,
+    "totalTime": "1 d 1 h"
+  },
+  {
+    "item": "Honey Toast",
+    "building": "Sandwich Bar",
+    "level": 69,
+    "prodTime": "1 h",
+    "maxQuantity": 25,
+    "points": 400,
+    "totalTime": "1 d 21 h"
+  },
+  {
+    "item": "Goat Cheese Toast",
+    "building": "Sandwich Bar",
+    "level": 92,
+    "prodTime": "50 min",
+    "maxQuantity": 16,
+    "points": 400,
+    "totalTime": "1 d"
+  },
+  {
+    "item": "Green Smoothie",
+    "building": "Smoothie Mixer",
+    "level": 66,
+    "prodTime": "45 min",
+    "maxQuantity": 15,
+    "points": 400,
+    "totalTime": "1 d 21 h"
+  },
+  {
+    "item": "Yogurt Smoothie",
+    "building": "Smoothie Mixer",
+    "level": 70,
+    "prodTime": "1 h",
+    "maxQuantity": 14,
+    "points": 400,
+    "totalTime": "1 d 23 h"
+  },
+  {
+    "item": "Mixed Smoothie",
+    "building": "Smoothie Mixer",
+    "level": 88,
+    "prodTime": "30 min",
+    "maxQuantity": 22,
+    "points": 400,
+    "totalTime": "20 h"
+  },
+  {
+    "item": "Hot Dog",
+    "building": "Hot Dog Stand",
+    "level": 75,
+    "prodTime": "30 min",
+    "maxQuantity": 27,
+    "points": 400,
+    "totalTime": "1 d 21 h"
+  },
+  {
+    "item": "Tofu Dog",
+    "building": "Hot Dog Stand",
+    "level": 76,
+    "prodTime": "45 min",
+    "maxQuantity": 14,
+    "points": 400,
+    "totalTime": "19 h"
+  },
+  {
+    "item": "Taco",
+    "building": "Taco Kitchen",
+    "level": 77,
+    "prodTime": "45 min",
+    "maxQuantity": 13,
+    "points": 400,
+    "totalTime": "18 h"
+  },
+  {
+    "item": "Quesadilla",
+    "building": "Taco Kitchen",
+    "level": 82,
+    "prodTime": "1 h",
+    "maxQuantity": 20,
+    "points": 400,
+    "totalTime": "1 d 12 h"
+  },
+  {
+    "item": "Milk Tea",
+    "building": "Tea Stand",
+    "level": 81,
+    "prodTime": "45 min",
+    "maxQuantity": 23,
+    "points": 400,
+    "totalTime": "1d 8h"
+  },
+  {
+    "item": "Honey Tea",
+    "building": "Tea Stand",
+    "level": 83,
+    "prodTime": "40 min",
+    "maxQuantity": 22,
+    "points": 400,
+    "totalTime": "1 d 3 h"
+  },
+  {
+    "item": "Orange Tea",
+    "building": "Tea Stand",
+    "level": 89,
+    "prodTime": "40 min",
+    "maxQuantity": 19,
+    "points": 400,
+    "totalTime": "23 h"
+  }
+]

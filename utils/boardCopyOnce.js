@@ -1,6 +1,6 @@
 // One-off copy of a reservation board into a new channel with its own state, to play around with.
 // Spec in data/board-copy.json: { "id", "source": "channel id of the existing board", "name": "new channel name part", "label": "name shown in /reservation" }.
-// The new channel sits next to the source (same category, same permissions). Each id runs once (data/board-copy.done.json).
+// Optional "mode": "power" | "mystery" (the item list of the new board). The new channel sits next to the source (same category, same permissions). Each id runs once (data/board-copy.done.json).
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -30,6 +30,7 @@ export async function copyBoardOnce(guild) {
     permissionOverwrites: source.permissionOverwrites.cache.map((o) => ({ id: o.id, type: o.type, allow: o.allow, deny: o.deny })),
   });
   const record = createNeighborhood(guild.id, { name: spec.label, categoryId: source.parentId, derbyChannelId: channel.id });
+  if (spec.mode) updateNeighborhood(guild.id, record.id, { mode: spec.mode });
   const images = await postDerbyBoard(channel, guild.id, record.id);
   console.log(`Board copy ${spec.id}: ${channel.name} with ${images.length} pictures.`);
 }

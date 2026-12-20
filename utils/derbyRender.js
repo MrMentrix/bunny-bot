@@ -49,6 +49,7 @@ const COL_LEVEL = 70;
 const COL_TIME = 120;
 const COL_QTY = 80;
 const COL_STATUS = 180;
+const COL_TOTAL = 130; // only on boards whose items have "totalTime" (Mystery)
 const PAD = 20;
 const HEADER_H = 34;
 const COL_W = COL_MACHINE + COL_ICON + COL_ITEM + COL_LEVEL + COL_TIME + COL_QTY + COL_STATUS;
@@ -79,9 +80,10 @@ function wrap(ctx, text, maxWidth) {
 }
 
 // One column of up to 20 rows: machine | item | level | production time of ONE item | max quantity | status.
-async function drawColumn(ctx, originX, items, reservedCounts, progress = []) {
+async function drawColumn(ctx, originX, items, reservedCounts, progress = [], showTotal = false) {
+  const colW = COL_W + (showTotal ? COL_TOTAL : 0);
   ctx.fillStyle = HEADER_BG;
-  ctx.fillRect(originX, PAD, COL_W, HEADER_H);
+  ctx.fillRect(originX, PAD, colW, HEADER_H);
   ctx.fillStyle = SUBTEXT;
   ctx.font = '14px "DejaVu Sans"';
   let hx = originX;
@@ -91,6 +93,7 @@ async function drawColumn(ctx, originX, items, reservedCounts, progress = []) {
     ["Lvl", COL_LEVEL],
     ["Time", COL_TIME],
     ["Qty", COL_QTY],
+    ...(showTotal ? [["Total", COL_TOTAL]] : []),
     ["Status", COL_STATUS],
   ]) {
     ctx.fillText(label, hx + 8, PAD + 22);
@@ -102,7 +105,7 @@ async function drawColumn(ctx, originX, items, reservedCounts, progress = []) {
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
     ctx.fillStyle = i % 2 === 0 ? ROW_A : ROW_B;
-    ctx.fillRect(originX, y, COL_W, ROW_H);
+    ctx.fillRect(originX, y, colW, ROW_H);
 
     let x = originX + COL_MACHINE;
     const icon = await getIcon(item.item);
@@ -127,6 +130,12 @@ async function drawColumn(ctx, originX, items, reservedCounts, progress = []) {
     ctx.fillStyle = BRAND;
     ctx.fillText(String(item.maxQuantity), x, y + ROW_H / 2 + 6);
     x += COL_QTY;
+
+    if (showTotal) {
+      ctx.fillStyle = TEXT;
+      ctx.fillText(item.totalTime ?? "", x, y + ROW_H / 2 + 6);
+      x += COL_TOTAL;
+    }
 
     const count = reservedCounts[i] ?? 0;
     const btnW = COL_STATUS - 30;
@@ -158,7 +167,7 @@ async function drawColumn(ctx, originX, items, reservedCounts, progress = []) {
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(originX + COL_MACHINE, y);
-    ctx.lineTo(originX + COL_W, y);
+    ctx.lineTo(originX + colW, y);
     ctx.stroke();
   }
 
@@ -181,7 +190,7 @@ async function drawColumn(ctx, originX, items, reservedCounts, progress = []) {
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(originX, runTop + runH);
-    ctx.lineTo(originX + COL_W, runTop + runH);
+    ctx.lineTo(originX + colW, runTop + runH);
     ctx.stroke();
     start = end;
   }
@@ -189,13 +198,14 @@ async function drawColumn(ctx, originX, items, reservedCounts, progress = []) {
 
 export async function renderDerbyChunk(chunk, reservedCounts, progress = []) {
   ensureFonts();
-  const width = PAD * 2 + COL_W;
+  const showTotal = chunk.some((item) => item.totalTime);
+  const width = PAD * 2 + COL_W + (showTotal ? COL_TOTAL : 0);
   const height = PAD + HEADER_H + ROW_H * chunk.length + PAD;
 
   const canvas = createCanvas(width, height);
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = BG;
   ctx.fillRect(0, 0, width, height);
-  await drawColumn(ctx, PAD, chunk, reservedCounts, progress);
+  await drawColumn(ctx, PAD, chunk, reservedCounts, progress, showTotal);
   return canvas.encode("png");
 }
