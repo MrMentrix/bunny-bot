@@ -1,4 +1,4 @@
-// /stack: a player's own list of reserved items on the Power Derby boards, with a progress counter per item.
+// /reserve: a player's own list of reserved items on the Power and Mystery Derby boards, with a progress counter per item.
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags, SlashCommandBuilder, StringSelectMenuBuilder } from "discord.js";
 import { PANEL_COLOR } from "../config/theme.js";
 import { allBoards } from "../utils/derbyBoardStore.js";
@@ -10,7 +10,7 @@ import { updateProgressMessage } from "../utils/derbyThread.js";
 import { getProgress, setProgress, TRACKED_MODES } from "../utils/stackProgress.js";
 
 export const data = new SlashCommandBuilder()
-  .setName("stack")
+  .setName("reserve")
   .setDescription("Keep track of how many of your reserved items you have stacked")
   .setDMPermission(false);
 
@@ -46,11 +46,11 @@ async function reservationsOf(guild, userId) {
 
 function listView(entries) {
   if (!entries.length) {
-    return { embeds: [new EmbedBuilder().setColor(PANEL_COLOR).setTitle("Your stacking list").setDescription("You haven't reserved anything on a Power Derby board yet. React with an item's picture on the board, then come back here.")], components: [] };
+    return { embeds: [new EmbedBuilder().setColor(PANEL_COLOR).setTitle("Your stacking list").setDescription("You haven't reserved anything on a Power or Mystery Derby board yet. React with an item's picture on the board, then come back here.")], components: [] };
   }
   const shown = entries.slice(0, 25);
   const select = new StringSelectMenuBuilder()
-    .setCustomId("stack:pick")
+    .setCustomId("reserve:pick")
     .setPlaceholder("Pick an item to update")
     .addOptions(shown.map((e) => ({ label: `${e.item.item} (${e.done}/${e.item.maxQuantity})`.slice(0, 100), value: `${e.neighborhood.id}:${e.index}` })));
   return {
@@ -62,12 +62,12 @@ function listView(entries) {
 function detailView(neighborhood, index, done) {
   const item = loadDerbyItems(neighborhood.mode)[index];
   const id = `${neighborhood.id}:${index}`;
-  const button = (label, action, style = ButtonStyle.Secondary) => new ButtonBuilder().setCustomId(`stack:${action}:${id}`).setLabel(label).setStyle(style);
+  const button = (label, action, style = ButtonStyle.Secondary) => new ButtonBuilder().setCustomId(`reserve:${action}:${id}`).setLabel(label).setStyle(style);
   return {
     embeds: [new EmbedBuilder().setColor(PANEL_COLOR).setTitle(item.item).setDescription(`${line({ item, done })}\nStacked so far: **${done}** of **${item.maxQuantity}**.`)],
     components: [
       new ActionRowBuilder().addComponents(button("-1", "-1"), button("+1", "+1", ButtonStyle.Primary), button("+5", "+5", ButtonStyle.Primary), button("+10", "+10", ButtonStyle.Primary), button("All done", "done", ButtonStyle.Success)),
-      new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("stack:back").setLabel("Back to my list").setStyle(ButtonStyle.Secondary)),
+      new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("reserve:back").setLabel("Back to my list").setStyle(ButtonStyle.Secondary)),
     ],
   };
 }

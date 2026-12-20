@@ -80,7 +80,7 @@ export async function refreshDerbyImage(rawMessage) {
   const message = await rawMessage.fetch();
   const counts = countReservations(message, chunk);
   const mode = modeOf(found.guildId, found.neighborhoodId);
-  // The "going / done" notes on the board were too messy; the numbers stay in /stack (set SHOW_PROGRESS to bring them back).
+  // The "going / done" notes on the board were too messy; the numbers stay in /reserve (set SHOW_PROGRESS to bring them back).
   const progress = SHOW_PROGRESS && TRACKED_MODES.includes(mode) ? progressSummary(found.guildId, found.neighborhoodId, chunk, itemKey, counts) : [];
   const buffer = await renderDerbyChunk(chunk, counts, progress);
   const attachment = new AttachmentBuilder(buffer, { name: `derby-${found.chunkIndex}.png` });

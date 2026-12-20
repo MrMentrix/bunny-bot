@@ -5,8 +5,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const filePath = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data", "stackProgress.json");
-// Boards of neighborhoods in these modes have stacking progress (the Power Derby boards for now).
-export const TRACKED_MODES = ["power"];
+// Boards of neighborhoods in these modes have stacking progress (the Power and Mystery Derby boards).
+export const TRACKED_MODES = ["power", "mystery"];
 
 function readAll() {
   try {

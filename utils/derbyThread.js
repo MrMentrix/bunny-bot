@@ -57,7 +57,7 @@ export async function updateProgressMessage(guild, neighborhood) {
       return `**${item.item}**: ${parts.join(", ")}`;
     })
     .filter(Boolean);
-  let text = lines.join("\n") || "Nobody has started stacking yet. Reserve an item on the board, then use /stack.";
+  let text = lines.join("\n") || "Nobody has started stacking yet. Reserve an item on the board, then use /reserve.";
   if (text.length > 4000) text = `${text.slice(0, 3990)}\n…`;
   const embed = new EmbedBuilder().setColor(PANEL_COLOR).setTitle("Stacking progress").setDescription(text).setTimestamp();
 
