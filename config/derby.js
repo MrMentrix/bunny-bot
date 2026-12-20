@@ -36,8 +36,26 @@ export const startNote = (type) => {
   return "⚠️ **Don't take any tasks when the derby starts!** Wait for the official start announcement (14-hour delayed start).";
 };
 
+// Extra text in the registration post for a derby type.
+export const typeInfo = (type) => {
+  if (type !== "mystery") return null;
+  return [
+    "**What is a Mystery derby?** You won't know what a Mystery task needs until you accept it. Mystery tasks have a purple question mark on the board and earn **400 points** each. They can be anything: harvesting crops, making products, fishing or serving town visitors. Check the requirements and time limit as soon as you accept.",
+    "",
+    "**Our plan**",
+    "• We follow a **14-hour delayed start**, so we're more likely to be paired with less active neighbourhoods. It's not guaranteed, but it gives us a high chance of a calmer week.",
+    "• Take **400-point Mystery tasks** unless staff advises otherwise.",
+    "• Tasks match your farm level, but you can get a task for a machine you've unlocked and haven't bought yet. If that's you, tell staff **before the derby**: we'll help you buy it with coins or ask you to sit this one out.",
+    "• Keep town visitors ready, fishing spots free and mining tools stocked.",
+    "• Only take a task when you have time for it, you could get a short time limit.",
+    "• Ask for help early if you're struggling, so the neighbourhood can help you finish.",
+  ].join("\n");
+};
+
+// No goal line for a Mystery derby (null): members aim for the full 9 tasks.
 export const goalFor = (type) => {
   if (!type) return "to be announced";
+  if (type === "mystery") return null;
   if (type === "power") return "18 tasks / 5,760 points (each task asks for half the amount of a normal derby task)";
   if (type === "chill") return "5 daily tasks";
   return "6 tasks / 1,920 points";

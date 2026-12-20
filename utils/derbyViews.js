@@ -7,7 +7,7 @@ import {
   StringSelectMenuBuilder,
   escapeMarkdown,
 } from "discord.js";
-import { goalFor, startNote, TYPES } from "../config/derby.js";
+import { goalFor, startNote, typeInfo, TYPES } from "../config/derby.js";
 import { PANEL_COLOR } from "../config/theme.js";
 
 export const HOUR = 60 * 60 * 1000;
@@ -68,9 +68,10 @@ export function buildRegistration(hood, derby, type, closed = false) {
       [
         `**Type:** ${type === "chill" ? "Chilly Bunny Derby" : TYPES[type] ?? "to be announced"}`,
         `**Start:** ${stamp(derby.start)} (${stamp(derby.start, "R")})`,
-        `**Goal:** ${goalFor(type)}`,
+        ...(goalFor(type) ? [`**Goal:** ${goalFor(type)}`] : []),
         `**Rules:** <#${hood.rulesChannelId}>`,
         "",
+        ...(typeInfo(type) ? [typeInfo(type), ""] : []),
         startNote(type),
         "",
         closed ? "**Registration is closed.**" : "**Please answer even if you're sitting out!**",
