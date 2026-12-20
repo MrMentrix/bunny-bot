@@ -63,7 +63,7 @@ export function buildRegistration(hood, derby, type, closed = false) {
   const players = new Set(playing.map((e) => e.userId)).size;
   const embed = new EmbedBuilder()
     .setTitle(`${hood.name} | Derby Registration`)
-    .setColor(PANEL_COLOR)
+    .setColor(hood.color ?? PANEL_COLOR)
     .setDescription(
       [
         `**Type:** ${type === "chill" ? "Chilly Bunny Derby" : TYPES[type] ?? "to be announced"}`,

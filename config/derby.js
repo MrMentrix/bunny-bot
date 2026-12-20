@@ -3,6 +3,7 @@ export const HOODS = [
   {
     key: "cream",
     name: "CreamBunnies",
+    color: 0x2ea8ff, // same as the role colour
     roleId: "1544223386924753006",
     registrationChannel: "creambunnies-registration", // part of the channel name
     rulesChannelId: "1544218002000580648",
