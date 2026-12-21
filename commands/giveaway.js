@@ -38,8 +38,9 @@ const DURATIONS = [
 ];
 const WINNER_CHOICES = [1, 2, 3, 4, 5];
 
+// Optional: pick the giveaway from a list, or leave it empty when only one is running.
 const messageIdOption = (option) =>
-  option.setName("message_id").setDescription("Message ID of the giveaway post").setRequired(true);
+  option.setName("giveaway").setDescription("Which giveaway (pick from the list; empty = the only running one)").setAutocomplete(true);
 
 export const data = new SlashCommandBuilder()
   .setName("giveaway")
@@ -57,8 +58,8 @@ export const data = new SlashCommandBuilder()
     sub
       .setName("remove")
       .setDescription("Take a member out of a running giveaway (they could enter again)")
-      .addStringOption(messageIdOption)
       .addUserOption((option) => option.setName("member").setDescription("Who to remove").setRequired(true))
+      .addStringOption(messageIdOption)
   )
   .addSubcommand((sub) =>
     sub
@@ -198,13 +199,28 @@ const REROLL_REPLIES = {
   "no-claim": "That member has no open prize in this giveaway.",
 };
 
+// The list of giveaways in the "giveaway" option: running ones first, then the latest ended ones.
+export async function autocomplete(interaction) {
+  const typed = interaction.options.getFocused().toLowerCase();
+  const all = Object.entries(getAllGiveaways())
+    .filter(([, g]) => g.guildId === interaction.guildId && g.status !== "cancelled" && g.prize?.toLowerCase().includes(typed))
+    .sort((a, b) => (b[1].status === "active") - (a[1].status === "active") || (b[1].endsAt ?? 0) - (a[1].endsAt ?? 0))
+    .slice(0, 25);
+  await interaction.respond(all.map(([id, g]) => ({ name: `${g.status === "active" ? "Running" : "Ended"}: ${g.prize}`.slice(0, 100), value: id })));
+}
+
 export async function execute(interaction) {
   if (!mayManage(interaction)) return interaction.reply(ephemeral("You don't have permission to manage giveaways."));
 
   const subcommand = interaction.options.getSubcommand();
   if (subcommand === "start") return interaction.showModal(buildStartForm(interaction.options.getUser("host")?.bot ? null : interaction.options.getUser("host")?.id, interaction.options.getBoolean("anonymous")));
 
-  const messageId = interaction.options.getString("message_id", true).trim();
+  const picked = interaction.options.getString("giveaway")?.trim();
+  const running = Object.entries(getAllGiveaways()).filter(([, g]) => g.guildId === interaction.guildId && g.status === "active");
+  const messageId = picked || (running.length === 1 ? running[0][0] : null);
+  if (!messageId) {
+    return interaction.reply(ephemeral(running.length ? "More than one giveaway is running, pick one from the list." : "No giveaway is running right now. For an ended one, pick it from the list."));
+  }
   const giveaway = getGiveaway(messageId);
   if (!giveaway || giveaway.guildId !== interaction.guildId) {
     return interaction.reply(ephemeral(END_REPLIES["not-found"]));

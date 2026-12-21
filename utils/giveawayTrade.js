@@ -197,7 +197,7 @@ function dueReminders(messageId, giveaway, claim, now) {
       found.push(["winnerReminded", claim.winnerId, "the items were marked as sent. Please press **I got everything** or **Something's missing** on the giveaway status card."]);
     }
     if (due("rerollReminded", trade.sentAt, 2 * DAY_MS)) {
-      found.push(["rerollReminded", host, `the winner has not confirmed for 48 hours. You can draw a new winner with \`/giveaway reroll message_id:${messageId}\` and pick this winner in the \`winner\` option.`]);
+      found.push(["rerollReminded", host, `the winner has not confirmed for 48 hours. You can draw a new winner with \`/giveaway reroll\` (pick this giveaway in the \`giveaway\` option) and pick this winner in the \`winner\` option.`]);
     }
   } else if (!trade.missing) {
     if (due("hostReminded", trade.repliedAt, DAY_MS)) {

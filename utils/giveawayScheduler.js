@@ -346,7 +346,7 @@ export function checkClaims(client, messageId) {
         const replied = noteReply(claim, messages) || Boolean(claim.trade?.repliedAt);
         if (!replied) {
           await thread.send({
-            content: `<@${giveaway.hostId}> the winner has not replied within 24 hours. To draw a new winner: \`/giveaway reroll message_id:${messageId}\``,
+            content: `<@${giveaway.hostId}> the winner has not replied within 24 hours. To draw a new winner: \`/giveaway reroll\` (pick this giveaway in the \`giveaway\` option)`,
             allowedMentions: { parse: [], users: [giveaway.hostId] },
           });
           if (claim.trade) Object.assign(claim.trade, { notCollected: true, dirty: true });
