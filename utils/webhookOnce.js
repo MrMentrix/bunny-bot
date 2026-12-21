@@ -80,6 +80,17 @@ export async function sendWebhookOnce(guild) {
       await channel.createWebhook({ name: spec.newHook.name, avatar: path.join(dataDir, spec.newHook.avatar), reason: "Rules posts" });
       console.log(`Created webhook ${spec.newHook.name} in ${channel.name}.`);
     }
+    // "newHook.update": true: an existing webhook of that name in the channel gets the picture (and is used from then on).
+    if (spec.newHook?.update) {
+      const existing = (await guild.fetchWebhooks()).find((hook) => hook.channelId === channel.id && hook.name === spec.newHook.name);
+      if (existing) await existing.edit({ avatar: path.join(dataDir, spec.newHook.avatar), reason: "New picture" });
+    }
+    // "deleteFromWebhook": name of a webhook; its recent posts (last 50 messages) in the channel are deleted first.
+    if (spec.deleteFromWebhook) {
+      const hooksHere = (await guild.fetchWebhooks()).filter((hook) => hook.channelId === channel.id && hook.name === spec.deleteFromWebhook);
+      const recent = await channel.messages.fetch({ limit: 50 });
+      for (const old of recent.filter((m) => m.webhookId && hooksHere.has(m.webhookId)).values()) await old.delete();
+    }
     const hooks = await guild.fetchWebhooks();
     const style =
       hooks.find((hook) => hook.channelId === channel.id && new RegExp(spec.webhook, "i").test(hook.name)) ??
