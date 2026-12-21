@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { findAcademy, postTip } from "./academy.js";
+import { findAcademy, postTip, teacherWebhook } from "./academy.js";
 
 const dataDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data");
 const specPath = path.join(dataDir, "academy-once.json");
@@ -17,6 +17,16 @@ export async function postAcademyOnce(guild) {
     done.push(spec.id);
     fs.writeFileSync(donePath, JSON.stringify(done)); // first, so it is never posted twice
     const files = (spec.files ?? []).map((name) => path.join(dataDir, name));
+    // "edit": true: the existing tip with this title gets the new text (its first post is edited through the Teacher webhook).
+    if (spec.edit) {
+      const active = await forum.threads.fetchActive();
+      const thread = active.threads.find((t) => t.name === spec.title);
+      if (!thread) { console.error(`Academy edit ${spec.id} skipped: no tip "${spec.title}".`); continue; }
+      const { hook } = await teacherWebhook(guild, forum);
+      await hook.editMessage(thread.id, { content: spec.text, threadId: thread.id });
+      console.log(`Edited the academy tip ${spec.id}.`);
+      continue;
+    }
     await postTip(guild, forum, { title: spec.title, text: spec.text, topic: spec.topic, files });
     console.log(`Posted the academy tip ${spec.id}.`);
   }
