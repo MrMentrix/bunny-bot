@@ -41,6 +41,19 @@ export async function changeChannelsOnce(guild) {
       if (model && spec.text) spec.name = inStyleOf(model, spec.text);
       console.log(`Channel change ${spec.id}: model "${model}" -> "${spec.name}".`);
     }
+    // "readOnlyCategory": id of a category: every channel in it (and the category) becomes read-only for @everyone.
+    if (spec.readOnlyCategory) {
+      const deny = { SendMessages: false, CreatePublicThreads: false, CreatePrivateThreads: false, SendMessagesInThreads: false };
+      const category = await guild.channels.fetch(spec.readOnlyCategory);
+      await category.permissionOverwrites.edit(guild.roles.everyone, deny);
+      for (const child of all.filter((c) => c?.parentId === category.id).values()) {
+        await child.permissionOverwrites.edit(guild.roles.everyone, deny);
+        console.log(`Read-only for everyone: ${child.name}.`);
+      }
+      done.push(spec.id);
+      fs.writeFileSync(donePath, JSON.stringify(done));
+      continue;
+    }
     if (!channel) {
       console.error(`Channel change ${spec.id} skipped: channel ${spec.channel} not found.`);
       continue;
