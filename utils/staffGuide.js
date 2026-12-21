@@ -93,7 +93,7 @@ export const SECTIONS = [
       "`/farmtag save` · save own farm tag (staff can pick another member)",
       "`/tag` · post your own farm tag (or a member's) for everyone to see. Or press and hold a name > Apps > Farm tag",
       "`/birthday set` · `/birthday remove`",
-      "`/supplies` · ask neighbours for supplies",
+      "`/supplies request` · ask for items (pick from the list, up to 4) · `/supplies ask` · free-text form · `/supplies leaderboard` · top helpers this week",
       "`/suggest` · send an idea to the suggestion box",
     ],
   },
@@ -106,6 +106,7 @@ export const SECTIONS = [
       "Birthday wishes in general chat",
       "A new zodiac season: its birthday people are announced in general chat",
       "Role counter channels update every 10 minutes",
+      "Supply requests: only the requester (or staff) can mark a card done and picks who helped; helpers are credited with the items. Every Monday (Sydney) the top helpers of last week are posted in request-help",
     ],
   },
 ];

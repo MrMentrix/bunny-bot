@@ -25,6 +25,7 @@ import { getNeighborhood } from "./utils/neighborhoodStore.js";
 import { handleThreadsOnlyMessage } from "./utils/threadsOnly.js";
 import { startRoleCounters } from "./utils/roleCounters.js";
 import { startGiveawayScheduler } from "./utils/giveawayScheduler.js";
+import { startSupplyScheduler } from "./utils/supplyScheduler.js";
 import { setupGiveawayLog } from "./utils/giveawayTrade.js";
 import { whitenZoneRoles } from "./commands/timezone.js";
 import { whitenTopicRoles } from "./commands/notifications.js";
@@ -112,6 +113,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   startTimerScheduler(readyClient);
   startRoleCounters(readyClient);
   startGiveawayScheduler(readyClient);
+  startSupplyScheduler(readyClient);
   startBirthdays(readyClient);
   startSeasons(readyClient);
   startTaskReset(readyClient);
@@ -269,7 +271,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
     return;
   }
 
-  if (interaction.isStringSelectMenu()) {
+  if (interaction.isStringSelectMenu() || interaction.isUserSelectMenu()) {
     const [commandName] = interaction.customId.split(":");
     const command = client.commands.get(commandName);
     if (!command?.handleSelect) return;
