@@ -382,7 +382,10 @@ export async function openTicketChannel(guild, typeKey, user, category) {
     PermissionsBitField.Flags.ReadMessageHistory,
   ];
   const permissionOverwrites = [
-    { id: guild.roles.everyone.id, deny: [PermissionsBitField.Flags.ViewChannel] },
+    {
+      id: guild.roles.everyone.id,
+      deny: [PermissionsBitField.Flags.ViewChannel, PermissionsBitField.Flags.CreatePublicThreads, PermissionsBitField.Flags.CreatePrivateThreads],
+    },
     { id: user.id, allow: access },
     { id: guild.client.user.id, allow: [...access, PermissionsBitField.Flags.ManageChannels] },
     ...roleIdsFor(getGuildConfig(guild.id), ticketType.staffRoleSettings).map((roleId) => ({ id: roleId, allow: access })),

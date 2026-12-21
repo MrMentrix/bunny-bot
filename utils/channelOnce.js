@@ -2,6 +2,7 @@
 // Each id runs once (data/channel-once.done.json). Permissions of the channel are kept (no sync with the category).
 import fs from "node:fs";
 import path from "node:path";
+import { getAllTickets } from "./ticketStore.js";
 import { fileURLToPath } from "node:url";
 
 const dataDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data");
@@ -40,6 +41,18 @@ export async function changeChannelsOnce(guild) {
       const model = sample && all.get(sample.parentId)?.name;
       if (model && spec.text) spec.name = inStyleOf(model, spec.text);
       console.log(`Channel change ${spec.id}: model "${model}" -> "${spec.name}".`);
+    }
+    // "lockTicketThreads": true: nobody can start threads in the existing ticket channels any more.
+    if (spec.lockTicketThreads) {
+      for (const channelId of Object.keys(getAllTickets())) {
+        const ticketChannel = await guild.channels.fetch(channelId).catch(() => null);
+        if (!ticketChannel) continue;
+        await ticketChannel.permissionOverwrites.edit(guild.roles.everyone, { CreatePublicThreads: false, CreatePrivateThreads: false });
+        console.log(`No threads in ticket ${ticketChannel.name}.`);
+      }
+      done.push(spec.id);
+      fs.writeFileSync(donePath, JSON.stringify(done));
+      continue;
     }
     // "readOnlyCategory": id of a category: every channel in it (and the category) becomes read-only for @everyone.
     if (spec.readOnlyCategory) {
