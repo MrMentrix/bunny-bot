@@ -45,6 +45,13 @@ export async function changeChannelsOnce(guild) {
       console.error(`Channel change ${spec.id} skipped: channel ${spec.channel} not found.`);
       continue;
     }
+    // "newCategory": {name, after: "category id"}: a new category right below that one, the channel moves into it.
+    if (spec.newCategory) {
+      const after = await guild.channels.fetch(spec.newCategory.after);
+      const category = await guild.channels.create({ name: spec.newCategory.name, type: 4, position: after.position + 1, reason: "Server Guide" });
+      spec.parent = category.id;
+      console.log(`Created category ${category.name} (${category.id}).`);
+    }
     if (spec.parent) await channel.setParent(spec.parent, { lockPermissions: false });
     if (spec.name) await channel.setName(spec.name);
     // "prefix": puts this in front of the current name, replacing a leading 🎁/🔂/✅ (for claim threads).
