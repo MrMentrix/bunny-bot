@@ -18,6 +18,10 @@ export const TAGS = [
   { name: "Boats", emoji: { name: "⛵" } },
   { name: "Mining", emoji: { name: "⛏️" } },
   { name: "Beginner", emoji: { name: "🌱" } },
+  // Difficulty of a tip (staff only, like Tip).
+  { name: "Easy", emoji: { name: "🟢" }, moderated: true },
+  { name: "Medium", emoji: { name: "🟡" }, moderated: true },
+  { name: "Advanced", emoji: { name: "🔴" }, moderated: true },
 ];
 export const TOPIC_TAGS = ["Derby", "Stacking", "Boats", "Mining", "Beginner"];
 
@@ -78,6 +82,12 @@ export async function setupAcademy(guild) {
     }
     write({ ...read(), privatised: true });
     console.log("Made the Bunny Academy private.");
+  }
+  // Tags added to TAGS later are added to the existing forum (existing ones are kept as they are).
+  const missing = TAGS.filter((tag) => !forum.availableTags.some((t) => t.name === tag.name));
+  if (missing.length) {
+    await forum.setAvailableTags([...forum.availableTags, ...missing], "Difficulty tags");
+    console.log(`Added academy tags: ${missing.map((t) => t.name).join(", ")}.`);
   }
   if (read().startPostId) return;
   const { hook, as } = await teacherWebhook(guild, forum);

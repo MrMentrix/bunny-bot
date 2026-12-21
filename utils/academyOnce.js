@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { findAcademy, postTip, teacherWebhook } from "./academy.js";
+import { findAcademy, postTip, tagIds, teacherWebhook } from "./academy.js";
 
 const dataDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data");
 const specPath = path.join(dataDir, "academy-once.json");
@@ -17,6 +17,15 @@ export async function postAcademyOnce(guild) {
     done.push(spec.id);
     fs.writeFileSync(donePath, JSON.stringify(done)); // first, so it is never posted twice
     const files = (spec.files ?? []).map((name) => path.join(dataDir, name));
+    // "addTags": ["Easy"]: these tags are added to the existing tip with this title.
+    if (spec.addTags) {
+      const active = await forum.threads.fetchActive();
+      const thread = active.threads.find((t) => t.name === spec.title);
+      if (!thread) { console.error(`Academy retag ${spec.id} skipped: no tip "${spec.title}".`); continue; }
+      await thread.setAppliedTags([...new Set([...thread.appliedTags, ...tagIds(forum, ...spec.addTags)])]);
+      console.log(`Tagged the academy tip ${spec.id}.`);
+      continue;
+    }
     // "edit": true: the existing tip with this title gets the new text (its first post is edited through the Teacher webhook).
     if (spec.edit) {
       const active = await forum.threads.fetchActive();
