@@ -53,6 +53,8 @@ export async function changeChannelsOnce(guild) {
       console.log(`Created category ${category.name} (${category.id}).`);
     }
     if (spec.parent) await channel.setParent(spec.parent, { lockPermissions: false });
+    // "readOnly": true: @everyone can still see the channel but can't write or start threads in it (needed for Server Guide resources).
+    if (spec.readOnly) await channel.permissionOverwrites.edit(guild.roles.everyone, { SendMessages: false, CreatePublicThreads: false, CreatePrivateThreads: false, SendMessagesInThreads: false });
     if (spec.name) await channel.setName(spec.name);
     // "prefix": puts this in front of the current name, replacing a leading 🎁/🔂/✅ (for claim threads).
     if (spec.prefix) await channel.setName(`${spec.prefix} ${channel.name.replace(/^(🎁|🔂|✅)\s*/u, "")}`.slice(0, 100));
