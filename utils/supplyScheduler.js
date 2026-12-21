@@ -20,7 +20,7 @@ export async function checkWeeklyPost(client, now = Date.now()) {
       .setDescription(leaderboardLines(rows).join("\n"))
       .setColor(PANEL_COLOR);
     await channel.send({
-      content: `Top helper of last week: <@${rows[0].userId}> with ${rows[0].items} items. Thank you to everyone who helped!`,
+      content: `Top helper of last week: <@${rows[0].userId}> with ${rows[0].items} items, and wins a BEM set (89 barn expansion materials)! Thank you to everyone who helped!`,
       embeds: [embed],
       allowedMentions: { parse: [] },
     });

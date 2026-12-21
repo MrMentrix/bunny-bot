@@ -123,7 +123,7 @@ export async function execute(interaction) {
     const embed = new EmbedBuilder()
       .setTitle("Top helpers this week")
       .setDescription(rows.length ? leaderboardLines(rows).join("\n") : "No helpers yet this week. Be the first!")
-      .setFooter({ text: "Weeks run Monday to Sunday, Sydney time" })
+      .setFooter({ text: "Weeks run Monday to Sunday, Sydney time. The top helper wins a BEM set (89 barn expansion materials)." })
       .setColor(PANEL_COLOR);
     return interaction.reply({ embeds: [embed], allowedMentions: NO_PINGS });
   }
