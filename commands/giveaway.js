@@ -55,6 +55,13 @@ export const data = new SlashCommandBuilder()
   .addSubcommand((sub) => sub.setName("end").setDescription("End a giveaway now").addStringOption(messageIdOption))
   .addSubcommand((sub) =>
     sub
+      .setName("remove")
+      .setDescription("Take a member out of a running giveaway (they could enter again)")
+      .addStringOption(messageIdOption)
+      .addUserOption((option) => option.setName("member").setDescription("Who to remove").setRequired(true))
+  )
+  .addSubcommand((sub) =>
+    sub
       .setName("reroll")
       .setDescription("Draw one new winner")
       .addStringOption(messageIdOption)
@@ -207,6 +214,17 @@ export async function execute(interaction) {
   let content;
   if (subcommand === "end") {
     content = END_REPLIES[await endGiveaway(interaction.client, messageId)];
+  } else if (subcommand === "remove") {
+    const target = interaction.options.getUser("member", true);
+    if (giveaway.status !== "active") content = "This giveaway has already ended, entries can't be changed any more.";
+    else if (!giveaway.entries.includes(target.id)) content = `${target} hasn't entered this giveaway.`;
+    else {
+      giveaway.entries = giveaway.entries.filter((id) => id !== target.id);
+      saveGiveaway(messageId, giveaway);
+      const message = await interaction.client.channels.fetch(giveaway.channelId).then((channel) => channel.messages.fetch(messageId)).catch(() => null);
+      await message?.edit({ components: [buildGiveawayButtons(giveaway)], allowedMentions: NO_PINGS }).catch((error) => console.error("Could not update the giveaway buttons:", error.message));
+      content = `Removed ${target} from the giveaway (${giveaway.entries.length} left).`;
+    }
   } else {
     const winner = interaction.options.getUser("winner")?.id;
     const { result, winnerId, replacedId } = await rerollGiveaway(interaction.client, messageId, winner);
