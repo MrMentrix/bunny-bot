@@ -63,15 +63,21 @@ export async function handleButton(interaction) {
   const taskLog = taskLogMention(interaction.guild);
   const text = QUESTIONS[q].options[result.picked].replace("{taskLog}", taskLog);
   const channel = interaction.channel;
-  await channel.send({ content: `**Q${q + 1}:** ${text} - ${result.correct ? "correct" : "wrong"}`, allowedMentions: NO_MENTIONS });
+  // The answer is an embed: green when correct, red (with the rule) when wrong.
+  const answer = new EmbedBuilder()
+    .setColor(result.correct ? 0x57f287 : 0xed4245)
+    .setTitle(`Question ${q + 1}: ${result.correct ? "Correct" : "Wrong"}`)
+    .setDescription(text);
+  if (!result.correct) answer.addFields({ name: "The rule", value: `${QUESTIONS[q].rule} Try again.` });
+  await channel.send({ embeds: [answer], allowedMentions: NO_MENTIONS });
 
-  if (!result.correct) {
-    await channel.send({ content: `Q${q + 1} rule: ${QUESTIONS[q].rule} Try again.`, allowedMentions: NO_MENTIONS });
-    return channel.send(questionMessage(interaction.guild, q));
-  }
+  if (!result.correct) return channel.send(questionMessage(interaction.guild, q));
   const next = nextStep(q);
   if (next === "done") {
-    return channel.send({ content: "All done, thank you! You passed the Derby start check.", allowedMentions: NO_MENTIONS });
+    return channel.send({
+      embeds: [new EmbedBuilder().setColor(0x57f287).setTitle("All done").setDescription("Thank you! You passed the Derby start check.")],
+      allowedMentions: NO_MENTIONS,
+    });
   }
   return channel.send(questionMessage(interaction.guild, next));
 }
