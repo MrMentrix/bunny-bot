@@ -9,6 +9,11 @@ import {
   ButtonBuilder,
   ButtonStyle,
   ChannelType,
+  ModalBuilder,
+  LabelBuilder,
+  FileUploadBuilder,
+  TextInputBuilder,
+  TextInputStyle,
 } from "discord.js";
 import { PANEL_COLOR } from "../config/theme.js";
 import {
@@ -25,17 +30,11 @@ export const data = new SlashCommandBuilder()
   .setDescription("Festive Farm Contest")
   .addSubcommand((sub) =>
     sub
-      .setName("enter")
-      .setDescription("Enter the Festive Farm Contest with a screenshot of your submitted design")
-      .addAttachmentOption((o) => o.setName("picture").setDescription("Screenshot of your SUBMITTED festive farm design").setRequired(true))
-      .addStringOption((o) => o.setName("caption").setDescription("Optional caption").setMaxLength(200))
-  )
-  .addSubcommand((sub) =>
-    sub
       .setName("open")
       .setDescription("Staff: open entries in this channel")
       .addChannelOption((o) => o.setName("log_channel").setDescription("Where the owner log goes (default: this channel)").addChannelTypes(ChannelType.GuildText))
-      .addBooleanOption((o) => o.setName("force").setDescription("Start a new contest even if one is in progress"))
+      .addBooleanOption((o) => o.setName("force").setDescription("Start a new contest even if one is in progress (wipes entries)"))
+      .addBooleanOption((o) => o.setName("repost").setDescription("Only post the announcement (with the entry button) again; keeps entries"))
   )
   .addSubcommand((sub) => sub.setName("vote").setDescription("Staff: close entries and post all entries anonymously for voting here"))
   .addSubcommand((sub) => sub.setName("close").setDescription("Staff: end voting and reveal the winner here"))
@@ -63,9 +62,92 @@ const send = async (guild, channel, payload) => {
 
 const fileOf = (entry) => ({ attachment: imagePath(entry.file), name: entry.file });
 
+// Shared entry logic for the modal submit. Takes the uploaded attachment and the caption; the interaction must be unreplied.
+async function enterContest(interaction, picture, caption) {
+  const state = loadContest();
+  if (state.phase !== "entries") return reply(interaction, "Entries are not open right now.");
+  const ext = EXTENSIONS[picture.contentType?.split(";")[0]];
+  if (!ext) return reply(interaction, "Please upload a PNG, JPG, WEBP or GIF image.");
+  if (picture.size > MAX_BYTES) return reply(interaction, "That picture is too big (max 10 MB).");
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  let buffer;
+  try {
+    const res = await fetch(picture.url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    buffer = Buffer.from(await res.arrayBuffer());
+  } catch {
+    return interaction.editReply("I couldn't download that picture. Please try again.");
+  }
+  const fresh = loadContest();
+  const file = `${interaction.user.id}-${Date.now()}.${ext}`;
+  const result = addEntry(fresh, { userId: interaction.user.id, file, caption: caption ?? "" });
+  if (result.error) return interaction.editReply(result.error);
+  fs.mkdirSync(imageDir, { recursive: true });
+  fs.writeFileSync(imagePath(file), buffer);
+  const { entry, previous } = result;
+  const logChannel = interaction.guild.channels.cache.get(fresh.logChannelId) ?? interaction.channel;
+  if (previous) {
+    try {
+      const { hook } = await baptiste(interaction.guild, logChannel);
+      if (previous.logMsgId) await hook.deleteMessage(previous.logMsgId);
+    } catch {}
+    fs.rmSync(imagePath(previous.file), { force: true });
+  }
+  try {
+    const embed = new EmbedBuilder()
+      .setColor(PANEL_COLOR)
+      .setTitle(`Entry #${entry.no}${previous ? " (replaced)" : ""}`)
+      .setDescription(`<@${entry.userId}>${entry.caption ? `\n${entry.caption}` : ""}`)
+      .setImage(`attachment://${entry.file}`)
+      .setTimestamp(entry.at);
+    const msg = await send(interaction.guild, logChannel, { embeds: [embed], files: [fileOf(entry)] });
+    entry.logMsgId = msg.id;
+  } catch (error) {
+    console.error("Contest log post failed:", error.message);
+  }
+  saveContest(fresh);
+  return interaction.editReply(`Your entry is saved as **Entry #${entry.no}**. You can press the button again to replace it until entries close.`);
+}
+
+export function entryModal() {
+  return new ModalBuilder()
+    .setCustomId("contest:entry")
+    .setTitle("Festive Farm Contest")
+    .addLabelComponents(
+      new LabelBuilder()
+        .setLabel("Screenshot of your submitted design")
+        .setDescription("Must show the SUBMITTED festive farm design, not the design phase. One image.")
+        .setFileUploadComponent(new FileUploadBuilder().setCustomId("picture").setMinValues(1).setMaxValues(1).setRequired(true)),
+      new LabelBuilder()
+        .setLabel("Caption (optional)")
+        .setTextInputComponent(new TextInputBuilder().setCustomId("caption").setStyle(TextInputStyle.Short).setMaxLength(200).setRequired(false))
+    );
+}
+
+export const announcement = () => ({
+  embeds: [
+    new EmbedBuilder()
+      .setColor(PANEL_COLOR)
+      .setTitle("🎄 Festive Farm Contest")
+      .setDescription(
+        [
+          "Show us your festive farm! Entries are shown **anonymously** and everyone votes for their favourite.",
+          "",
+          "**How to enter:** press **Submit entry** below and upload your picture (add a caption if you like).",
+          "Submit a screenshot of your **submitted** festive farm design. Screenshots taken during the design phase will not count.",
+          "",
+          "One entry per member. Press the button again to replace yours until entries close. Votes are secret and the winner is revealed when voting ends.",
+        ].join("\n")
+      ),
+  ],
+  components: [
+    new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("contest:enter").setLabel("Submit entry").setEmoji("📸").setStyle(ButtonStyle.Primary)),
+  ],
+});
+
 export async function execute(interaction) {
   const sub = interaction.options.getSubcommand();
-  if (sub !== "enter" && !isStaff(interaction)) return reply(interaction, "Only staff can do that.");
+  if (!isStaff(interaction)) return reply(interaction, "Only staff can do that.");
   const state = loadContest();
 
   if (sub === "status") {
@@ -73,53 +155,13 @@ export async function execute(interaction) {
     return reply(interaction, `Phase: **${s.phase}** · entries: **${s.entries}** · members who voted: **${s.votes}**`);
   }
 
-  if (sub === "enter") {
-    if (state.phase !== "entries") return reply(interaction, "Entries are not open right now.");
-    const picture = interaction.options.getAttachment("picture", true);
-    const ext = EXTENSIONS[picture.contentType?.split(";")[0]];
-    if (!ext) return reply(interaction, "Please attach a PNG, JPG, WEBP or GIF image.");
-    if (picture.size > MAX_BYTES) return reply(interaction, "That picture is too big (max 10 MB).");
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    let buffer;
-    try {
-      const res = await fetch(picture.url);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      buffer = Buffer.from(await res.arrayBuffer());
-    } catch {
-      return interaction.editReply("I couldn't download that picture. Please try again.");
-    }
-    const fresh = loadContest();
-    const file = `${interaction.user.id}-${Date.now()}.${ext}`;
-    const result = addEntry(fresh, { userId: interaction.user.id, file, caption: interaction.options.getString("caption") ?? "" });
-    if (result.error) return interaction.editReply(result.error);
-    fs.mkdirSync(imageDir, { recursive: true });
-    fs.writeFileSync(imagePath(file), buffer);
-    const { entry, previous } = result;
-    const logChannel = interaction.guild.channels.cache.get(fresh.logChannelId) ?? interaction.channel;
-    if (previous) {
-      try {
-        const { hook } = await baptiste(interaction.guild, logChannel);
-        if (previous.logMsgId) await hook.deleteMessage(previous.logMsgId);
-      } catch {}
-      fs.rmSync(imagePath(previous.file), { force: true });
-    }
-    try {
-      const embed = new EmbedBuilder()
-        .setColor(PANEL_COLOR)
-        .setTitle(`Entry #${entry.no}${previous ? " (replaced)" : ""}`)
-        .setDescription(`<@${entry.userId}>${entry.caption ? `\n${entry.caption}` : ""}`)
-        .setImage(`attachment://${entry.file}`)
-        .setTimestamp(entry.at);
-      const msg = await send(interaction.guild, logChannel, { embeds: [embed], files: [fileOf(entry)] });
-      entry.logMsgId = msg.id;
-    } catch (error) {
-      console.error("Contest log post failed:", error.message);
-    }
-    saveContest(fresh);
-    return interaction.editReply(`Your entry is saved as **Entry #${entry.no}**. You can send another picture to replace it until entries close.`);
-  }
-
   if (sub === "open") {
+    if (interaction.options.getBoolean("repost") ?? false) {
+      if (state.phase !== "entries") return reply(interaction, "Entries are not open, so there is nothing to re-post. Use /contest open without repost.");
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      await send(interaction.guild, interaction.channel, announcement());
+      return interaction.editReply("Announcement posted again with the entry button. Existing entries are kept.");
+    }
     const result = openContest(state, {
       entryChannelId: interaction.channelId,
       logChannelId: interaction.options.getChannel("log_channel")?.id ?? interaction.channelId,
@@ -128,20 +170,7 @@ export async function execute(interaction) {
     if (result.error) return reply(interaction, result.error);
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     fs.rmSync(imageDir, { recursive: true, force: true });
-    const embed = new EmbedBuilder()
-      .setColor(PANEL_COLOR)
-      .setTitle("🎄 Festive Farm Contest")
-      .setDescription(
-        [
-          "Show us your festive farm! Entries are shown **anonymously** and everyone votes for their favourite.",
-          "",
-          "**How to enter:** use `/contest enter` and attach your picture (add a caption if you like).",
-          "Submit a screenshot of your **submitted** festive farm design. Screenshots taken during the design phase will not count.",
-          "",
-          "One entry per member. Send a new picture to replace yours until entries close. Votes are secret and the winner is revealed when voting ends.",
-        ].join("\n")
-      );
-    await send(interaction.guild, interaction.channel, { embeds: [embed] });
+    await send(interaction.guild, interaction.channel, announcement());
     saveContest(result.state);
     return interaction.editReply("Contest opened. Owner log goes to " + `<#${result.state.logChannelId}>.`);
   }
@@ -200,10 +229,21 @@ export async function execute(interaction) {
 
 export async function handleButton(interaction) {
   const [, action, noText] = interaction.customId.split(":");
+  if (action === "enter") {
+    if (loadContest().phase !== "entries") return reply(interaction, "Entries are not open right now.");
+    return interaction.showModal(entryModal());
+  }
   if (action !== "vote") return;
   const state = loadContest();
   const result = castVote(state, interaction.user.id, noText);
   if (result.error) return reply(interaction, result.error);
   saveContest(state);
   return reply(interaction, "Your vote is saved (you can change it until voting closes).");
+}
+
+export async function handleModalSubmit(interaction) {
+  if (interaction.customId !== "contest:entry") return;
+  const picture = interaction.fields.getUploadedFiles("picture", true).first();
+  const caption = interaction.fields.getTextInputValue("caption").trim();
+  return enterContest(interaction, picture, caption);
 }
