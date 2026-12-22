@@ -41,7 +41,9 @@ export async function execute(interaction) {
     .setColor(PANEL_COLOR)
     .setTitle("Before the derby starts")
     .setDescription(`Do not accept any task when the derby starts in the game. Please read <#${RULES_CHANNEL_ID}> first, then answer below.`);
-  await interaction.reply({ embeds: [intro], allowedMentions: NO_MENTIONS });
+  // Normal channel messages (not the command reply), so nothing is tied to the slash command's response.
+  await interaction.reply({ content: "Quiz sent.", flags: MessageFlags.Ephemeral });
+  await interaction.channel.send({ embeds: [intro], allowedMentions: NO_MENTIONS });
   await interaction.channel.send(questionMessage(interaction.guild, 0));
 }
 
