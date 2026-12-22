@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {
@@ -12,12 +13,10 @@ import {
   ModalBuilder,
   LabelBuilder,
   FileUploadBuilder,
-  TextInputBuilder,
-  TextInputStyle,
 } from "discord.js";
 import { PANEL_COLOR } from "../config/theme.js";
 import {
-  loadContest, saveContest, openContest, addEntry, entryList, startVoting, castVote, closeVoting, statusOf, imageDir, imagePath,
+  loadContest, saveContest, openContest, addEntry, approvedList, setEntryStatus, statusOfEntry, startVoting, castVote, closeVoting, statusOf, imageDir, imagePath,
 } from "../utils/contestStore.js";
 
 const NO_PINGS = { parse: [] };
@@ -32,11 +31,11 @@ export const data = new SlashCommandBuilder()
     sub
       .setName("open")
       .setDescription("Staff: open entries in this channel")
-      .addChannelOption((o) => o.setName("log_channel").setDescription("Where the owner log goes (default: this channel)").addChannelTypes(ChannelType.GuildText))
+      .addChannelOption((o) => o.setName("log_channel").setDescription("Private staff channel for entry review (default: this channel)").addChannelTypes(ChannelType.GuildText))
       .addBooleanOption((o) => o.setName("force").setDescription("Start a new contest even if one is in progress (wipes entries)"))
       .addBooleanOption((o) => o.setName("repost").setDescription("Only post the announcement (with the entry button) again; keeps entries"))
   )
-  .addSubcommand((sub) => sub.setName("vote").setDescription("Staff: close entries and post all entries anonymously for voting here"))
+  .addSubcommand((sub) => sub.setName("vote").setDescription("Staff: close entries and post all approved entries anonymously for voting here"))
   .addSubcommand((sub) => sub.setName("close").setDescription("Staff: end voting and reveal the winner here"))
   .addSubcommand((sub) => sub.setName("status").setDescription("Staff: phase, entries and votes so far"));
 
@@ -61,29 +60,67 @@ const send = async (guild, channel, payload) => {
 };
 
 const fileOf = (entry) => ({ attachment: imagePath(entry.file), name: entry.file });
+// Public files get a neutral name so nothing about the owner can leak through the attachment URL.
+const publicFileOf = (entry) => ({ attachment: imagePath(entry.file), name: `entry-${entry.no}${path.extname(entry.file)}` });
 
-// Shared entry logic for the modal submit. Takes the uploaded attachment and the caption; the interaction must be unreplied.
-async function enterContest(interaction, picture, caption) {
-  const state = loadContest();
-  if (state.phase !== "entries") return reply(interaction, "Entries are not open right now.");
+const STATUS_COLOR = { pending: PANEL_COLOR, approved: 0x57f287, rejected: 0xed4245 };
+const STATUS_LABEL = { pending: "Waiting for review", approved: "Approved", rejected: "Rejected" };
+
+// Private staff review card (log channel). Mentions the member, so it must never go to a public channel.
+export function reviewCard(entry, { replaced = false, image } = {}) {
+  const status = statusOfEntry(entry);
+  const embed = new EmbedBuilder()
+    .setColor(STATUS_COLOR[status])
+    .setTitle(`Entry #${entry.no}${replaced ? " (replaced)" : ""} · ${STATUS_LABEL[status]}`)
+    .setDescription(`<@${entry.userId}>`)
+    .setImage(image ?? `attachment://${entry.file}`)
+    .setTimestamp(entry.at);
+  const done = status === "rejected";
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId(`contest:approve:${entry.no}`).setLabel("Approve").setStyle(ButtonStyle.Success).setDisabled(done || status === "approved"),
+    new ButtonBuilder().setCustomId(`contest:reject:${entry.no}`).setLabel("Reject").setStyle(ButtonStyle.Danger).setDisabled(done),
+    new ButtonBuilder().setCustomId(`contest:replace:${entry.no}`).setLabel("Replace picture").setStyle(ButtonStyle.Secondary).setDisabled(done)
+  );
+  return { embeds: [embed], components: [row], allowedMentions: NO_PINGS };
+}
+
+// Public voting card: only "Entry #N", the picture and the Vote button. No owner, no caption.
+export function publicCard(entry) {
+  const embed = new EmbedBuilder().setColor(PANEL_COLOR).setTitle(`Entry #${entry.no}`).setImage(`attachment://entry-${entry.no}${path.extname(entry.file)}`);
+  const row = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`contest:vote:${entry.no}`).setLabel("Vote").setEmoji("🗳️").setStyle(ButtonStyle.Success));
+  return { embeds: [embed], files: [publicFileOf(entry)], components: [row] };
+}
+
+async function downloadPicture(picture) {
   const ext = EXTENSIONS[picture.contentType?.split(";")[0]];
-  if (!ext) return reply(interaction, "Please upload a PNG, JPG, WEBP or GIF image.");
-  if (picture.size > MAX_BYTES) return reply(interaction, "That picture is too big (max 10 MB).");
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-  let buffer;
+  if (!ext) return { error: "Please upload a PNG, JPG, WEBP or GIF image." };
+  if (picture.size > MAX_BYTES) return { error: "That picture is too big (max 10 MB)." };
   try {
     const res = await fetch(picture.url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    buffer = Buffer.from(await res.arrayBuffer());
+    return { ext, buffer: Buffer.from(await res.arrayBuffer()) };
   } catch {
-    return interaction.editReply("I couldn't download that picture. Please try again.");
+    return { error: "I couldn't download that picture. Please try again." };
   }
+}
+
+const newFileName = (ext) => `${crypto.randomBytes(8).toString("hex")}.${ext}`;
+
+// Shared entry logic for the modal submit. Takes the uploaded attachment; the interaction must be unreplied.
+async function enterContest(interaction, picture) {
+  const state = loadContest();
+  if (state.phase !== "entries") return reply(interaction, "Entries are not open right now.");
+  if (!EXTENSIONS[picture.contentType?.split(";")[0]]) return reply(interaction, "Please upload a PNG, JPG, WEBP or GIF image.");
+  if (picture.size > MAX_BYTES) return reply(interaction, "That picture is too big (max 10 MB).");
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const got = await downloadPicture(picture);
+  if (got.error) return interaction.editReply(got.error);
   const fresh = loadContest();
-  const file = `${interaction.user.id}-${Date.now()}.${ext}`;
-  const result = addEntry(fresh, { userId: interaction.user.id, file, caption: caption ?? "" });
+  const file = newFileName(got.ext);
+  const result = addEntry(fresh, { userId: interaction.user.id, file });
   if (result.error) return interaction.editReply(result.error);
   fs.mkdirSync(imageDir, { recursive: true });
-  fs.writeFileSync(imagePath(file), buffer);
+  fs.writeFileSync(imagePath(file), got.buffer);
   const { entry, previous } = result;
   const logChannel = interaction.guild.channels.cache.get(fresh.logChannelId) ?? interaction.channel;
   if (previous) {
@@ -94,19 +131,13 @@ async function enterContest(interaction, picture, caption) {
     fs.rmSync(imagePath(previous.file), { force: true });
   }
   try {
-    const embed = new EmbedBuilder()
-      .setColor(PANEL_COLOR)
-      .setTitle(`Entry #${entry.no}${previous ? " (replaced)" : ""}`)
-      .setDescription(`<@${entry.userId}>${entry.caption ? `\n${entry.caption}` : ""}`)
-      .setImage(`attachment://${entry.file}`)
-      .setTimestamp(entry.at);
-    const msg = await send(interaction.guild, logChannel, { embeds: [embed], files: [fileOf(entry)] });
+    const msg = await send(interaction.guild, logChannel, { ...reviewCard(entry, { replaced: Boolean(previous) }), files: [fileOf(entry)] });
     entry.logMsgId = msg.id;
   } catch (error) {
-    console.error("Contest log post failed:", error.message);
+    console.error("Contest review post failed:", error.message);
   }
   saveContest(fresh);
-  return interaction.editReply(`Your entry is saved as **Entry #${entry.no}**. You can press the button again to replace it until entries close.`);
+  return interaction.editReply(`Your entry is saved as **Entry #${entry.no}**. Staff will check it before it appears in the voting. You can press the button again to replace it until entries close.`);
 }
 
 export function entryModal() {
@@ -117,10 +148,19 @@ export function entryModal() {
       new LabelBuilder()
         .setLabel("Screenshot of your submitted design")
         .setDescription("Must show the SUBMITTED festive farm design, not the design phase. One image.")
-        .setFileUploadComponent(new FileUploadBuilder().setCustomId("picture").setMinValues(1).setMaxValues(1).setRequired(true)),
+        .setFileUploadComponent(new FileUploadBuilder().setCustomId("picture").setMinValues(1).setMaxValues(1).setRequired(true))
+    );
+}
+
+export function replaceModal(no) {
+  return new ModalBuilder()
+    .setCustomId(`contest:replaced:${no}`)
+    .setTitle(`Replace picture of Entry #${no}`)
+    .addLabelComponents(
       new LabelBuilder()
-        .setLabel("Caption (optional)")
-        .setTextInputComponent(new TextInputBuilder().setCustomId("caption").setStyle(TextInputStyle.Short).setMaxLength(200).setRequired(false))
+        .setLabel("Cropped / edited picture")
+        .setDescription("Replaces the stored image. The entry goes back to waiting for review until you press Approve.")
+        .setFileUploadComponent(new FileUploadBuilder().setCustomId("picture").setMinValues(1).setMaxValues(1).setRequired(true))
     );
 }
 
@@ -133,8 +173,10 @@ export const announcement = () => ({
         [
           "Show us your festive farm! Entries are shown **anonymously** and everyone votes for their favourite.",
           "",
-          "**How to enter:** press **Submit entry** below and upload your picture (add a caption if you like).",
+          "**How to enter:** press **Submit entry** below and upload your picture.",
           "Submit a screenshot of your **submitted** festive farm design. Screenshots taken during the design phase will not count.",
+          "",
+          "Staff check every entry before it appears in the voting.",
           "",
           "One entry per member. Press the button again to replace yours until entries close. Votes are secret and the winner is revealed when voting ends.",
         ].join("\n")
@@ -172,7 +214,7 @@ export async function execute(interaction) {
     fs.rmSync(imageDir, { recursive: true, force: true });
     await send(interaction.guild, interaction.channel, announcement());
     saveContest(result.state);
-    return interaction.editReply("Contest opened. Owner log goes to " + `<#${result.state.logChannelId}>.`);
+    return interaction.editReply(`Contest opened. Entries are reviewed in <#${result.state.logChannelId}>, so make sure it is a private staff channel.`);
   }
 
   if (sub === "vote") {
@@ -183,15 +225,13 @@ export async function execute(interaction) {
     await send(interaction.guild, interaction.channel, {
       embeds: [new EmbedBuilder().setColor(PANEL_COLOR).setTitle("🗳️ Voting is open!").setDescription("Press **Vote** under your favourite. One vote per member (you can change it until voting closes). You can't vote for your own entry. Votes are anonymous and counts stay hidden until the end.")],
     });
-    for (const entry of entryList(state)) {
-      const embed = new EmbedBuilder().setColor(PANEL_COLOR).setTitle(`Entry #${entry.no}`).setImage(`attachment://${entry.file}`);
-      if (entry.caption) embed.setDescription(entry.caption);
-      const row = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`contest:vote:${entry.no}`).setLabel("Vote").setEmoji("🗳️").setStyle(ButtonStyle.Success));
-      const msg = await send(interaction.guild, interaction.channel, { embeds: [embed], files: [fileOf(entry)], components: [row] });
+    for (const entry of approvedList(state)) {
+      const msg = await send(interaction.guild, interaction.channel, publicCard(entry));
       entry.cardMsgId = msg.id;
     }
     saveContest(state);
-    return interaction.editReply(`Voting started with ${entryList(state).length} entries.`);
+    const waiting = result.pending;
+    return interaction.editReply(`Voting started with ${approvedList(state).length} entries.${waiting ? ` ${waiting} ${waiting === 1 ? "entry is" : "entries are"} still waiting for review and ${waiting === 1 ? "was" : "were"} not posted.` : ""}`);
   }
 
   if (sub === "close") {
@@ -227,11 +267,27 @@ export async function execute(interaction) {
   }
 }
 
+const deny = (interaction) => reply(interaction, "Only staff can review entries.");
+
 export async function handleButton(interaction) {
   const [, action, noText] = interaction.customId.split(":");
   if (action === "enter") {
     if (loadContest().phase !== "entries") return reply(interaction, "Entries are not open right now.");
     return interaction.showModal(entryModal());
+  }
+  if (action === "approve" || action === "reject" || action === "replace") {
+    if (!isStaff(interaction)) return deny(interaction);
+    const state = loadContest();
+    if (action === "replace") {
+      if (state.phase !== "entries" || !state.entries[noText]) return reply(interaction, "Entries are closed or this entry no longer exists.");
+      return interaction.showModal(replaceModal(noText));
+    }
+    const result = setEntryStatus(state, noText, action === "approve" ? "approved" : "rejected");
+    if (result.error) return reply(interaction, result.error);
+    saveContest(state);
+    const card = reviewCard(result.entry, { image: interaction.message.embeds[0]?.image?.url });
+    delete card.allowedMentions;
+    return interaction.update({ embeds: card.embeds, components: card.components, allowedMentions: NO_PINGS });
   }
   if (action !== "vote") return;
   const state = loadContest();
@@ -241,9 +297,43 @@ export async function handleButton(interaction) {
   return reply(interaction, "Your vote is saved (you can change it until voting closes).");
 }
 
+async function replacePicture(interaction, noText) {
+  if (!isStaff(interaction)) return deny(interaction);
+  const state = loadContest();
+  const entry = state.entries[noText];
+  if (state.phase !== "entries" || !entry) return reply(interaction, "Entries are closed or this entry no longer exists.");
+  const picture = interaction.fields.getUploadedFiles("picture", true).first();
+  if (!EXTENSIONS[picture.contentType?.split(";")[0]]) return reply(interaction, "Please upload a PNG, JPG, WEBP or GIF image.");
+  if (picture.size > MAX_BYTES) return reply(interaction, "That picture is too big (max 10 MB).");
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const got = await downloadPicture(picture);
+  if (got.error) return interaction.editReply(got.error);
+  const fresh = loadContest();
+  const current = fresh.entries[noText];
+  if (!current) return interaction.editReply("This entry no longer exists.");
+  const oldFile = current.file;
+  current.file = newFileName(got.ext);
+  current.status = "pending";
+  fs.mkdirSync(imageDir, { recursive: true });
+  fs.writeFileSync(imagePath(current.file), got.buffer);
+  saveContest(fresh);
+  fs.rmSync(imagePath(oldFile), { force: true });
+  try {
+    const logChannel = interaction.guild.channels.cache.get(fresh.logChannelId) ?? interaction.channel;
+    const { hook } = await baptiste(interaction.guild, logChannel);
+    const card = reviewCard(current);
+    await hook.editMessage(current.logMsgId, { ...card, attachments: [], files: [fileOf(current)] });
+  } catch (error) {
+    console.error("Contest review card update failed:", error.message);
+    return interaction.editReply("The picture is replaced, but I couldn't update the review card.");
+  }
+  return interaction.editReply(`Picture of Entry #${current.no} replaced. It is waiting for review again: press Approve when it looks right.`);
+}
+
 export async function handleModalSubmit(interaction) {
+  const [, action, noText] = interaction.customId.split(":");
+  if (action === "replaced") return replacePicture(interaction, noText);
   if (interaction.customId !== "contest:entry") return;
   const picture = interaction.fields.getUploadedFiles("picture", true).first();
-  const caption = interaction.fields.getTextInputValue("caption").trim();
-  return enterContest(interaction, picture, caption);
+  return enterContest(interaction, picture);
 }

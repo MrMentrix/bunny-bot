@@ -30,31 +30,46 @@ export function openContest(state, { entryChannelId, logChannelId, force = false
   return { state: { ...emptyContest(), phase: "entries", entryChannelId, logChannelId } };
 }
 
-// Adds or replaces the member's entry (the number stays on replace). Returns { entry, previous }.
-export function addEntry(state, { userId, file, caption, at = Date.now() }) {
+// Adds or replaces the member's entry (the number stays on replace; a new picture always starts as pending review). Returns { entry, previous }.
+export function addEntry(state, { userId, file, at = Date.now() }) {
   if (state.phase !== "entries") return { error: "Entries are not open right now." };
   const existing = Object.values(state.entries).find((e) => e.userId === userId);
   const no = existing?.no ?? state.nextNo++;
-  const entry = { no, userId, file, caption: caption || "", at, logMsgId: null };
+  const entry = { no, userId, file, at, status: "pending", logMsgId: null };
   state.entries[no] = entry;
   return { entry, previous: existing ?? null };
 }
 
 export const entryList = (state) => Object.values(state.entries).sort((a, b) => a.no - b.no);
+export const STATUSES = ["pending", "approved", "rejected"];
+export const statusOfEntry = (entry) => (STATUSES.includes(entry.status) ? entry.status : "pending");
+export const approvedList = (state) => entryList(state).filter((e) => statusOfEntry(e) === "approved");
+export const pendingCount = (state) => entryList(state).filter((e) => statusOfEntry(e) === "pending").length;
+
+// Staff review: approve, reject, or send back to pending (after a picture replacement). Only while entries are open.
+export function setEntryStatus(state, no, status) {
+  if (state.phase !== "entries") return { error: "Entries are closed, so reviewing is over." };
+  if (!STATUSES.includes(status)) return { error: "Unknown status." };
+  const entry = state.entries[no];
+  if (!entry) return { error: "That entry does not exist (anymore)." };
+  entry.status = status;
+  return { entry };
+}
 
 export function startVoting(state, voteChannelId) {
   if (state.phase !== "entries") return { error: "Voting can only start from the entries phase." };
-  if (!entryList(state).length) return { error: "There are no entries yet." };
+  const pending = pendingCount(state);
+  if (!approvedList(state).length) return { error: `There are no approved entries yet.${pending ? ` ${pending} ${pending === 1 ? "entry is" : "entries are"} still waiting for review.` : ""}` };
   state.phase = "voting";
   state.voteChannelId = voteChannelId;
-  return {};
+  return { pending };
 }
 
 // One vote per member; voting again moves it. Own entry is blocked.
 export function castVote(state, userId, no) {
   if (state.phase !== "voting") return { error: "Voting is not open." };
   const entry = state.entries[no];
-  if (!entry) return { error: "That entry does not exist." };
+  if (!entry || statusOfEntry(entry) !== "approved") return { error: "That entry does not exist." };
   if (entry.userId === userId) return { error: "You can't vote for your own entry." };
   const moved = state.votes[userId] !== undefined && state.votes[userId] !== no;
   state.votes[userId] = no;
@@ -65,7 +80,7 @@ export function castVote(state, userId, no) {
 export function tally(state) {
   const counts = {};
   for (const no of Object.values(state.votes)) counts[no] = (counts[no] ?? 0) + 1;
-  const rows = entryList(state).map((e) => ({ ...e, votes: counts[e.no] ?? 0 })).sort((a, b) => b.votes - a.votes || a.no - b.no);
+  const rows = approvedList(state).map((e) => ({ ...e, votes: counts[e.no] ?? 0 })).sort((a, b) => b.votes - a.votes || a.no - b.no);
   let rank = 0;
   let last = null;
   rows.forEach((row, i) => {
