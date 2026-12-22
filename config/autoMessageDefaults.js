@@ -1,3 +1,5 @@
+import { PANEL_COLOR } from "./theme.js";
+
 export const AUTO_MESSAGE_TYPES = {
   "support-services": {
     label: "Support Services",
@@ -11,8 +13,37 @@ export const AUTO_MESSAGE_TYPES = {
   },
   application: {
     label: "Join our neighbourhood",
-    default:
-      "Thank you for applying to join one of our Bunny Bakers neighbourhoods!\n\nWe’d love to learn a little more about your farm and derby experience to help us determine which of our neighbourhoods would be the best fit for you.\n\nPlease answer the following questions:\n\n### Fishing Area (Level 27+)\n- How many fishing spots do you currently have unlocked?\n\n### Town (Level 34+)\n- What is your current Town reputation level?\n- What level is your Town Hall?\n- What level is your Train Station?\n- What level is your Personal Train?\n\n### Stacking\n- Are you familiar with stacking for derby tasks?\n- If yes, please briefly explain how you would prepare and use a stack during the derby.\n\n### Derby Experience\n- How long does it usually take you to complete all of your derby tasks?\n- Are you comfortable completing only 320-point tasks?\n- Are you comfortable following our 14-hour delayed start?\n\nWe appreciate you taking the time to answer our questions and look forward to speaking with you soon! In the meantime, please feel free to ask us any questions you may have about our neighbourhoods or derby requirements.",
+    // Default is sent as embeds (one per area); `default` is the plain-text
+    // equivalent shown in /auto-message when editing. A staff override wins as plain text.
+    embeds: [
+      {
+        title: "Thank you for applying!",
+        description:
+          "We'd love to learn a little more about your farm and derby experience so we can find the best neighbourhood for you. Please answer the questions in each box below.",
+      },
+      {
+        title: "Fishing (Level 27+)",
+        description: "- What level is your fishing?\n- How many fishing spots do you have available?",
+      },
+      {
+        title: "Town (Level 34+)",
+        description: "- What is your current Town reputation level?",
+      },
+      {
+        title: "Stacking",
+        description:
+          "- Are you familiar with stacking for derby tasks?\n- If yes, please briefly explain how you would prepare and use a stack during the derby.",
+      },
+      {
+        title: "Derby experience",
+        description:
+          "- How long does it usually take you to complete all of your derby tasks?\n- Are you comfortable completing only 320-point tasks?\n- Are you comfortable following our 14-hour delayed start?",
+      },
+      {
+        description:
+          "We look forward to speaking with you soon! Feel free to ask us any questions about our neighbourhoods or derby requirements in the meantime.",
+      },
+    ],
   },
   "join-our-staff": {
     label: "Join our staff",
@@ -30,3 +61,20 @@ export const AUTO_MESSAGE_TYPES = {
       "24 hours to go until we start our derby!!\n\nIf you’re getting your stacks ready and need a little help, pop your requests below for any ingredients, crops or products you’re missing\n\nHelp out with other requests where you can so everyone can go into derby stocked up and ready! 🐰🧺",
   },
 };
+
+for (const type of Object.values(AUTO_MESSAGE_TYPES)) {
+  if (type.embeds && type.default === undefined) {
+    type.default = type.embeds.map((e) => [e.title && `**${e.title}**`, e.description].filter(Boolean).join("\n")).join("\n\n");
+  }
+}
+
+// Build the message payload for a ticket auto message: a staff override is plain text,
+// otherwise embeds (if the type defines them) or the plain default.
+export function buildAutoMessagePayload(key, override) {
+  if (override != null) return { content: override };
+  const type = AUTO_MESSAGE_TYPES[key];
+  if (type.embeds) {
+    return { embeds: type.embeds.map((e) => ({ ...e, color: PANEL_COLOR })) };
+  }
+  return { content: type.default };
+}

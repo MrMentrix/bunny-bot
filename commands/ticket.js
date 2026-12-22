@@ -16,7 +16,7 @@ import {
 import { fileURLToPath } from "node:url";
 import { TICKET_TYPES } from "../config/ticketTypes.js";
 import { BRAND_COLOR, PANEL_COLOR } from "../config/theme.js";
-import { AUTO_MESSAGE_TYPES } from "../config/autoMessageDefaults.js";
+import { AUTO_MESSAGE_TYPES, buildAutoMessagePayload } from "../config/autoMessageDefaults.js";
 import { getGuildConfig, setGuildValue } from "../utils/configStore.js";
 import { getAutoMessage } from "../utils/autoMessageStore.js";
 import { createTicket, getTicket, deleteTicket, nextTicketNumber } from "../utils/ticketStore.js";
@@ -442,10 +442,12 @@ async function handleCreate(interaction, typeKey, answers) {
   });
 
   if (ticketType.autoMessageKey) {
-    const autoMessage =
-      getAutoMessage(interaction.guildId, ticketType.autoMessageKey) ??
-      AUTO_MESSAGE_TYPES[ticketType.autoMessageKey].default;
-    await ticketChannel.send({ content: autoMessage });
+    await ticketChannel.send(
+      buildAutoMessagePayload(
+        ticketType.autoMessageKey,
+        getAutoMessage(interaction.guildId, ticketType.autoMessageKey)
+      )
+    );
   }
 
   await interaction.editReply({ content: `Your ticket has been created: ${ticketChannel}` });
