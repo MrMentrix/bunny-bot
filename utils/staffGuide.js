@@ -15,6 +15,7 @@ export const SECTIONS = [
     lines: [
       "Run these in the channel where the post should appear.",
       "`/ticket panel` · ticket boxes (goes to the tickets channel)",
+      "`/derbycheck` · in a member's ticket: starts the 3-question derby start quiz; the member answers with buttons and every answer stays in the ticket",
       "`/bunnytime panel` · bunny time ping roles",
       "`/notifications panel` · events, announcements, news, freebies",
       "`/playtime panel` · how long they've played",
