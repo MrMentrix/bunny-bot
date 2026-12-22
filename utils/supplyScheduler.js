@@ -37,7 +37,7 @@ export function startSupplyScheduler(client) {
     try {
       await checkWeeklyPost(client);
     } catch (error) {
-      console.error("Weekly supplies post failed:", error.message);
+      console.error("Weekly request leaderboard post failed:", error.message);
     } finally {
       running = false;
     }

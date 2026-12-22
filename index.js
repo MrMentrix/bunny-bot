@@ -34,7 +34,7 @@ import { addUnverified, checkUnverified, removeUnverified } from "./utils/unveri
 import { backfillUnverified } from "./utils/unverifiedBackfill.js";
 import { ensureLeaveChannel, handleMemberLeave } from "./utils/leaveLog.js";
 import { startBirthdays } from "./utils/birthdays.js";
-import { movePanel as ensureSuppliesPanel } from "./commands/supplies.js";
+import { movePanel as ensureRequestPanel } from "./commands/request.js";
 import { setupSuggestions } from "./commands/suggest.js";
 import { setupStaffGuide } from "./utils/staffGuide.js";
 import { setupStaffDuties } from "./utils/staffDuties.js";
@@ -174,7 +174,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   for (const guild of readyClient.guilds.cache.values()) {
     setupSuggestions(guild).catch((error) => console.error("Failed to set up suggestions:", error.message));
   }
-  ensureSuppliesPanel(readyClient, true).catch((error) => console.error("Failed to post the supplies panel:", error.message));
+  ensureRequestPanel(readyClient, true).catch((error) => console.error("Failed to post the request panel:", error.message));
   for (const guild of readyClient.guilds.cache.values()) {
     if (!guild.members.me?.permissions.has("ManageNicknames")) console.error("Missing the Manage Nicknames permission.");
   }
@@ -210,6 +210,13 @@ async function handleDerbyReactionChange(reaction, user) {
     console.error("Failed to refresh derby board image:", error);
   }
 }
+
+// Cards and panels posted before the rename still carry the old "supplies:" prefix.
+const LEGACY_PREFIXES = { supplies: "request" };
+const commandNameOf = (customId) => {
+  const [prefix] = customId.split(":");
+  return LEGACY_PREFIXES[prefix] ?? prefix;
+};
 
 client.on(Events.MessageCreate, handleThreadsOnlyMessage);
 client.on(Events.GuildMemberAdd, handleMemberJoin);
@@ -258,7 +265,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
   }
 
   if (interaction.isButton()) {
-    const [commandName] = interaction.customId.split(":");
+    const commandName = commandNameOf(interaction.customId);
     const command = client.commands.get(commandName);
     if (!command?.handleButton) return;
 
@@ -272,7 +279,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
   }
 
   if (interaction.isStringSelectMenu() || interaction.isUserSelectMenu()) {
-    const [commandName] = interaction.customId.split(":");
+    const commandName = commandNameOf(interaction.customId);
     const command = client.commands.get(commandName);
     if (!command?.handleSelect) return;
 
@@ -286,7 +293,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
   }
 
   if (interaction.isModalSubmit()) {
-    const [commandName] = interaction.customId.split(":");
+    const commandName = commandNameOf(interaction.customId);
     const command = client.commands.get(commandName);
     if (!command?.handleModalSubmit) return;
 

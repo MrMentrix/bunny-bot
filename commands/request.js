@@ -1,4 +1,4 @@
-// Supply requests in #request-help: a button opens a form, neighbours offer help, the card gets marked done.
+// Item requests (/request) in #request-help: a button opens a form, neighbours offer help, the card gets marked done.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,10 +28,10 @@ const DONE_COLOR = 0x57f287;
 const SLOTS = 4;
 const NO_PINGS = { parse: [] };
 
-export const data = new SlashCommandBuilder().setName("supplies").setDescription("Ask your neighbours for supplies");
-data.addSubcommand((sub) => sub.setName("ask").setDescription("Ask for supplies with a free-text form"));
+export const data = new SlashCommandBuilder().setName("request").setDescription("Ask your neighbours for items");
+data.addSubcommand((sub) => sub.setName("form").setDescription("Ask for items with a free-text form"));
 data.addSubcommand((sub) => {
-  sub.setName("request").setDescription("Ask for specific items (pick them from the list)");
+  sub.setName("items").setDescription("Ask for specific items (pick them from the list)");
   for (let i = 1; i <= SLOTS; i++) {
     sub.addStringOption((o) => o.setName(`item${i}`).setDescription(`Item ${i}`).setAutocomplete(true).setRequired(i === 1));
     sub.addIntegerOption((o) => o.setName(`amount${i}`).setDescription(`Amount of item ${i}`).setMinValue(1).setMaxValue(9999).setRequired(i === 1));
@@ -46,16 +46,16 @@ const button = (customId, label, emoji) =>
 export function buildPanel() {
   const embed = new EmbedBuilder()
     .setTitle("Need A Helping Paw? 🧺")
-    .setDescription("Tap below to ask your neighbours for supplies. Someone will hop in to help 🩷")
+    .setDescription("Tap below to ask your neighbours for items. Someone will hop in to help 🩷")
     .setColor(PANEL_COLOR);
-  return { embeds: [embed], components: [new ActionRowBuilder().addComponents(button("supplies:ask", "Ask for supplies", "🧺"))] };
+  return { embeds: [embed], components: [new ActionRowBuilder().addComponents(button("request:ask", "Request items", "🧺"))] };
 }
 
 export function buildForm() {
   const row = (input) => new ActionRowBuilder().addComponents(input);
   return new ModalBuilder()
-    .setCustomId("supplies:form")
-    .setTitle("🧺 Ask for supplies")
+    .setCustomId("request:form")
+    .setTitle("🧺 Request items")
     .addComponents(
       row(new TextInputBuilder().setCustomId("need").setLabel("What do you need?").setPlaceholder("e.g. 20 bolts, 15 planks").setStyle(TextInputStyle.Paragraph).setMaxLength(500).setRequired(true)),
       row(new TextInputBuilder().setCustomId("note").setLabel("Note (optional)").setPlaceholder("e.g. for derby stacking, farm tag #ABC").setStyle(TextInputStyle.Short).setMaxLength(100).setRequired(false))
@@ -72,8 +72,8 @@ export function buildCard(userId, need, note, items = null) {
     .setDescription([`**From:** <@${userId}>`, `**Needs:**${items ? "\n" : " "}${needs}`, note && `**Note:** ${note}`].filter(Boolean).join("\n"))
     .setColor(PANEL_COLOR);
   const row = new ActionRowBuilder().addComponents(
-    button(`supplies:help:${userId}`, "I can help", "🙋"),
-    button(`supplies:done:${userId}`, "Mark done", "✅")
+    button(`request:help:${userId}`, "I can help", "🙋"),
+    button(`request:done:${userId}`, "Mark done", "✅")
   );
   return { embeds: [embed], components: [row], allowedMentions: NO_PINGS, total: items ? items.reduce((a, i) => a + i.amount, 0) : sumAmounts(need) };
 }
@@ -88,7 +88,7 @@ async function postCard(client, userId, need, note, items) {
   const channel = await client.channels.fetch(CHANNEL_ID);
   const message = await channel.send(card);
   recordRequest(message.id, userId, total);
-  await movePanel(client).catch((error) => console.error("Failed to move the supplies panel:", error.message));
+  await movePanel(client).catch((error) => console.error("Failed to move the request panel:", error.message));
 }
 
 const savedPanel = () => (fs.existsSync(filePath) ? JSON.parse(fs.readFileSync(filePath, "utf8")).panelId : null);
@@ -117,7 +117,7 @@ export async function autocomplete(interaction) {
 
 export async function execute(interaction) {
   const sub = interaction.options.getSubcommand();
-  if (sub === "ask") return interaction.showModal(buildForm());
+  if (sub === "form") return interaction.showModal(buildForm());
   if (sub === "leaderboard") {
     const rows = leaderboard(weekKey());
     const embed = new EmbedBuilder()
@@ -200,12 +200,12 @@ export async function handleButton(interaction) {
   if (action === "done") {
     const hint = helpersOf(embed.data.description).filter((id) => id !== requesterId).slice(0, 25);
     const select = new UserSelectMenuBuilder()
-      .setCustomId(`supplies:pick:${requesterId}:${interaction.message.id}`)
+      .setCustomId(`request:pick:${requesterId}:${interaction.message.id}`)
       .setPlaceholder("Who helped?")
       .setMinValues(1)
       .setMaxValues(10);
     if (hint.length) select.setDefaultUsers(hint.slice(0, 10));
-    const close = button(`supplies:close:${requesterId}:${interaction.message.id}`, "Nobody helped, just close", "✅");
+    const close = button(`request:close:${requesterId}:${interaction.message.id}`, "Nobody helped, just close", "✅");
     return interaction.reply({
       content: "Who helped you? Pick everyone who delivered. They will be credited for this week's leaderboard.",
       components: [new ActionRowBuilder().addComponents(select), new ActionRowBuilder().addComponents(close)],

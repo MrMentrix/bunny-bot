@@ -1,4 +1,5 @@
-// One catalogue of all Hay Day items (name -> icon file), built from assets/manifest.json.
+// Catalogue of the Hay Day production items (name -> icon file): everything on the reservation boards
+// (assets/derby-items.json) plus a few common machine products. No crops or raw basics.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,7 +9,20 @@ import { itemKey } from "./derbyNames.js";
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "assets", "manifest.json"), "utf8"));
 
+const EXTRAS = [
+  "Cream", "Butter", "Cheese", "Bread", "Corn bread", "Cookie", "Popcorn", "Pancake", "Brown sugar", "White sugar",
+  "Hamburger", "Bacon pie", "Apple pie", "Fish pie", "Pizza", "Spicy pizza", "Casserole",
+  "Cream cake", "Cheesecake", "Strawberry cake", "Chocolate cake", "Fancy cake", "Lemon cake", "Potato feta cake", "Honey apple cake",
+  "Apple jam", "Raspberry jam", "Blackberry jam", "Cherry jam", "Strawberry jam", "Peach jam", "Grape jam", "Plum jam",
+  "Cherry juice", "Berry juice", "Orange juice", "Grape juice",
+  "Cotton fabric", "Blue sweater", "Violet dress", "Wooly chaps",
+  "Silver bar", "Gold bar", "Platinum bar", "Iron bar", "Refined coal",
+];
+const derbyKeys = new Set(JSON.parse(fs.readFileSync(path.join(root, "assets", "derby-items.json"), "utf8")).map((i) => itemKey(i.name)));
+for (const name of EXTRAS) derbyKeys.add(itemKey(name));
+
 export const ITEMS = manifest
+  .filter((m) => derbyKeys.has(itemKey(m.name)))
   .map((m) => ({ name: m.name, key: itemKey(m.name), file: path.join(root, m.file) }))
   .sort((a, b) => a.name.localeCompare(b.name));
 const byKey = new Map(ITEMS.map((item) => [item.key, item]));
