@@ -1,4 +1,4 @@
-// Item requests (/request) in #request-help: a button opens a form, neighbours offer help, the card gets marked done.
+// Item requests (/request) in #request-help: a button opens category/item pickers, neighbours offer help, the card gets marked done.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,12 +12,14 @@ import {
   ModalBuilder,
   PermissionFlagsBits,
   SlashCommandBuilder,
+  StringSelectMenuBuilder,
   TextInputBuilder,
   TextInputStyle,
   UserSelectMenuBuilder,
 } from "discord.js";
 import { PANEL_COLOR } from "../config/theme.js";
-import { findItem, renderStrip, searchItems } from "../utils/itemCatalog.js";
+import { renderStrip } from "../utils/itemCatalog.js";
+import { CATEGORIES } from "../utils/requestCategories.js";
 import { creditRequest, getRequest, leaderboard, recordRequest, weekKey } from "../utils/supplyDonations.js";
 import { leaderboardLines } from "../utils/supplyScheduler.js";
 
@@ -25,62 +27,183 @@ const CHANNEL_ID = "1544577571511996416"; // request-help
 const filePath = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data", "supplies.json");
 const DONE_COLOR = 0x57f287;
 
-const SLOTS = 4;
 const NO_PINGS = { parse: [] };
 
 export const data = new SlashCommandBuilder().setName("request").setDescription("Ask your neighbours for items");
-data.addSubcommand((sub) => sub.setName("form").setDescription("Ask for items with a free-text form"));
-data.addSubcommand((sub) => {
-  sub.setName("items").setDescription("Ask for specific items (pick them from the list)");
-  for (let i = 1; i <= SLOTS; i++) {
-    sub.addStringOption((o) => o.setName(`item${i}`).setDescription(`Item ${i}`).setAutocomplete(true).setRequired(i === 1));
-    sub.addIntegerOption((o) => o.setName(`amount${i}`).setDescription(`Amount of item ${i}`).setMinValue(1).setMaxValue(9999).setRequired(i === 1));
-  }
-  return sub.addStringOption((o) => o.setName("note").setDescription("Note (optional)").setMaxLength(100));
-});
+data.addSubcommand((sub) => sub.setName("new").setDescription("Pick the items you need and post a request"));
 data.addSubcommand((sub) => sub.setName("leaderboard").setDescription("Top helpers of this week"));
 
-const button = (customId, label, emoji) =>
-  new ButtonBuilder().setCustomId(customId).setLabel(label).setEmoji(emoji).setStyle(ButtonStyle.Secondary);
+const button = (customId, label, emoji, style = ButtonStyle.Secondary) =>
+  new ButtonBuilder().setCustomId(customId).setLabel(label).setEmoji(emoji).setStyle(style);
 
 export function buildPanel() {
   const embed = new EmbedBuilder()
     .setTitle("Need A Helping Paw? 🧺")
-    .setDescription("Tap below to ask your neighbours for items. Someone will hop in to help 🩷")
+    .setDescription("Tap below, pick the items and amounts you need, and your neighbours will hop in to help 🩷")
     .setColor(PANEL_COLOR);
   return { embeds: [embed], components: [new ActionRowBuilder().addComponents(button("request:ask", "Request items", "🧺"))] };
 }
 
-export function buildForm() {
-  const row = (input) => new ActionRowBuilder().addComponents(input);
-  return new ModalBuilder()
-    .setCustomId("request:form")
-    .setTitle("🧺 Request items")
-    .addComponents(
-      row(new TextInputBuilder().setCustomId("need").setLabel("What do you need?").setPlaceholder("e.g. 20 bolts, 15 planks").setStyle(TextInputStyle.Paragraph).setMaxLength(500).setRequired(true)),
-      row(new TextInputBuilder().setCustomId("note").setLabel("Note (optional)").setPlaceholder("e.g. for derby stacking, farm tag #ABC").setStyle(TextInputStyle.Short).setMaxLength(100).setRequired(false))
+// --- Picker: one ephemeral message per user, basket kept in memory for a while ---------------------------
+export const MAX_ITEMS = 5;
+export const MAX_AMOUNT = 999;
+const TTL_MS = 30 * 60 * 1000;
+const baskets = new Map(); // userId -> { items: Map(name -> amount), note, catId, mode, expires }
+
+export function getBasket(userId, create = false) {
+  const now = Date.now();
+  for (const [id, b] of baskets) if (b.expires < now) baskets.delete(id);
+  let basket = baskets.get(userId);
+  if (!basket && create) {
+    basket = { items: new Map(), note: "", catId: null, mode: "cat", expires: 0 };
+    baskets.set(userId, basket);
+  }
+  if (basket) basket.expires = now + TTL_MS;
+  return basket ?? null;
+}
+
+// Replaces the picks made from one category; returns false if the basket would exceed MAX_ITEMS.
+export function setCategoryPicks(basket, categoryItems, picked) {
+  const others = [...basket.items.keys()].filter((n) => !categoryItems.includes(n));
+  const names = picked.filter((n) => categoryItems.includes(n));
+  if (others.length + names.length > MAX_ITEMS) return false;
+  for (const n of categoryItems) if (!names.includes(n)) basket.items.delete(n);
+  for (const n of names) if (!basket.items.has(n)) basket.items.set(n, 1);
+  return true;
+}
+
+export function parseAmount(text) {
+  const t = String(text ?? "").trim();
+  if (!/^\d{1,4}$/.test(t)) return null;
+  const n = Number(t);
+  return n >= 1 && n <= MAX_AMOUNT ? n : null;
+}
+
+export const basketItems = (basket) => [...basket.items].map(([name, amount]) => ({ name, amount }));
+
+export function buildPicker(basket) {
+  const items = basketItems(basket);
+  const embed = new EmbedBuilder()
+    .setTitle("🧺 Your request")
+    .setDescription(
+      (items.length
+        ? items.map((i) => `**${i.amount}x** ${i.name}`).join("\n")
+        : "Nothing picked yet. Choose a category below, then the items you need.") +
+        (basket.note ? `\n\n**Note:** ${basket.note}` : "")
+    )
+    .setFooter({ text: `Up to ${MAX_ITEMS} different items per request. Use Set amounts to change how many (default 1).` })
+    .setColor(PANEL_COLOR);
+  const rows = [];
+  const category = CATEGORIES.find((c) => c.id === basket.catId);
+  const others = items.filter((i) => !category?.items.includes(i.name)).length;
+  if (basket.mode === "items" && category) {
+    const room = Math.min(MAX_ITEMS - others, category.items.length);
+    if (room > 0) {
+      rows.push(
+        new ActionRowBuilder().addComponents(
+          new StringSelectMenuBuilder()
+            .setCustomId("request:items")
+            .setPlaceholder(`${category.label}: choose items`)
+            .setMinValues(0)
+            .setMaxValues(room)
+            .addOptions(category.items.map((name) => ({ label: name.slice(0, 100), value: name, default: basket.items.has(name) })))
+        )
+      );
+    } else {
+      embed.setFooter({ text: `Your basket is full (${MAX_ITEMS} items). Remove some or post the request.` });
+    }
+  } else {
+    rows.push(
+      new ActionRowBuilder().addComponents(
+        new StringSelectMenuBuilder()
+          .setCustomId("request:cat")
+          .setPlaceholder("Choose a category")
+          .addOptions(CATEGORIES.map((c) => ({ label: c.label.slice(0, 100), value: String(c.id), description: `${c.items.length} items` })))
+      )
     );
+  }
+  const empty = !items.length;
+  rows.push(
+    new ActionRowBuilder().addComponents(
+      button("request:more", "Add more items", "➕").setDisabled(basket.mode === "cat"),
+      button("request:amounts", "Set amounts", "🔢").setDisabled(empty),
+      button("request:note", "Note", "📝"),
+      button("request:clear", "Clear", "🗑️").setDisabled(empty && !basket.note),
+      button("request:post", "Post request", "✅", ButtonStyle.Success).setDisabled(empty)
+    )
+  );
+  return { embeds: [embed], components: rows, allowedMentions: NO_PINGS };
+}
+
+async function pickerView(basket) {
+  const view = buildPicker(basket);
+  const strip = basket.items.size ? await renderStrip(basketItems(basket)) : null;
+  if (strip) {
+    view.files = [new AttachmentBuilder(strip, { name: "basket.png" })];
+    view.embeds[0].setImage("attachment://basket.png");
+  } else {
+    view.files = [];
+  }
+  view.attachments = [];
+  return view;
+}
+
+export async function openPicker(interaction) {
+  const basket = getBasket(interaction.user.id, true);
+  basket.mode = "cat";
+  const view = await pickerView(basket);
+  delete view.attachments;
+  return interaction.reply({ ...view, flags: MessageFlags.Ephemeral });
+}
+
+const expired = (interaction) =>
+  interaction.reply({ content: "That request expired. Press the Request items button or use /request new to start again.", flags: MessageFlags.Ephemeral });
+
+export function buildAmountsModal(basket) {
+  return new ModalBuilder()
+    .setCustomId("request:amountsform")
+    .setTitle("Set amounts")
+    .addComponents(
+      ...basketItems(basket).slice(0, MAX_ITEMS).map((item, i) =>
+        new ActionRowBuilder().addComponents(
+          new TextInputBuilder()
+            .setCustomId(`a${i}`)
+            .setLabel(`${item.name}`.slice(0, 45))
+            .setStyle(TextInputStyle.Short)
+            .setValue(String(item.amount))
+            .setMinLength(1)
+            .setMaxLength(3)
+            .setRequired(true)
+        )
+      )
+    );
+}
+
+export function buildNoteModal(basket) {
+  const input = new TextInputBuilder().setCustomId("note").setLabel("Note (optional)").setPlaceholder("e.g. for derby stacking, farm tag #ABC").setStyle(TextInputStyle.Short).setMaxLength(100).setRequired(false);
+  if (basket.note) input.setValue(basket.note);
+  return new ModalBuilder().setCustomId("request:noteform").setTitle("Add a note").addComponents(new ActionRowBuilder().addComponents(input));
 }
 
 const sumAmounts = (text) => Math.max(1, Math.min(99999, (String(text).match(/\d+/g) ?? []).reduce((a, n) => a + Number(n), 0)));
 
-// items: [{ name, amount }] for picked items; need: free text for the form fallback.
-export function buildCard(userId, need, note, items = null) {
-  const needs = items ? items.map((i) => `• ${i.name} x${i.amount}`).join("\n") : need;
+// items: [{ name, amount }]
+export function buildCard(userId, note, items) {
+  const needs = items.map((i) => `• ${i.name} x${i.amount}`).join("\n");
   const embed = new EmbedBuilder()
     .setTitle("🧺 Supplies wanted")
-    .setDescription([`**From:** <@${userId}>`, `**Needs:**${items ? "\n" : " "}${needs}`, note && `**Note:** ${note}`].filter(Boolean).join("\n"))
+    .setDescription([`**From:** <@${userId}>`, `**Needs:**\n${needs}`, note && `**Note:** ${note}`].filter(Boolean).join("\n"))
     .setColor(PANEL_COLOR);
   const row = new ActionRowBuilder().addComponents(
     button(`request:help:${userId}`, "I can help", "🙋"),
     button(`request:done:${userId}`, "Mark done", "✅")
   );
-  return { embeds: [embed], components: [row], allowedMentions: NO_PINGS, total: items ? items.reduce((a, i) => a + i.amount, 0) : sumAmounts(need) };
+  return { embeds: [embed], components: [row], allowedMentions: NO_PINGS, total: items.reduce((a, i) => a + i.amount, 0) };
 }
 
-async function postCard(client, userId, need, note, items) {
-  const { total, ...card } = buildCard(userId, need, note, items);
-  const strip = items ? await renderStrip(items) : null;
+async function postCard(client, userId, note, items) {
+  const { total, ...card } = buildCard(userId, note, items);
+  const strip = await renderStrip(items);
   if (strip) {
     card.files = [new AttachmentBuilder(strip, { name: "items.png" })];
     card.embeds[0].setImage("attachment://items.png");
@@ -89,6 +212,7 @@ async function postCard(client, userId, need, note, items) {
   const message = await channel.send(card);
   recordRequest(message.id, userId, total);
   await movePanel(client).catch((error) => console.error("Failed to move the request panel:", error.message));
+  return message;
 }
 
 const savedPanel = () => (fs.existsSync(filePath) ? JSON.parse(fs.readFileSync(filePath, "utf8")).panelId : null);
@@ -109,15 +233,8 @@ export function movePanel(client, onlyIfMissing = false) {
   return queue;
 }
 
-export async function autocomplete(interaction) {
-  const focused = interaction.options.getFocused(true);
-  if (!focused.name.startsWith("item")) return interaction.respond([]);
-  await interaction.respond(searchItems(focused.value).map((item) => ({ name: item.name, value: item.name })));
-}
-
 export async function execute(interaction) {
   const sub = interaction.options.getSubcommand();
-  if (sub === "form") return interaction.showModal(buildForm());
   if (sub === "leaderboard") {
     const rows = leaderboard(weekKey());
     const embed = new EmbedBuilder()
@@ -127,30 +244,28 @@ export async function execute(interaction) {
       .setColor(PANEL_COLOR);
     return interaction.reply({ embeds: [embed], allowedMentions: NO_PINGS });
   }
-  const items = [];
-  for (let i = 1; i <= SLOTS; i++) {
-    const name = interaction.options.getString(`item${i}`);
-    const amount = interaction.options.getInteger(`amount${i}`);
-    if (!name && !amount) continue;
-    const item = name && findItem(name);
-    if (!item || !amount) {
-      return interaction.reply({ content: `Item ${i}: pick an item from the list and give an amount.`, flags: MessageFlags.Ephemeral });
-    }
-    const existing = items.find((x) => x.name === item.name);
-    if (existing) existing.amount += amount;
-    else items.push({ name: item.name, amount });
-  }
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-  await postCard(interaction.client, interaction.user.id, null, interaction.options.getString("note")?.trim(), items);
-  await interaction.editReply(`Posted in <#${CHANNEL_ID}> 🧺`);
+  return openPicker(interaction);
 }
 
 export async function handleModalSubmit(interaction) {
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-  const need = interaction.fields.getTextInputValue("need").trim();
-  const note = interaction.fields.getTextInputValue("note").trim();
-  await postCard(interaction.client, interaction.user.id, need, note, null);
-  await interaction.editReply(`Posted in <#${CHANNEL_ID}> 🧺`);
+  const [, kind] = interaction.customId.split(":");
+  const basket = getBasket(interaction.user.id);
+  if (kind === "amountsform" || kind === "noteform") {
+    if (!basket) return expired(interaction);
+    if (kind === "noteform") {
+      basket.note = interaction.fields.getTextInputValue("note").trim();
+    } else {
+      const names = [...basket.items.keys()].slice(0, MAX_ITEMS);
+      const parsed = names.map((_, i) => parseAmount(interaction.fields.getTextInputValue(`a${i}`)));
+      if (parsed.includes(null)) {
+        return interaction.reply({ content: `Amounts must be whole numbers from 1 to ${MAX_AMOUNT}. Press Set amounts to try again.`, flags: MessageFlags.Ephemeral });
+      }
+      names.forEach((name, i) => basket.items.set(name, parsed[i]));
+    }
+    return interaction.update(await pickerView(basket));
+  }
+  // Old free-text form that was still open: send them to the new picker.
+  return openPicker(interaction);
 }
 
 const helpersOf = (description) => {
@@ -172,8 +287,9 @@ const canClose = (interaction, requesterId) =>
 
 export async function handleButton(interaction) {
   const [, action, requesterId] = interaction.customId.split(":");
-  if (action === "ask") return interaction.showModal(buildForm());
+  if (action === "ask") return openPicker(interaction);
   const flags = MessageFlags.Ephemeral;
+  if (["more", "amounts", "note", "clear", "post"].includes(action)) return handlePickerButton(interaction, action);
   const embed = EmbedBuilder.from(interaction.message.embeds[0]);
   const lines = embed.data.description.split("\n");
   const helperLine = lines.findIndex((line) => line.startsWith("**Helping:**"));
@@ -219,8 +335,52 @@ export async function handleButton(interaction) {
   }
 }
 
+async function handlePickerButton(interaction, action) {
+  const basket = getBasket(interaction.user.id);
+  if (!basket) return expired(interaction);
+  if (action === "amounts") return basket.items.size ? interaction.showModal(buildAmountsModal(basket)) : interaction.deferUpdate();
+  if (action === "note") return interaction.showModal(buildNoteModal(basket));
+  if (action === "more") basket.mode = "cat";
+  if (action === "clear") {
+    basket.items.clear();
+    basket.note = "";
+    basket.mode = "cat";
+  }
+  if (action === "post") {
+    if (!basket.items.size) return interaction.deferUpdate();
+    await interaction.deferUpdate();
+    const message = await postCard(interaction.client, interaction.user.id, basket.note, basketItems(basket));
+    baskets.delete(interaction.user.id);
+    return interaction.editReply({
+      content: `Posted in <#${CHANNEL_ID}> 🧺 ${message.url}`,
+      embeds: [],
+      components: [],
+      files: [],
+      attachments: [],
+      allowedMentions: NO_PINGS,
+    });
+  }
+  return interaction.update(await pickerView(basket));
+}
+
 export async function handleSelect(interaction) {
   const [, action, requesterId, messageId] = interaction.customId.split(":");
+  if (action === "cat" || action === "items") {
+    const basket = getBasket(interaction.user.id);
+    if (!basket) return expired(interaction);
+    if (action === "cat") {
+      const category = CATEGORIES.find((c) => c.id === Number(interaction.values[0]));
+      if (!category) return interaction.deferUpdate();
+      basket.catId = category.id;
+      basket.mode = "items";
+    } else {
+      const category = CATEGORIES.find((c) => c.id === basket.catId);
+      if (!category || !setCategoryPicks(basket, category.items, interaction.values)) {
+        return interaction.reply({ content: `You can ask for up to ${MAX_ITEMS} different items per request.`, flags: MessageFlags.Ephemeral });
+      }
+    }
+    return interaction.update(await pickerView(basket));
+  }
   if (action !== "pick") return;
   if (!canClose(interaction, requesterId)) {
     return interaction.reply({ content: "Only the person asking (or staff) can do this.", flags: MessageFlags.Ephemeral });

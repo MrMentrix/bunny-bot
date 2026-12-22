@@ -94,7 +94,7 @@ export const SECTIONS = [
       "`/farmtag save` · save own farm tag (staff can pick another member)",
       "`/tag` · post your own farm tag (or a member's) for everyone to see. Or press and hold a name > Apps > Farm tag",
       "`/birthday set` · `/birthday remove`",
-      "`/request items` · ask for items (pick from the list, up to 4) · `/request form` · free-text form · `/request leaderboard` · top helpers this week",
+      "`/request new` (or the panel button) · pick a category, choose items, set amounts and post (up to 5 items) · `/request leaderboard` · top helpers this week",
       "`/suggest` · send an idea to the suggestion box",
     ],
   },
