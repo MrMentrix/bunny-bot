@@ -212,7 +212,7 @@ async function handleDerbyReactionChange(reaction, user) {
 }
 
 // Cards and panels posted before the rename still carry the old "supplies:" prefix.
-const LEGACY_PREFIXES = { supplies: "request" };
+const LEGACY_PREFIXES = { supplies: "request", derbycheck: "questions" };
 const commandNameOf = (customId) => {
   const [prefix] = customId.split(":");
   return LEGACY_PREFIXES[prefix] ?? prefix;

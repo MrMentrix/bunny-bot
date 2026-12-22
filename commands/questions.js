@@ -1,11 +1,11 @@
-// /derbycheck (staff): runs the "Before the derby starts" quiz in a ticket. Only the ticket owner can answer; every answer stays visible in the ticket.
+// /questions (staff): runs the "Before the derby starts" quiz in a ticket. Only the ticket owner can answer; every answer stays visible in the ticket.
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
 import { PANEL_COLOR } from "../config/theme.js";
 import { getTicket } from "../utils/ticketStore.js";
 import { LETTERS, QUESTIONS, RULES_CHANNEL_ID, decodeOrder, encodeOrder, judge, nextStep, shuffledOrder } from "../utils/derbyCheckQuiz.js";
 
 export const data = new SlashCommandBuilder()
-  .setName("derbycheck")
+  .setName("questions")
   .setDescription("Start the derby start check quiz for the member of this ticket (staff)")
   .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
   .setDMPermission(false);
@@ -27,7 +27,7 @@ function questionMessage(guild, q) {
     .setDescription(`**${QUESTIONS[q].text}**\n\n${body}`);
   const row = new ActionRowBuilder().addComponents(
     order.map((_, i) =>
-      new ButtonBuilder().setCustomId(`derbycheck:a:${q}:${encodeOrder(order)}:${i}`).setLabel(LETTERS[i]).setStyle(ButtonStyle.Primary)
+      new ButtonBuilder().setCustomId(`questions:a:${q}:${encodeOrder(order)}:${i}`).setLabel(LETTERS[i]).setStyle(ButtonStyle.Primary)
     )
   );
   return { embeds: [embed], components: [row], allowedMentions: NO_MENTIONS };

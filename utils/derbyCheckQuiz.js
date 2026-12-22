@@ -1,4 +1,4 @@
-// Pure logic for the /derbycheck quiz (no Discord calls, so it can be tested on its own).
+// Pure logic for the /questions quiz (no Discord calls, so it can be tested on its own).
 export const RULES_CHANNEL_ID = "1544218002000580648";
 
 // `correct` is the index of the right option in `options`; {taskLog} is replaced by the task log channel mention.
