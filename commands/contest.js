@@ -14,7 +14,6 @@ import {
   LabelBuilder,
   FileUploadBuilder,
 } from "discord.js";
-import { PANEL_COLOR } from "../config/theme.js";
 import {
   loadContest, saveContest, openContest, addEntry, approvedList, setEntryStatus, statusOfEntry, startVoting, castVote, closeVoting, statusOf, imageDir, imagePath,
 } from "../utils/contestStore.js";
@@ -63,7 +62,8 @@ const fileOf = (entry) => ({ attachment: imagePath(entry.file), name: entry.file
 // Public files get a neutral name so nothing about the owner can leak through the attachment URL.
 const publicFileOf = (entry) => ({ attachment: imagePath(entry.file), name: `entry-${entry.no}${path.extname(entry.file)}` });
 
-const STATUS_COLOR = { pending: PANEL_COLOR, approved: 0x57f287, rejected: 0xed4245 };
+const CONTEST_RED = 0xc8102e; // festive red
+const STATUS_COLOR = { pending: CONTEST_RED, approved: 0x57f287, rejected: 0xed4245 };
 const STATUS_LABEL = { pending: "Waiting for review", approved: "Approved", rejected: "Rejected" };
 
 // Private staff review card (log channel). Mentions the member, so it must never go to a public channel.
@@ -86,7 +86,7 @@ export function reviewCard(entry, { replaced = false, image } = {}) {
 
 // Public voting card: only "Entry #N", the picture and the Vote button. No owner, no caption.
 export function publicCard(entry) {
-  const embed = new EmbedBuilder().setColor(PANEL_COLOR).setTitle(`Entry #${entry.no}`).setImage(`attachment://entry-${entry.no}${path.extname(entry.file)}`);
+  const embed = new EmbedBuilder().setColor(CONTEST_RED).setTitle(`Entry #${entry.no}`).setImage(`attachment://entry-${entry.no}${path.extname(entry.file)}`);
   const row = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`contest:vote:${entry.no}`).setLabel("Vote").setEmoji("🗳️").setStyle(ButtonStyle.Success));
   return { embeds: [embed], files: [publicFileOf(entry)], components: [row] };
 }
@@ -167,7 +167,7 @@ export function replaceModal(no) {
 export const announcement = () => ({
   embeds: [
     new EmbedBuilder()
-      .setColor(PANEL_COLOR)
+      .setColor(CONTEST_RED)
       .setTitle("🎄 Festive Farm Contest")
       .setDescription(
         [
@@ -223,7 +223,7 @@ export async function execute(interaction) {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     saveContest(state);
     await send(interaction.guild, interaction.channel, {
-      embeds: [new EmbedBuilder().setColor(PANEL_COLOR).setTitle("🗳️ Voting is open!").setDescription("Press **Vote** under your favourite. One vote per member (you can change it until voting closes). You can't vote for your own entry. Votes are anonymous and counts stay hidden until the end.")],
+      embeds: [new EmbedBuilder().setColor(CONTEST_RED).setTitle("🗳️ Voting is open!").setDescription("Press **Vote** under your favourite. One vote per member (you can change it until voting closes). You can't vote for your own entry. Votes are anonymous and counts stay hidden until the end.")],
     });
     for (const entry of approvedList(state)) {
       const msg = await send(interaction.guild, interaction.channel, publicCard(entry));
@@ -248,7 +248,7 @@ export async function execute(interaction) {
     } catch {}
     const medals = ["🥇", "🥈", "🥉"];
     const lines = top.map((r) => `${medals[r.rank - 1]} **Entry #${r.no}** by <@${r.userId}> · ${r.votes} vote${r.votes === 1 ? "" : "s"}`);
-    const embed = new EmbedBuilder().setColor(PANEL_COLOR).setTitle("🏆 Festive Farm Contest: the winner!");
+    const embed = new EmbedBuilder().setColor(CONTEST_RED).setTitle("🏆 Festive Farm Contest: the winner!");
     let content;
     const payload = { embeds: [embed], allowedMentions: NO_PINGS };
     if (!winners.length) {
