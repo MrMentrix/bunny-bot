@@ -16,7 +16,7 @@ import {
 import { fileURLToPath } from "node:url";
 import { TICKET_TYPES } from "../config/ticketTypes.js";
 import { BRAND_COLOR, PANEL_COLOR } from "../config/theme.js";
-import { AUTO_MESSAGE_TYPES, buildAutoMessagePayload } from "../config/autoMessageDefaults.js";
+import { AUTO_MESSAGE_TYPES, APPLICATION_FORMS, buildAutoMessagePayloads } from "../config/autoMessageDefaults.js";
 import { getGuildConfig, setGuildValue } from "../utils/configStore.js";
 import { getAutoMessage } from "../utils/autoMessageStore.js";
 import { createTicket, getTicket, deleteTicket, nextTicketNumber } from "../utils/ticketStore.js";
@@ -442,12 +442,12 @@ async function handleCreate(interaction, typeKey, answers) {
   });
 
   if (ticketType.autoMessageKey) {
-    await ticketChannel.send(
-      buildAutoMessagePayload(
-        ticketType.autoMessageKey,
-        getAutoMessage(interaction.guildId, ticketType.autoMessageKey)
-      )
-    );
+    for (const payload of buildAutoMessagePayloads(
+      ticketType.autoMessageKey,
+      getAutoMessage(interaction.guildId, ticketType.autoMessageKey)
+    )) {
+      await ticketChannel.send(payload);
+    }
   }
 
   await interaction.editReply({ content: `Your ticket has been created: ${ticketChannel}` });
@@ -528,8 +528,50 @@ async function handleClose(interaction) {
   await interaction.channel.delete().catch(() => null);
 }
 
+export function buildFormModal(formKey) {
+  const form = APPLICATION_FORMS[formKey];
+  const modal = new ModalBuilder().setCustomId(`ticket:answers:${formKey}`).setTitle(form.title.replace(" answers", " questions"));
+  for (const f of form.fields) {
+    const input = new TextInputBuilder()
+      .setCustomId(f.id)
+      .setLabel(f.label)
+      .setStyle(f.paragraph ? TextInputStyle.Paragraph : TextInputStyle.Short)
+      .setRequired(!f.optional)
+      .setMaxLength(f.paragraph ? 1000 : 200);
+    modal.addComponents(new ActionRowBuilder().addComponents(input));
+  }
+  return modal;
+}
+
+export function buildAnswersEmbed(formKey, member, fields) {
+  const form = APPLICATION_FORMS[formKey];
+  const embed = new EmbedBuilder()
+    .setTitle(form.title)
+    .setColor(PANEL_COLOR)
+    .setAuthor({ name: member.displayName ?? member.user?.username, iconURL: member.displayAvatarURL() })
+    .setTimestamp();
+  for (const f of form.fields) {
+    const value = fields.getTextInputValue(f.id).trim();
+    if (value) embed.addFields({ name: f.question, value: value.slice(0, 1024) });
+  }
+  return embed;
+}
+
+async function isTicketOwner(interaction) {
+  const ticket = getTicket(interaction.channelId);
+  if (ticket?.creatorId === interaction.user.id) return true;
+  await interaction.reply({ content: "These questions are for the ticket owner.", flags: MessageFlags.Ephemeral });
+  return false;
+}
+
 export async function handleButton(interaction) {
   const [, action, typeKey] = interaction.customId.split(":");
+
+  if (action === "answer") {
+    if (!APPLICATION_FORMS[typeKey] || !(await isTicketOwner(interaction))) return;
+    await interaction.showModal(buildFormModal(typeKey));
+    return;
+  }
 
   if (action === "create") {
     const ticketType = TICKET_TYPES[typeKey];
@@ -551,6 +593,17 @@ export async function handleButton(interaction) {
 
 export async function handleModalSubmit(interaction) {
   const [, action, typeKey] = interaction.customId.split(":");
+
+  if (action === "answers") {
+    if (!APPLICATION_FORMS[typeKey] || !(await isTicketOwner(interaction))) return;
+    await interaction.channel.send({
+      embeds: [buildAnswersEmbed(typeKey, interaction.member, interaction.fields)],
+      allowedMentions: { parse: [] },
+    });
+    await interaction.reply({ content: "Thanks, your answers are posted.", flags: MessageFlags.Ephemeral });
+    return;
+  }
+
   if (action !== "modal") return;
 
   const answers = ANSWER_EXTRACTORS[typeKey](interaction.fields);

@@ -23,19 +23,23 @@ export const AUTO_MESSAGE_TYPES = {
       },
       {
         title: "Fishing (Level 27+)",
+        form: "fishing",
         description: "- What level is your fishing?\n- How many fishing spots do you have available?",
       },
       {
         title: "Town (Level 34+)",
+        form: "town",
         description: "- What is your current Town reputation level?",
       },
       {
         title: "Stacking",
+        form: "stacking",
         description:
           "- Are you familiar with stacking for derby tasks?\n- If yes, please briefly explain how you would prepare and use a stack during the derby.",
       },
       {
         title: "Derby experience",
+        form: "derby",
         description:
           "- How long does it usually take you to complete all of your derby tasks?\n- Are you comfortable completing only 320-point tasks?\n- Are you comfortable following our 14-hour delayed start?",
       },
@@ -62,19 +66,64 @@ export const AUTO_MESSAGE_TYPES = {
   },
 };
 
+// Answer forms of the application ticket (modal fields; label max 45 chars).
+export const APPLICATION_FORMS = {
+  fishing: {
+    title: "Fishing answers",
+    fields: [
+      { id: "level", label: "Fishing level", question: "What level is your fishing?" },
+      { id: "spots", label: "Fishing spots available", question: "How many fishing spots do you have available?" },
+    ],
+  },
+  town: {
+    title: "Town answers",
+    fields: [{ id: "rep", label: "Town reputation level", question: "What is your current Town reputation level?" }],
+  },
+  stacking: {
+    title: "Stacking answers",
+    fields: [
+      { id: "familiar", label: "Familiar with stacking? (yes/no)", question: "Are you familiar with stacking for derby tasks?" },
+      {
+        id: "plan",
+        label: "How would you prepare and use a stack?",
+        question: "How would you prepare and use a stack during the derby?",
+        paragraph: true,
+        optional: true,
+      },
+    ],
+  },
+  derby: {
+    title: "Derby experience answers",
+    fields: [
+      { id: "time", label: "Time to finish all derby tasks", question: "How long does it usually take you to complete all of your derby tasks?" },
+      { id: "points", label: "Comfortable with 320-point tasks only?", question: "Are you comfortable completing only 320-point tasks?" },
+      { id: "delay", label: "Comfortable with the 14-hour delayed start?", question: "Are you comfortable following our 14-hour delayed start?" },
+    ],
+  },
+};
+
 for (const type of Object.values(AUTO_MESSAGE_TYPES)) {
   if (type.embeds && type.default === undefined) {
     type.default = type.embeds.map((e) => [e.title && `**${e.title}**`, e.description].filter(Boolean).join("\n")).join("\n\n");
   }
 }
 
-// Build the message payload for a ticket auto message: a staff override is plain text,
-// otherwise embeds (if the type defines them) or the plain default.
-export function buildAutoMessagePayload(key, override) {
-  if (override != null) return { content: override };
+// Messages for a ticket auto message: a staff override is one plain-text message,
+// otherwise one message per embed (with an "Answer" button if the embed has a form) or the plain default.
+export function buildAutoMessagePayloads(key, override) {
+  if (override != null) return [{ content: override }];
   const type = AUTO_MESSAGE_TYPES[key];
-  if (type.embeds) {
-    return { embeds: type.embeds.map((e) => ({ ...e, color: PANEL_COLOR })) };
-  }
-  return { content: type.default };
+  if (!type.embeds) return [{ content: type.default }];
+  return type.embeds.map(({ form, ...embed }) => {
+    const payload = { embeds: [{ ...embed, color: PANEL_COLOR }] };
+    if (form) {
+      payload.components = [
+        {
+          type: 1,
+          components: [{ type: 2, style: 2, label: "Answer", custom_id: `ticket:answer:${form}` }],
+        },
+      ];
+    }
+    return payload;
+  });
 }
