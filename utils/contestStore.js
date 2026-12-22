@@ -1,0 +1,87 @@
+// Festive Farm Contest: state and pure logic (phases idle -> entries -> voting -> closed). Data: data/contest.json + data/contest/ (pictures).
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const dataDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data");
+export const imageDir = path.join(dataDir, "contest");
+const filePath = path.join(dataDir, "contest.json");
+
+export const emptyContest = () => ({ phase: "idle", entryChannelId: null, logChannelId: null, voteChannelId: null, nextNo: 1, entries: {}, votes: {} });
+
+export function loadContest() {
+  try {
+    return { ...emptyContest(), ...JSON.parse(fs.readFileSync(filePath, "utf8")) };
+  } catch {
+    return emptyContest();
+  }
+}
+
+export function saveContest(state) {
+  fs.mkdirSync(dataDir, { recursive: true });
+  fs.writeFileSync(filePath, JSON.stringify(state, null, 1));
+}
+
+export const imagePath = (file) => path.join(imageDir, file);
+
+// Starts a new contest. A running one (entries/voting) needs force.
+export function openContest(state, { entryChannelId, logChannelId, force = false }) {
+  if ((state.phase === "entries" || state.phase === "voting") && !force) return { error: `A contest is already in progress (phase: ${state.phase}). Use force:true to start a new one.` };
+  return { state: { ...emptyContest(), phase: "entries", entryChannelId, logChannelId } };
+}
+
+// Adds or replaces the member's entry (the number stays on replace). Returns { entry, previous }.
+export function addEntry(state, { userId, file, caption, at = Date.now() }) {
+  if (state.phase !== "entries") return { error: "Entries are not open right now." };
+  const existing = Object.values(state.entries).find((e) => e.userId === userId);
+  const no = existing?.no ?? state.nextNo++;
+  const entry = { no, userId, file, caption: caption || "", at, logMsgId: null };
+  state.entries[no] = entry;
+  return { entry, previous: existing ?? null };
+}
+
+export const entryList = (state) => Object.values(state.entries).sort((a, b) => a.no - b.no);
+
+export function startVoting(state, voteChannelId) {
+  if (state.phase !== "entries") return { error: "Voting can only start from the entries phase." };
+  if (!entryList(state).length) return { error: "There are no entries yet." };
+  state.phase = "voting";
+  state.voteChannelId = voteChannelId;
+  return {};
+}
+
+// One vote per member; voting again moves it. Own entry is blocked.
+export function castVote(state, userId, no) {
+  if (state.phase !== "voting") return { error: "Voting is not open." };
+  const entry = state.entries[no];
+  if (!entry) return { error: "That entry does not exist." };
+  if (entry.userId === userId) return { error: "You can't vote for your own entry." };
+  const moved = state.votes[userId] !== undefined && state.votes[userId] !== no;
+  state.votes[userId] = no;
+  return { moved };
+}
+
+// Entries sorted by votes (ties keep the same rank). Winners = all entries with the top count (if > 0).
+export function tally(state) {
+  const counts = {};
+  for (const no of Object.values(state.votes)) counts[no] = (counts[no] ?? 0) + 1;
+  const rows = entryList(state).map((e) => ({ ...e, votes: counts[e.no] ?? 0 })).sort((a, b) => b.votes - a.votes || a.no - b.no);
+  let rank = 0;
+  let last = null;
+  rows.forEach((row, i) => {
+    if (row.votes !== last) rank = i + 1;
+    row.rank = rank;
+    last = row.votes;
+  });
+  const winners = rows.length && rows[0].votes > 0 ? rows.filter((r) => r.votes === rows[0].votes) : [];
+  return { rows, winners, top: rows.filter((r) => r.rank <= 3 && r.votes > 0) };
+}
+
+export function closeVoting(state) {
+  if (state.phase !== "voting") return { error: "There is no voting to close." };
+  const result = tally(state);
+  state.phase = "closed";
+  return { result };
+}
+
+export const statusOf = (state) => ({ phase: state.phase, entries: Object.keys(state.entries).length, votes: Object.keys(state.votes).length });

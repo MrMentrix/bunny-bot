@@ -83,6 +83,15 @@ export const SECTIONS = [
     lines: ["`/hoodtag` · post a neighbourhood tag when you accept an applicant (CreamBunnies unless you pick another)"],
   },
   {
+    title: "🎄 Festive Farm Contest (staff)",
+    lines: [
+      "`/contest open [log_channel] [force]` · in the entry channel: announcement + entries open (owner log of who sent what goes to the log channel)",
+      "`/contest vote` · in the voting channel: posts all entries anonymously with Vote buttons",
+      "`/contest close` · ends voting and reveals the winner and top 3 (counts stay hidden until then); `/contest status` · phase, entries, voters",
+      "Members use `/contest enter picture [caption]`; one entry each, one secret vote each (not for their own entry).",
+    ],
+  },
+  {
     title: "🎓 Bunny Academy (staff)",
     lines: ["`/academy add` · post a tip (title, text, picture, topic) as the Teacher webhook"],
   },
