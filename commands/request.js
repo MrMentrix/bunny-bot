@@ -377,7 +377,7 @@ export function movePanel(client, onlyIfMissing = false, target = null) {
     const oldChannel = await client.channels.fetch(savedState().channelId ?? CHANNEL_ID).catch(() => channel);
     const old = oldId ? await oldChannel.messages.fetch(oldId).catch(() => null) : null;
     if (onlyIfMissing && old) return;
-    const { hook, message: panel } = await sendAsTom(channel, buildPanel());
+    const { hook, message: panel } = await sendAsTom(channel, { ...buildPanel(), flags: MessageFlags.SuppressNotifications });
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
     fs.writeFileSync(filePath, JSON.stringify({ panelId: panel.id, channelId: channel.id }));
     if (old) await deleteAny(oldChannel, old).catch(() => null);

@@ -110,7 +110,9 @@ async function setupChat(guild, spec) {
   }
   fs.mkdirSync(dataDir, { recursive: true });
   writeChat({ channelId: chat.id });
-  await refreshPanel(chat);
+  // After a restart the panel is only posted if it is gone: every new post would notify people.
+  const panelId = read().chat?.panelId;
+  if (!panelId || !(await chat.messages.fetch(panelId).catch(() => null))) await refreshPanel(chat);
 }
 
 // Sticky panel: always the last message. Deletes the old one (failure is ignored) and posts a fresh one at the bottom.
@@ -124,6 +126,7 @@ const panelPayload = () => ({
   ],
   components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("request:demoask").setLabel("Request items").setEmoji("🧺").setStyle(ButtonStyle.Secondary))],
   allowedMentions: NO_PINGS,
+  flags: MessageFlags.SuppressNotifications,
 });
 let panelQueue = Promise.resolve();
 export function refreshPanel(chat) {
