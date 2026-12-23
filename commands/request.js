@@ -25,7 +25,7 @@ import { CATEGORIES, MENUS, categoryOfItem } from "../utils/requestCategories.js
 import { creditRequest, getRequest, leaderboard, recordRequest, weekKey } from "../utils/supplyDonations.js";
 import { deleteAny, editAny, sendAsTom } from "../utils/tomWebhook.js";
 import { leaderboardLines } from "../utils/supplyScheduler.js";
-import { demoForumId, handleDemoButton, handleDemoSelect, postDemoRequest } from "../utils/requestDemo.js"; // private demo
+import { demoChatId, demoForumId, demoStyleOf, handleDemoButton, handleDemoSelect, postDemoRequest } from "../utils/requestDemo.js"; // private demo
 
 const CHANNEL_ID = "1544577571511996416"; // request-help
 const filePath = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data", "supplies.json");
@@ -36,7 +36,12 @@ const NO_PINGS = { parse: [] };
 export const data = new SlashCommandBuilder().setName("request").setDescription("Ask your neighbours for items");
 data.addSubcommand((sub) => sub.setName("new").setDescription("Pick the items you need and post a request"));
 data.addSubcommand((sub) => sub.setName("panel").setDescription("Staff: post the request panel as Tom here and remove the old one"));
-data.addSubcommand((sub) => sub.setName("demo").setDescription("Staff: private demo, requests as forum threads"));
+data.addSubcommand((sub) =>
+  sub
+    .setName("demo")
+    .setDescription("Staff: private demo, requests as threads")
+    .addStringOption((o) => o.setName("style").setDescription("Demo style (default: chat)").addChoices({ name: "forum", value: "forum" }, { name: "chat", value: "chat" }))
+);
 data.addSubcommand((sub) => sub.setName("leaderboard").setDescription("Top helpers of this week"));
 
 const button = (customId, label, emoji, style = ButtonStyle.Secondary) =>
@@ -292,7 +297,7 @@ async function pickerView(basket) {
 
 export async function openPicker(interaction, demo = false) {
   const basket = getBasket(interaction.user.id, true);
-  basket.demo = demo; // demo: "Post request" makes a forum thread in the private demo forum
+  basket.demo = demoStyleOf(demo); // demo: "forum" or "chat": "Post request" goes to the private demo (null = real request)
   basket.mode = "cat";
   const view = await pickerView(basket);
   delete view.attachments;
@@ -394,8 +399,9 @@ export async function execute(interaction) {
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageMessages)) {
       return interaction.reply({ content: "Only staff can use the demo.", flags: MessageFlags.Ephemeral });
     }
-    if (!demoForumId()) return interaction.reply({ content: "The demo forum is not set up yet.", flags: MessageFlags.Ephemeral });
-    return openPicker(interaction, true);
+    const style = interaction.options.getString("style") ?? "chat";
+    if (!(style === "chat" ? demoChatId() : demoForumId())) return interaction.reply({ content: `The ${style} demo is not set up yet.`, flags: MessageFlags.Ephemeral });
+    return openPicker(interaction, style);
   }
   if (sub === "leaderboard") {
     const rows = leaderboard(weekKey());
@@ -491,7 +497,7 @@ const canClose = (interaction, requesterId) =>
 export async function handleButton(interaction) {
   const [, action, requesterId] = interaction.customId.split(":");
   if (action === "ask") return openPicker(interaction);
-  if (action === "demoask") return openPicker(interaction, true);
+  if (action === "demoask") return openPicker(interaction, interaction.channelId === demoChatId() ? "chat" : "forum");
   if (action.startsWith("demo")) return handleDemoButton(interaction);
   const flags = MessageFlags.Ephemeral;
   if (["note", "search", "clear", "post", "undo", "back", "q", "qother", "addtag", "browse", "bprev", "bnext", "rmitem", "rmchange", "rmdel"].includes(action)) return handlePickerButton(interaction, action);
@@ -603,7 +609,7 @@ async function handlePickerButton(interaction, action) {
         card.files = [new AttachmentBuilder(strip, { name: "items.png" })];
         card.embeds[0].setImage("attachment://items.png");
       }
-      const thread = await postDemoRequest(interaction.client, interaction.user.id, items, card);
+      const thread = await postDemoRequest(interaction.client, interaction.user.id, items, card, basket.demo);
       baskets.delete(interaction.user.id);
       return interaction.editReply({ content: `Demo post created: ${thread.url}`, embeds: [], components: [], files: [], attachments: [], allowedMentions: NO_PINGS });
     }
