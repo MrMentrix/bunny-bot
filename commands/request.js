@@ -19,7 +19,7 @@ import {
 } from "discord.js";
 import { PANEL_COLOR } from "../config/theme.js";
 import { renderStrip } from "../utils/itemCatalog.js";
-import { CATEGORIES } from "../utils/requestCategories.js";
+import { CATEGORIES, MAX_OPTIONS } from "../utils/requestCategories.js";
 import { creditRequest, getRequest, leaderboard, recordRequest, weekKey } from "../utils/supplyDonations.js";
 import { leaderboardLines } from "../utils/supplyScheduler.js";
 
@@ -113,14 +113,19 @@ export function buildPicker(basket) {
       embed.setFooter({ text: `Your basket is full (${MAX_ITEMS} items). Remove some or post the request.` });
     }
   } else {
-    rows.push(
-      new ActionRowBuilder().addComponents(
-        new StringSelectMenuBuilder()
-          .setCustomId("request:cat")
-          .setPlaceholder("Choose a category")
-          .addOptions(CATEGORIES.map((c) => ({ label: c.label.slice(0, 100), value: String(c.id), description: `${c.items.length} items` })))
-      )
-    );
+    // Discord allows 25 options per menu, so the categories are spread over several menus.
+    const strip = (label) => label.replace(/ \(\d+\/\d+\)$/, "");
+    for (let m = 0; m * MAX_OPTIONS < CATEGORIES.length; m++) {
+      const part = CATEGORIES.slice(m * MAX_OPTIONS, (m + 1) * MAX_OPTIONS);
+      rows.push(
+        new ActionRowBuilder().addComponents(
+          new StringSelectMenuBuilder()
+            .setCustomId(`request:cat:${m}`)
+            .setPlaceholder(`Choose a category (${strip(part[0].label)} to ${strip(part.at(-1).label)})`.slice(0, 150))
+            .addOptions(part.map((c) => ({ label: c.label.slice(0, 100), value: String(c.id), description: `${c.items.length} items` })))
+        )
+      );
+    }
   }
   const empty = !items.length;
   rows.push(
@@ -201,7 +206,7 @@ export function buildCard(userId, note, items) {
   return { embeds: [embed], components: [row], allowedMentions: NO_PINGS, total: items.reduce((a, i) => a + i.amount, 0) };
 }
 
-async function postCard(client, userId, note, items) {
+export async function postCard(client, userId, note, items) {
   const { total, ...card } = buildCard(userId, note, items);
   const strip = await renderStrip(items);
   if (strip) {
@@ -268,8 +273,18 @@ export async function handleModalSubmit(interaction) {
   return openPicker(interaction);
 }
 
-const helpersOf = (description) => {
-  const line = description.split("\n").find((l) => l.startsWith("**Helping:**")) ?? "";
+// The helper line of a card: "**Offers:**" now, "**Helping:**" on older cards.
+export const isHelperLine = (line) => line.startsWith("**Offers:**") || line.startsWith("**Helping:**");
+
+// After an edit Discord would show the card's picture as a separate attachment unless the embed points at it again.
+export function keepImage(embed, message) {
+  const file = message?.attachments?.first?.();
+  if (file) embed.setImage(`attachment://${file.name}`);
+  return embed;
+}
+
+export const helpersOf = (description) => {
+  const line = description.split("\n").find(isHelperLine) ?? "";
   return [...line.matchAll(/<@(\d+)>/g)].map((m) => m[1]);
 };
 
@@ -290,16 +305,16 @@ export async function handleButton(interaction) {
   if (action === "ask") return openPicker(interaction);
   const flags = MessageFlags.Ephemeral;
   if (["more", "amounts", "note", "clear", "post"].includes(action)) return handlePickerButton(interaction, action);
-  const embed = EmbedBuilder.from(interaction.message.embeds[0]);
+  const embed = keepImage(EmbedBuilder.from(interaction.message.embeds[0]), interaction.message);
   const lines = embed.data.description.split("\n");
-  const helperLine = lines.findIndex((line) => line.startsWith("**Helping:**"));
+  const helperLine = lines.findIndex(isHelperLine);
 
   if (action === "help") {
     if (interaction.user.id === requesterId) return interaction.reply({ content: "That's your own request 😄", flags });
     const mention = `<@${interaction.user.id}>`;
     if (helperLine >= 0 && lines[helperLine].includes(mention)) return interaction.reply({ content: "You're already on it.", flags });
     if (helperLine >= 0) lines[helperLine] += `, ${mention}`;
-    else lines.push(`**Helping:** ${mention}`);
+    else lines.push(`**Offers:** ${mention}`);
     await interaction.update({ embeds: [embed.setDescription(lines.join("\n").slice(0, 4096))], allowedMentions: NO_PINGS });
     await interaction.message.reply({
       content: `<@${requesterId}> ${mention} can help you out 🙋`,
@@ -397,7 +412,7 @@ async function finish(interaction, messageId, requesterId, helpers) {
   if (!message) return interaction.update({ content: "I can't find that request card any more.", components: [] });
   const credited = creditRequest(messageId, requesterId, totalOf(message, requesterId), helpers);
   if (!credited) return interaction.update({ content: "This one is already done.", components: [] });
-  const embed = EmbedBuilder.from(message.embeds[0]).setTitle("✅ Sorted").setColor(DONE_COLOR);
+  const embed = keepImage(EmbedBuilder.from(message.embeds[0]), message).setTitle("✅ Completed").setColor(DONE_COLOR);
   if (helpers.length) {
     embed.setDescription(`${embed.data.description}\n**Thanks to:** ${helpers.map((id) => `<@${id}>`).join(", ")}`.slice(0, 4096));
   }

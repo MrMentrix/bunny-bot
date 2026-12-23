@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { itemKey } from "./derbyNames.js";
+import { GROUPS } from "./requestGroups.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "assets", "manifest.json"), "utf8"));
@@ -21,6 +22,7 @@ const EXTRAS = [
 ];
 const derbyKeys = new Set(JSON.parse(fs.readFileSync(path.join(root, "assets", "derby-items.json"), "utf8")).map((i) => itemKey(i.name)));
 for (const name of EXTRAS) derbyKeys.add(itemKey(name));
+for (const [, names] of GROUPS) for (const name of names.split("|")) derbyKeys.add(itemKey(name));
 
 export const ITEMS = manifest
   .filter((m) => derbyKeys.has(itemKey(m.name)))
