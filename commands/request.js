@@ -20,7 +20,7 @@ import {
 import { TOM_BROWN } from "../config/requestText.js";
 import { PANEL_COLOR } from "../config/theme.js";
 import { getTags, parseTags, saveTags } from "../utils/farmTags.js";
-import { findItem, findMatches, renderStrip } from "../utils/itemCatalog.js";
+import { ITEMS, findClosest, findItem, findMatches, renderStrip } from "../utils/itemCatalog.js";
 import { CATEGORIES, MENUS, categoryOfItem } from "../utils/requestCategories.js";
 import { creditRequest, getRequest, leaderboard, recordRequest, weekKey } from "../utils/supplyDonations.js";
 import { deleteAny, editAny, sendAsTom } from "../utils/tomWebhook.js";
@@ -43,7 +43,7 @@ const button = (customId, label, emoji, style = ButtonStyle.Secondary) =>
 export function buildPanel() {
   const embed = new EmbedBuilder()
     .setTitle("Need A Helping Paw? 🧺")
-    .setDescription("Tap below, pick the items and amounts you need, and your neighbours will hop in to help 🩷")
+    .setDescription("Tap below, pick the items and amounts you need, and your neighbours will hop in to help 🤎")
     .setColor(TOM_BROWN);
   return { embeds: [embed], components: [new ActionRowBuilder().addComponents(button("request:ask", "Request items", "🧺"))] };
 }
@@ -53,14 +53,14 @@ export const MAX_ITEMS = 5;
 export const MAX_AMOUNT = 999;
 const MAX_OPTIONS = 25;
 const TTL_MS = 30 * 60 * 1000;
-const baskets = new Map(); // userId -> { items: Map(name -> amount), history, note, catId, mode (cat|items|search|qty), from, query, pending, expires }
+const baskets = new Map(); // userId -> { items: Map(name -> amount), history, note, catId, mode (cat|items|search|browse|remove|edit|qty), from, query, pending, browsePage, editing, expires }
 
 export function getBasket(userId, create = false) {
   const now = Date.now();
   for (const [id, b] of baskets) if (b.expires < now) baskets.delete(id);
   let basket = baskets.get(userId);
   if (!basket && create) {
-    basket = { userId, items: new Map(), history: [], note: "", catId: null, mode: "cat", from: "items", query: "", pending: null, expires: 0 };
+    basket = { userId, items: new Map(), history: [], note: "", catId: null, mode: "cat", from: "items", query: "", pending: null, browsePage: 0, editing: null, expires: 0 };
     baskets.set(userId, basket);
   }
   if (basket) basket.expires = now + TTL_MS;
@@ -76,14 +76,46 @@ export function addToBasket(basket, name, amount) {
   return true;
 }
 
-// Undoes the last add.
-export function undoLast(basket) {
-  const last = basket.history.pop();
-  if (!last) return false;
-  if (last.prev === undefined) basket.items.delete(last.name);
-  else basket.items.set(last.name, last.prev);
+// Sets the amount of a line that is already in the basket; false if the line does not exist.
+export function setAmount(basket, name, amount) {
+  if (!basket.items.has(name)) return false;
+  basket.items.set(name, Math.min(MAX_AMOUNT, amount));
   return true;
 }
+
+// Removes one line from the basket.
+export function removeLine(basket, name) {
+  return basket.items.delete(name);
+}
+
+// Flat alphabetical list of the whole catalogue as menu pages of at most 25, grouped three menus per screen,
+// each page labelled with the short range it covers (e.g. "A to Bu").
+export function buildBrowse(names = ITEMS.map((i) => i.name)) {
+  const sorted = [...names].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
+  const count = Math.max(1, Math.ceil(sorted.length / MAX_OPTIONS));
+  const size = Math.ceil(sorted.length / count);
+  const pages = Array.from({ length: count }, (_, p) => sorted.slice(p * size, (p + 1) * size)).filter((p) => p.length);
+  const low = (n) => n.toLowerCase();
+  const cut = (name, len) => {
+    const t = name.slice(0, len);
+    return t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
+  };
+  const labels = pages.map((page, i) => {
+    const first = page[0];
+    const last = page.at(-1);
+    let a = 1;
+    const before = pages[i - 1]?.at(-1);
+    while (before && a < first.length && low(first.slice(0, a)) === low(before.slice(0, a))) a++;
+    let b = 1;
+    const after = pages[i + 1]?.[0];
+    while (after && b < last.length && low(last.slice(0, b)) === low(after.slice(0, b))) b++;
+    return `${cut(first, a).trim()} to ${cut(last, b).trim()}`;
+  });
+  const screens = [];
+  for (let i = 0; i < pages.length; i += 3) screens.push(pages.slice(i, i + 3).map((items, k) => ({ items, label: labels[i + k] })));
+  return screens;
+}
+export const BROWSE = buildBrowse();
 
 export function parseAmount(text) {
   const t = String(text ?? "").trim();
@@ -122,14 +154,17 @@ export function buildPicker(basket) {
       new ActionRowBuilder().addComponents(button("request:back", "Back", "⬅️"))
     );
   } else if (basket.mode === "search") {
-    const all = findMatches(basket.query);
+    let all = findMatches(basket.query);
+    const guess = !all.length;
+    if (guess) all = findClosest(basket.query, MAX_OPTIONS);
     const shown = all.slice(0, MAX_OPTIONS).map((i) => i.name).sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
     embed.setTitle(`🔎 Search results for '${basket.query}'`.slice(0, 256));
     if (!shown.length) {
-      embed.setDescription(`${basketText}${note}\n\nNo items found. Try another spelling or fewer letters.`);
+      embed.setDescription(`${basketText}${note}\n\nNo items found. Try fewer letters, or use All items A-Z.`);
       rows.push(new ActionRowBuilder().addComponents(button("request:search", "Search again", "🔎"), button("request:back", "Back", "⬅️")));
     } else {
-      embed.setDescription(`${basketText}${note}\n\n${all.length > MAX_OPTIONS ? `Showing the first ${MAX_OPTIONS}, type more letters to narrow it down.` : `${all.length} item${all.length === 1 ? "" : "s"} found. Choose one.`}`);
+      const intro = guess ? "No exact match, did you mean:" : all.length > MAX_OPTIONS ? `Showing the first ${MAX_OPTIONS}, type more letters to narrow it down.` : `${all.length} item${all.length === 1 ? "" : "s"} found. Choose one.`;
+      embed.setDescription(`${basketText}${note}\n\n${intro}`);
       rows.push(
         new ActionRowBuilder().addComponents(
           new StringSelectMenuBuilder()
@@ -140,6 +175,50 @@ export function buildPicker(basket) {
         new ActionRowBuilder().addComponents(button("request:search", "Search again", "🔎"), button("request:back", "Back", "⬅️"))
       );
     }
+  } else if (basket.mode === "browse") {
+    const page = Math.min(Math.max(0, basket.browsePage), BROWSE.length - 1);
+    const screen = BROWSE[page];
+    embed.setTitle("🔤 All items A-Z");
+    embed.setDescription(`${basketText}${note}\n\nPick an item from the alphabetical lists. Screen ${page + 1} of ${BROWSE.length}.`);
+    screen.forEach((menu, k) => {
+      rows.push(
+        new ActionRowBuilder().addComponents(
+          new StringSelectMenuBuilder()
+            .setCustomId(`request:all:${k}`)
+            .setPlaceholder(`Items ${menu.label}`)
+            .addOptions(menu.items.map((name) => ({ label: name.slice(0, 100), value: name, description: basket.items.has(name) ? `In your request: ${basket.items.get(name)}x` : undefined })))
+        )
+      );
+    });
+    rows.push(
+      new ActionRowBuilder().addComponents(
+        button("request:bprev", "Previous", "◀️").setDisabled(page === 0),
+        button("request:bnext", "Next", "▶️").setDisabled(page >= BROWSE.length - 1),
+        button("request:back", "Back", "⬅️")
+      )
+    );
+  } else if (basket.mode === "remove") {
+    embed.setTitle("🗑️ Remove item");
+    embed.setDescription(`${basketText}${note}\n\nChoose the line you want to change or remove.`);
+    rows.push(
+      new ActionRowBuilder().addComponents(
+        new StringSelectMenuBuilder()
+          .setCustomId("request:rmpick")
+          .setPlaceholder("Choose a line")
+          .addOptions(items.map((i) => ({ label: `${i.amount}x ${i.name}`.slice(0, 100), value: i.name })))
+      ),
+      new ActionRowBuilder().addComponents(button("request:back", "Back", "⬅️"))
+    );
+  } else if (basket.mode === "edit" && basket.editing && basket.items.has(basket.editing)) {
+    embed.setTitle("✏️ Change or remove");
+    embed.setDescription(`**${basket.items.get(basket.editing)}x** ${basket.editing}\n\nChange the amount or take it out of your request.\n\n${basketText}${note}`);
+    rows.push(
+      new ActionRowBuilder().addComponents(
+        button("request:rmchange", "Change quantity", "✏️"),
+        button("request:rmdel", "Remove", "🗑️", ButtonStyle.Danger),
+        button("request:back", "Back", "⬅️")
+      )
+    );
   } else if (basket.mode === "items" && category) {
     embed.setDescription(`${basketText}${note}\n\nChoose one item from **${category.label}**.`);
     embed.setFooter({ text: full ? `You have ${MAX_ITEMS} different items. You can still add more of those, or post the request.` : `Up to ${MAX_ITEMS} different items per request.` });
@@ -173,20 +252,23 @@ export function buildPicker(basket) {
     rows.push(
       new ActionRowBuilder().addComponents(
         button("request:post", "Post request", "✅", ButtonStyle.Success).setDisabled(empty),
-        button("request:note", "Note", "📝"),
         button("request:search", "Search by name", "🔎"),
-        button("request:undo", "Remove last", "↩️").setDisabled(!basket.history.length),
-        button("request:clear", "Clear", "🗑️").setDisabled(empty && !basket.note)
+        button("request:browse", "All items A-Z", "🔤"),
+        button("request:note", "Note", "📝")
+      ),
+      new ActionRowBuilder().addComponents(
+        button("request:rmitem", "Remove item", "➖").setDisabled(empty),
+        button("request:clear", "Clear", "🗑️").setDisabled(empty && !basket.note),
+        ...(needTag ? [button("request:addtag", "Add my tag", "🏷️")] : [])
       )
     );
-    if (needTag) rows.push(new ActionRowBuilder().addComponents(button("request:addtag", "Add my tag", "🏷️")));
   }
   return { embeds: [embed], components: rows, files, allowedMentions: NO_PINGS };
 }
 
 async function pickerView(basket) {
   const view = buildPicker(basket);
-  if (basket.mode === "cat" || basket.mode === "items" || basket.mode === "search") {
+  if (["cat", "items", "search", "browse", "remove", "edit"].includes(basket.mode)) {
     const strip = basket.items.size ? await renderStrip(basketItems(basket)) : null;
     if (strip) {
       view.files = [new AttachmentBuilder(strip, { name: "basket.png" })];
@@ -213,13 +295,20 @@ export function buildQtyModal() {
   return new ModalBuilder().setCustomId("request:qtyform").setTitle("How many?").addComponents(new ActionRowBuilder().addComponents(input));
 }
 
+export function buildEditQtyModal(basket) {
+  const input = new TextInputBuilder().setCustomId("n").setLabel("How many?").setPlaceholder(`1 to ${MAX_AMOUNT}`).setStyle(TextInputStyle.Short).setMinLength(1).setMaxLength(3).setRequired(true);
+  const current = basket.editing && basket.items.get(basket.editing);
+  if (current) input.setValue(String(current));
+  return new ModalBuilder().setCustomId("request:editqtyform").setTitle("How many?").addComponents(new ActionRowBuilder().addComponents(input));
+}
+
 export function buildSearchModal() {
   const input = new TextInputBuilder().setCustomId("q").setLabel("Item name").setPlaceholder("bacon, cake, wheat...").setStyle(TextInputStyle.Short).setMinLength(1).setMaxLength(40).setRequired(true);
   return new ModalBuilder().setCustomId("request:searchform").setTitle("Search by name").addComponents(new ActionRowBuilder().addComponents(input));
 }
 
 export function buildNoteModal(basket) {
-  const input = new TextInputBuilder().setCustomId("note").setLabel("Note (optional)").setPlaceholder("Using another account to give or receive items? Write it here.").setStyle(TextInputStyle.Short).setMaxLength(100).setRequired(false);
+  const input = new TextInputBuilder().setCustomId("note").setLabel("Note (optional)").setPlaceholder("Anything helpers should know?").setStyle(TextInputStyle.Short).setMaxLength(100).setRequired(false);
   if (basket.note) input.setValue(basket.note);
   return new ModalBuilder().setCustomId("request:noteform").setTitle("Add a note").addComponents(new ActionRowBuilder().addComponents(input));
 }
@@ -319,12 +408,20 @@ export async function handleModalSubmit(interaction) {
     if (!basket) return interaction.reply({ content: `Saved ${tags.join(", ")} 🏷️`, flags: MessageFlags.Ephemeral });
     return interaction.update(await pickerView(basket));
   }
-  if (kind === "qtyform" || kind === "noteform" || kind === "searchform") {
+  if (kind === "qtyform" || kind === "editqtyform" || kind === "noteform" || kind === "searchform") {
     if (!basket) return expired(interaction);
     if (kind === "searchform") {
       basket.query = interaction.fields.getTextInputValue("q").trim().replace(/\s+/g, " ").slice(0, 40);
       basket.mode = "search";
       basket.pending = null;
+    } else if (kind === "editqtyform") {
+      const amount = parseAmount(interaction.fields.getTextInputValue("n"));
+      if (!amount) {
+        return interaction.reply({ content: `Please enter a whole number from 1 to ${MAX_AMOUNT}. Press Change quantity to try again.`, flags: MessageFlags.Ephemeral });
+      }
+      if (basket.editing) setAmount(basket, basket.editing, amount);
+      basket.editing = null;
+      basket.mode = "cat";
     } else if (kind === "noteform") {
       basket.note = interaction.fields.getTextInputValue("note").trim();
     } else {
@@ -376,7 +473,7 @@ export async function handleButton(interaction) {
   const [, action, requesterId] = interaction.customId.split(":");
   if (action === "ask") return openPicker(interaction);
   const flags = MessageFlags.Ephemeral;
-  if (["note", "search", "clear", "post", "undo", "back", "q", "qother", "addtag"].includes(action)) return handlePickerButton(interaction, action);
+  if (["note", "search", "clear", "post", "undo", "back", "q", "qother", "addtag", "browse", "bprev", "bnext", "rmitem", "rmchange", "rmdel"].includes(action)) return handlePickerButton(interaction, action);
   const embed = keepImage(EmbedBuilder.from(interaction.message.embeds[0]), interaction.message);
   const lines = embed.data.description.split("\n");
   const helperLine = lines.findIndex(isHelperLine);
@@ -429,11 +526,34 @@ async function handlePickerButton(interaction, action) {
   if (action === "search") return interaction.showModal(buildSearchModal());
   if (action === "addtag") return interaction.showModal(buildTagModal());
   if (action === "qother") return basket.pending ? interaction.showModal(buildQtyModal()) : interaction.deferUpdate();
+  if (action === "undo") {
+    return interaction.reply({ content: "That button was replaced. Press the button again (it is now called Remove item).", flags: MessageFlags.Ephemeral });
+  }
+  if (action === "browse") {
+    basket.mode = "browse";
+    basket.browsePage = 0;
+  }
+  if (action === "bprev" || action === "bnext") {
+    basket.browsePage = Math.min(BROWSE.length - 1, Math.max(0, basket.browsePage + (action === "bnext" ? 1 : -1)));
+    basket.mode = "browse";
+  }
+  if (action === "rmitem") {
+    if (!basket.items.size) return interaction.update(await pickerView(basket));
+    basket.mode = "remove";
+  }
+  if (action === "rmchange") return basket.editing && basket.items.has(basket.editing) ? interaction.showModal(buildEditQtyModal(basket)) : interaction.update(await pickerView(basket));
+  if (action === "rmdel") {
+    if (basket.editing) removeLine(basket, basket.editing);
+    basket.editing = null;
+    basket.mode = "cat";
+  }
   if (action === "back") {
-    basket.mode = basket.mode === "qty" ? (basket.from === "search" && basket.query ? "search" : basket.catId !== null ? "items" : "cat") : "cat";
+    if (basket.mode === "edit") basket.mode = basket.items.size ? "remove" : "cat";
+    else if (basket.mode === "qty") {
+      basket.mode = basket.from === "browse" ? "browse" : basket.from === "search" && basket.query ? "search" : basket.catId !== null ? "items" : "cat";
+    } else basket.mode = "cat";
     basket.pending = null;
   }
-  if (action === "undo") undoLast(basket);
   if (action === "q") {
     const amount = parseAmount(interaction.customId.split(":")[2]);
     if (!basket.pending || !amount) return interaction.update(await pickerView(basket));
@@ -446,6 +566,7 @@ async function handlePickerButton(interaction, action) {
   if (action === "clear") {
     basket.items.clear();
     basket.history = [];
+    basket.editing = null;
     basket.note = "";
     basket.pending = null;
     basket.mode = "cat";
@@ -469,7 +590,7 @@ async function handlePickerButton(interaction, action) {
 
 export async function handleSelect(interaction) {
   const [, action, requesterId, messageId] = interaction.customId.split(":");
-  if (action === "cat" || action === "items" || action === "found") {
+  if (action === "cat" || action === "items" || action === "found" || action === "all" || action === "rmpick") {
     const basket = getBasket(interaction.user.id);
     if (!basket) return expired(interaction);
     if (action === "cat") {
@@ -477,14 +598,19 @@ export async function handleSelect(interaction) {
       if (!category) return interaction.deferUpdate();
       basket.catId = category.id;
       basket.mode = "items";
-    } else if (action === "found") {
+    } else if (action === "rmpick") {
+      const name = interaction.values[0];
+      if (!basket.items.has(name)) return interaction.update(await pickerView(basket));
+      basket.editing = name;
+      basket.mode = "edit";
+    } else if (action === "found" || action === "all") {
       const name = interaction.values[0];
       if (!findItem(name)) return interaction.deferUpdate();
       if (!basket.items.has(name) && basket.items.size >= MAX_ITEMS) {
         return interaction.reply({ content: `You can ask for up to ${MAX_ITEMS} different items per request.`, flags: MessageFlags.Ephemeral });
       }
       basket.pending = name;
-      basket.from = "search";
+      basket.from = action === "all" ? "browse" : "search";
       basket.mode = "qty";
     } else {
       const category = CATEGORIES.find((c) => c.id === basket.catId);

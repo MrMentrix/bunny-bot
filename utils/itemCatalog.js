@@ -47,13 +47,67 @@ export function searchItems(text, limit = 25) {
   return [...starts, ...contains].slice(0, limit);
 }
 
-// Search by typed name: every word must appear in the name; names starting with the text first, then the rest.
+// --- Forgiving search by typed name -------------------------------------------------------------------
+// Normalises case, diacritics and punctuation; "squash" also drops doubled letters so sound-alikes match.
+export const normalise = (text) =>
+  String(text ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const squash = (text) => text.replace(/(.)\1+/g, "$1");
+
+function editDistance(a, b) {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+const searchable = ITEMS.map((item) => {
+  const norm = normalise(item.name);
+  const words = norm.split(" ");
+  return { item, norm, squashed: squash(norm), words, squashedWords: words.map(squash) };
+});
+
+// Items matching every typed word as the start of a word or as part of the name (doubled letters ignored).
+// Order: whole name starts with the text, then every word starts a name word, then the rest.
 export function findMatches(text) {
-  const q = String(text ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+  const q = normalise(text);
   if (!q) return [];
-  const words = q.split(" ");
-  const hits = ITEMS.filter((item) => words.every((w) => item.key.includes(w)));
-  return [...hits.filter((i) => i.key.startsWith(q)), ...hits.filter((i) => !i.key.startsWith(q))];
+  const qs = squash(q);
+  const qWords = qs.split(" ");
+  const ranked = [];
+  for (const s of searchable) {
+    if (!qWords.every((w) => s.squashed.includes(w))) continue;
+    const rank = s.squashed.startsWith(qs) ? 0 : qWords.every((w) => s.squashedWords.some((v) => v.startsWith(w))) ? 1 : 2;
+    ranked.push({ item: s.item, rank });
+  }
+  return ranked.sort((a, b) => a.rank - b.rank).map((r) => r.item);
+}
+
+// Closest names for a misspelled text (edit distance 1, or 2 for long words); best first.
+export function findClosest(text, limit = 25) {
+  const q = normalise(text);
+  if (!q) return [];
+  const qWords = squash(q).split(" ");
+  const scored = [];
+  for (const s of searchable) {
+    let total = 0;
+    let ok = true;
+    for (const w of qWords) {
+      const tol = w.length >= 7 ? 2 : w.length >= 4 ? 1 : 0;
+      let best = Infinity;
+      for (const v of s.squashedWords) {
+        best = Math.min(best, editDistance(w, v), v.length > w.length ? editDistance(w, v.slice(0, w.length)) + 0.5 : Infinity);
+      }
+      if (best > tol) { ok = false; break; }
+      total += best;
+    }
+    if (ok) scored.push({ item: s.item, total });
+  }
+  return scored.sort((a, b) => a.total - b.total || a.item.name.localeCompare(b.item.name)).slice(0, limit).map((r) => r.item);
 }
 
 // A strip of icons with the amount under each one (PNG buffer), or null if no listed item is in the catalogue.
