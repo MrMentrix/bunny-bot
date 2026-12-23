@@ -21,6 +21,7 @@ import { PANEL_COLOR } from "../config/theme.js";
 import { renderStrip } from "../utils/itemCatalog.js";
 import { CATEGORIES, MAX_OPTIONS } from "../utils/requestCategories.js";
 import { creditRequest, getRequest, leaderboard, recordRequest, weekKey } from "../utils/supplyDonations.js";
+import { sendAsTom } from "../utils/tomWebhook.js";
 import { leaderboardLines } from "../utils/supplyScheduler.js";
 
 const CHANNEL_ID = "1544577571511996416"; // request-help
@@ -31,6 +32,7 @@ const NO_PINGS = { parse: [] };
 
 export const data = new SlashCommandBuilder().setName("request").setDescription("Ask your neighbours for items");
 data.addSubcommand((sub) => sub.setName("new").setDescription("Pick the items you need and post a request"));
+data.addSubcommand((sub) => sub.setName("panel").setDescription("Staff: post the request panel as Tom here and remove the old one"));
 data.addSubcommand((sub) => sub.setName("leaderboard").setDescription("Top helpers of this week"));
 
 const button = (customId, label, emoji, style = ButtonStyle.Secondary) =>
@@ -220,26 +222,36 @@ export async function postCard(client, userId, note, items) {
   return message;
 }
 
-const savedPanel = () => (fs.existsSync(filePath) ? JSON.parse(fs.readFileSync(filePath, "utf8")).panelId : null);
+const savedState = () => (fs.existsSync(filePath) ? JSON.parse(fs.readFileSync(filePath, "utf8")) : {});
+const savedPanel = () => savedState().panelId ?? null;
 
 // Keeps the button at the bottom of the channel: post a new panel, then remove the old one.
 let queue = Promise.resolve();
-export function movePanel(client, onlyIfMissing = false) {
+export function movePanel(client, onlyIfMissing = false, target = null) {
   queue = queue.catch(() => {}).then(async () => {
-    const channel = await client.channels.fetch(CHANNEL_ID);
+    const channel = target ?? (await client.channels.fetch(CHANNEL_ID));
     const oldId = savedPanel();
-    const old = oldId ? await channel.messages.fetch(oldId).catch(() => null) : null;
+    const oldChannel = await client.channels.fetch(savedState().channelId ?? CHANNEL_ID).catch(() => channel);
+    const old = oldId ? await oldChannel.messages.fetch(oldId).catch(() => null) : null;
     if (onlyIfMissing && old) return;
-    const panel = await channel.send(buildPanel());
+    const { hook, message: panel } = await sendAsTom(channel, buildPanel());
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
-    fs.writeFileSync(filePath, JSON.stringify({ panelId: panel.id }));
-    await old?.delete().catch(() => null);
+    fs.writeFileSync(filePath, JSON.stringify({ panelId: panel.id, channelId: channel.id }));
+    if (old) await (old.webhookId === hook.id ? hook.deleteMessage(old.id) : old.delete()).catch(() => null);
   });
   return queue;
 }
 
 export async function execute(interaction) {
   const sub = interaction.options.getSubcommand();
+  if (sub === "panel") {
+    if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageMessages)) {
+      return interaction.reply({ content: "Only staff can post the request panel.", flags: MessageFlags.Ephemeral });
+    }
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    await movePanel(interaction.client, false, interaction.channel);
+    return interaction.editReply({ content: "Posted the request panel as Tom and removed the old one." });
+  }
   if (sub === "leaderboard") {
     const rows = leaderboard(weekKey());
     const embed = new EmbedBuilder()

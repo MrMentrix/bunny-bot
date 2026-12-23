@@ -24,9 +24,15 @@ const derbyKeys = new Set(JSON.parse(fs.readFileSync(path.join(root, "assets", "
 for (const name of EXTRAS) derbyKeys.add(itemKey(name));
 for (const [, names] of GROUPS) for (const name of names.split("|")) derbyKeys.add(itemKey(name));
 
-export const ITEMS = manifest
-  .filter((m) => derbyKeys.has(itemKey(m.name)))
-  .map((m) => ({ name: m.name, key: itemKey(m.name), file: path.join(root, m.file) }))
+// Items that exist but have no picture yet (icon = null); they show up by name everywhere, as a plain tile on the card.
+export const NO_ICON_ITEMS = ["Steamed Mussels", "Grilled Mussels", "Mussel Linguine", "Mussel Chowder", "Mussel Nigiri"];
+
+export const ITEMS = [
+  ...manifest
+    .filter((m) => derbyKeys.has(itemKey(m.name)))
+    .map((m) => ({ name: m.name, key: itemKey(m.name), file: path.join(root, m.file) })),
+  ...NO_ICON_ITEMS.filter((name) => !manifest.some((m) => itemKey(m.name) === itemKey(name))).map((name) => ({ name, key: itemKey(name), file: null })),
+]
   .sort((a, b) => a.name.localeCompare(b.name));
 const byKey = new Map(ITEMS.map((item) => [item.key, item]));
 
@@ -41,13 +47,17 @@ export function searchItems(text, limit = 25) {
   return [...starts, ...contains].slice(0, limit);
 }
 
-// A strip of icons with the amount under each one (PNG buffer), or null if no item has an icon.
+// A strip of icons with the amount under each one (PNG buffer), or null if no listed item is in the catalogue.
 export async function renderStrip(entries) {
   const cell = 96;
   const icons = [];
   for (const { name, amount } of entries) {
     const item = findItem(name);
-    if (!item || !fs.existsSync(item.file)) continue;
+    if (!item) continue;
+    if (!item.file || !fs.existsSync(item.file)) {
+      icons.push({ img: null, initial: item.name.charAt(0).toUpperCase(), amount });
+      continue;
+    }
     icons.push({ img: await loadImage(item.file), amount });
   }
   if (!icons.length) return null;
@@ -56,7 +66,22 @@ export async function renderStrip(entries) {
   ctx.font = "bold 22px sans-serif";
   ctx.textAlign = "center";
   ctx.fillStyle = "#f0ebf2";
-  icons.forEach(({ img, amount }, i) => {
+  icons.forEach(({ img, initial, amount }, i) => {
+    if (!img) {
+      // Neutral placeholder tile with the item's initial until a picture exists.
+      const size = cell - 24;
+      const x = i * cell + 12;
+      ctx.fillStyle = "#4a4350";
+      ctx.beginPath();
+      ctx.roundRect(x, 12, size, size, 14);
+      ctx.fill();
+      ctx.fillStyle = "#f0ebf2";
+      ctx.font = "bold 40px sans-serif";
+      ctx.fillText(initial, i * cell + cell / 2, 12 + size / 2 + 14);
+      ctx.font = "bold 22px sans-serif";
+      ctx.fillText(`x${amount}`, i * cell + cell / 2, cell + 22);
+      return;
+    }
     const scale = Math.min((cell - 8) / img.width, (cell - 8) / img.height);
     const w = img.width * scale;
     const h = img.height * scale;
