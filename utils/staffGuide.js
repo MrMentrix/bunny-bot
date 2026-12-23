@@ -115,7 +115,7 @@ export const SECTIONS = [
       "Birthday wishes in general chat",
       "A new zodiac season: its birthday people are announced in general chat",
       "Role counter channels update every 10 minutes",
-      "Supply requests: only the requester (or staff) can mark a card done and picks who helped; each helper picked gets one donation point per request (the score is how many times they helped, not how many items). Every Monday (Sydney) the top helpers of last week are posted in request-help",
+      "Supply requests: only the requester (or staff) can mark a card done and picks who helped; each helper picked gets 1 point per request (donations, not items). Every Monday (Sydney) the top helpers of last week are posted in request-help",
     ],
   },
 ];
