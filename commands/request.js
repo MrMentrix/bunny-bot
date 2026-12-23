@@ -18,6 +18,8 @@ import {
   UserSelectMenuBuilder,
 } from "discord.js";
 import { TOM_BROWN } from "../config/requestText.js";
+import { PANEL_COLOR } from "../config/theme.js";
+import { getTags, parseTags, saveTags } from "../utils/farmTags.js";
 import { findItem, findMatches, renderStrip } from "../utils/itemCatalog.js";
 import { CATEGORIES, MENUS, categoryOfItem } from "../utils/requestCategories.js";
 import { creditRequest, getRequest, leaderboard, recordRequest, weekKey } from "../utils/supplyDonations.js";
@@ -58,7 +60,7 @@ export function getBasket(userId, create = false) {
   for (const [id, b] of baskets) if (b.expires < now) baskets.delete(id);
   let basket = baskets.get(userId);
   if (!basket && create) {
-    basket = { items: new Map(), history: [], note: "", catId: null, mode: "cat", from: "items", query: "", pending: null, expires: 0 };
+    basket = { userId, items: new Map(), history: [], note: "", catId: null, mode: "cat", from: "items", query: "", pending: null, expires: 0 };
     baskets.set(userId, basket);
   }
   if (basket) basket.expires = now + TTL_MS;
@@ -98,10 +100,11 @@ export function buildPicker(basket) {
   const basketText = items.length
     ? items.map((i) => `**${i.amount}x** ${i.name}`).join("\n") + `\n\n${items.length} item type${items.length === 1 ? "" : "s"}`
     : "Nothing picked yet.";
-  const embed = new EmbedBuilder().setTitle("🧺 Your request").setColor(TOM_BROWN);
+  const embed = new EmbedBuilder().setTitle("🧺 Your request").setColor(PANEL_COLOR);
   const rows = [];
   const category = CATEGORIES.find((c) => c.id === basket.catId);
   const note = basket.note ? `\n\n**Note:** ${basket.note}` : "";
+  const needTag = Boolean(basket.userId) && !getTags(basket.userId).length;
   const files = [];
   if (basket.mode === "qty" && basket.pending) {
     const item = findItem(basket.pending);
@@ -150,7 +153,8 @@ export function buildPicker(basket) {
       new ActionRowBuilder().addComponents(button("request:back", "Back", "⬅️"))
     );
   } else {
-    embed.setDescription(`${basketText}${note}${items.length ? "" : "\nChoose a category below, then the item you need."}`);
+    const tagHint = needTag ? "\n\nNo farm tag saved yet. Press 'Add my tag' so helpers know where to send items." : "";
+    embed.setDescription(`${basketText}${note}${tagHint}${items.length ? "" : "\nChoose a category below, then the item you need."}`);
     embed.setFooter({
       text: full ? `You have ${MAX_ITEMS} different items (the maximum). You can still add more of those, or post the request.` : `Up to ${MAX_ITEMS} different items per request.`,
     });
@@ -175,6 +179,7 @@ export function buildPicker(basket) {
         button("request:clear", "Clear", "🗑️").setDisabled(empty && !basket.note)
       )
     );
+    if (needTag) rows.push(new ActionRowBuilder().addComponents(button("request:addtag", "Add my tag", "🏷️")));
   }
   return { embeds: [embed], components: rows, files, allowedMentions: NO_PINGS };
 }
@@ -214,19 +219,24 @@ export function buildSearchModal() {
 }
 
 export function buildNoteModal(basket) {
-  const input = new TextInputBuilder().setCustomId("note").setLabel("Note (optional)").setPlaceholder("e.g. for derby stacking, farm tag #ABC").setStyle(TextInputStyle.Short).setMaxLength(100).setRequired(false);
+  const input = new TextInputBuilder().setCustomId("note").setLabel("Note (optional)").setPlaceholder("Using another account to give or receive items? Write it here.").setStyle(TextInputStyle.Short).setMaxLength(100).setRequired(false);
   if (basket.note) input.setValue(basket.note);
   return new ModalBuilder().setCustomId("request:noteform").setTitle("Add a note").addComponents(new ActionRowBuilder().addComponents(input));
+}
+
+export function buildTagModal() {
+  const input = new TextInputBuilder().setCustomId("tag").setLabel("Farm tag (several farms: use spaces)").setPlaceholder("e.g. #ABC123XY").setStyle(TextInputStyle.Short).setMaxLength(150).setRequired(true);
+  return new ModalBuilder().setCustomId("request:tagform").setTitle("🏷️ Your farm tag").addComponents(new ActionRowBuilder().addComponents(input));
 }
 
 const sumAmounts = (text) => Math.max(1, Math.min(99999, (String(text).match(/\d+/g) ?? []).reduce((a, n) => a + Number(n), 0)));
 
 // items: [{ name, amount }]
-export function buildCard(userId, note, items) {
+export function buildCard(userId, note, items, tags = []) {
   const needs = items.map((i) => `• ${i.name} x${i.amount}`).join("\n");
   const embed = new EmbedBuilder()
     .setTitle("🧺 Supplies wanted")
-    .setDescription([`**From:** <@${userId}>`, `**Needs:**\n${needs}`, note && `**Note:** ${note}`].filter(Boolean).join("\n"))
+    .setDescription([`**From:** <@${userId}>`, tags.length && `**Farm tag:** ${tags.map((t) => `\`${t}\``).join(" ")}`, `**Needs:**\n${needs}`, note && `**Note:** ${note}`].filter(Boolean).join("\n"))
     .setColor(TOM_BROWN);
   const row = new ActionRowBuilder().addComponents(
     button(`request:help:${userId}`, "I can help", "🙋"),
@@ -236,7 +246,7 @@ export function buildCard(userId, note, items) {
 }
 
 export async function postCard(client, userId, note, items) {
-  const { total, ...card } = buildCard(userId, note, items);
+  const { total, ...card } = buildCard(userId, note, items, getTags(userId));
   const strip = await renderStrip(items);
   if (strip) {
     card.files = [new AttachmentBuilder(strip, { name: "items.png" })];
@@ -281,12 +291,13 @@ export async function execute(interaction) {
   }
   if (sub === "leaderboard") {
     const rows = leaderboard(weekKey());
+    const inRequestHelp = interaction.channelId === CHANNEL_ID;
     const embed = new EmbedBuilder()
       .setTitle("Top helpers this week")
       .setDescription(rows.length ? leaderboardLines(rows).join("\n") : "No helpers yet this week. Be the first!")
       .setFooter({ text: "Points = number of donations. Weeks run Monday to Sunday, Sydney time. The top helper wins a BEM set (89 barn expansion materials)." })
-      .setColor(TOM_BROWN);
-    if (interaction.channelId === CHANNEL_ID) {
+      .setColor(inRequestHelp ? TOM_BROWN : PANEL_COLOR);
+    if (inRequestHelp) {
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       await sendAsTom(interaction.channel, { embeds: [embed] });
       return interaction.editReply({ content: "Posted the leaderboard." });
@@ -299,6 +310,15 @@ export async function execute(interaction) {
 export async function handleModalSubmit(interaction) {
   const [, kind] = interaction.customId.split(":");
   const basket = getBasket(interaction.user.id);
+  if (kind === "tagform") {
+    const tags = parseTags(interaction.fields.getTextInputValue("tag"));
+    if (!tags) {
+      return interaction.reply({ content: "That doesn't look like a farm tag. It looks like #ABC123XY (several farms: separate them with a space).", flags: MessageFlags.Ephemeral });
+    }
+    saveTags(interaction.user.id, tags);
+    if (!basket) return interaction.reply({ content: `Saved ${tags.join(", ")} 🏷️`, flags: MessageFlags.Ephemeral });
+    return interaction.update(await pickerView(basket));
+  }
   if (kind === "qtyform" || kind === "noteform" || kind === "searchform") {
     if (!basket) return expired(interaction);
     if (kind === "searchform") {
@@ -356,7 +376,7 @@ export async function handleButton(interaction) {
   const [, action, requesterId] = interaction.customId.split(":");
   if (action === "ask") return openPicker(interaction);
   const flags = MessageFlags.Ephemeral;
-  if (["note", "search", "clear", "post", "undo", "back", "q", "qother"].includes(action)) return handlePickerButton(interaction, action);
+  if (["note", "search", "clear", "post", "undo", "back", "q", "qother", "addtag"].includes(action)) return handlePickerButton(interaction, action);
   const embed = keepImage(EmbedBuilder.from(interaction.message.embeds[0]), interaction.message);
   const lines = embed.data.description.split("\n");
   const helperLine = lines.findIndex(isHelperLine);
@@ -407,6 +427,7 @@ async function handlePickerButton(interaction, action) {
   if (!basket) return expired(interaction);
   if (action === "note") return interaction.showModal(buildNoteModal(basket));
   if (action === "search") return interaction.showModal(buildSearchModal());
+  if (action === "addtag") return interaction.showModal(buildTagModal());
   if (action === "qother") return basket.pending ? interaction.showModal(buildQtyModal()) : interaction.deferUpdate();
   if (action === "back") {
     basket.mode = basket.mode === "qty" ? (basket.from === "search" && basket.query ? "search" : basket.catId !== null ? "items" : "cat") : "cat";
