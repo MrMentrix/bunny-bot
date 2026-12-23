@@ -87,6 +87,15 @@ export function findMatches(text) {
   return ranked.sort((a, b) => a.rank - b.rank).map((r) => r.item);
 }
 
+// Names people often mix up with another item: typing the key suggests the item.
+const ALIASES = { lavender: "Indigo" };
+
+// The item suggested for a commonly mixed-up word (or null).
+export function findAlias(text) {
+  const name = ALIASES[normalise(text)];
+  return name ? findItem(name) ?? null : null;
+}
+
 // Closest names for a misspelled text (edit distance 1, or 2 for long words); best first.
 export function findClosest(text, limit = 25) {
   const q = normalise(text);

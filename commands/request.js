@@ -20,7 +20,7 @@ import {
 import { TOM_BROWN } from "../config/requestText.js";
 import { PANEL_COLOR } from "../config/theme.js";
 import { getTags, parseTags, saveTags } from "../utils/farmTags.js";
-import { ITEMS, findClosest, findItem, findMatches, renderStrip } from "../utils/itemCatalog.js";
+import { ITEMS, findAlias, findClosest, findItem, findMatches, renderStrip } from "../utils/itemCatalog.js";
 import { CATEGORIES, MENUS, categoryOfItem } from "../utils/requestCategories.js";
 import { creditRequest, getRequest, leaderboard, recordRequest, weekKey } from "../utils/supplyDonations.js";
 import { deleteAny, editAny, sendAsTom } from "../utils/tomWebhook.js";
@@ -155,6 +155,8 @@ export function buildPicker(basket) {
     );
   } else if (basket.mode === "search") {
     let all = findMatches(basket.query);
+    const alias = findAlias(basket.query);
+    if (alias && !all.some((i) => i.name === alias.name)) all = [alias, ...all];
     const guess = !all.length;
     if (guess) all = findClosest(basket.query, MAX_OPTIONS);
     const shown = all.slice(0, MAX_OPTIONS).map((i) => i.name).sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
@@ -163,7 +165,7 @@ export function buildPicker(basket) {
       embed.setDescription(`${basketText}${note}\n\nNo items found. Try fewer letters, or use All items A-Z.`);
       rows.push(new ActionRowBuilder().addComponents(button("request:search", "Search again", "🔎"), button("request:back", "Back", "⬅️")));
     } else {
-      const intro = guess ? "No exact match, did you mean:" : all.length > MAX_OPTIONS ? `Showing the first ${MAX_OPTIONS}, type more letters to narrow it down.` : `${all.length} item${all.length === 1 ? "" : "s"} found. Choose one.`;
+      const intro = alias ? `Looking for the purple crop? Many people mix it up with lavender, but it is **${alias.name}**. Choose it below.` : guess ? "No exact match, did you mean:" : all.length > MAX_OPTIONS ? `Showing the first ${MAX_OPTIONS}, type more letters to narrow it down.` : `${all.length} item${all.length === 1 ? "" : "s"} found. Choose one.`;
       embed.setDescription(`${basketText}${note}\n\n${intro}`);
       rows.push(
         new ActionRowBuilder().addComponents(
