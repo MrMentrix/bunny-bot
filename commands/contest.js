@@ -164,6 +164,20 @@ export function replaceModal(no) {
     );
 }
 
+// Baptiste's hello, sent as a normal message just before the card with the entry button.
+export const WELCOME = [
+  "Bonjour bunnies, and welcome! 🎄",
+  "",
+  "I'm Baptiste, your host for the **Festive Farm Contest**. We would love to see your festive designs! Send in your farm below, then come back to vote for your favourite.",
+  "",
+  "Bonne chance! ❤️",
+].join("\n");
+
+export const announce = async (guild, channel) => {
+  await send(guild, channel, { content: WELCOME });
+  return send(guild, channel, announcement());
+};
+
 export const announcement = () => ({
   embeds: [
     new EmbedBuilder()
@@ -171,7 +185,7 @@ export const announcement = () => ({
       .setTitle("🎄 Festive Farm Contest")
       .setDescription(
         [
-          "Show us your festive farm! Entries are shown **anonymously** and everyone votes for their favourite.",
+          "Entries are shown **anonymously** and everyone votes for their favourite.",
           "",
           "**How to enter:** press **Submit entry** below and upload your picture.",
           "Submit a screenshot of your **submitted** festive farm design. Screenshots taken during the design phase will not count.",
@@ -201,7 +215,7 @@ export async function execute(interaction) {
     if (interaction.options.getBoolean("repost") ?? false) {
       if (state.phase !== "entries") return reply(interaction, "Entries are not open, so there is nothing to re-post. Use /contest open without repost.");
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-      await send(interaction.guild, interaction.channel, announcement());
+      await announce(interaction.guild, interaction.channel);
       return interaction.editReply("Announcement posted again with the entry button. Existing entries are kept.");
     }
     const result = openContest(state, {
@@ -212,7 +226,7 @@ export async function execute(interaction) {
     if (result.error) return reply(interaction, result.error);
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     fs.rmSync(imageDir, { recursive: true, force: true });
-    await send(interaction.guild, interaction.channel, announcement());
+    await announce(interaction.guild, interaction.channel);
     saveContest(result.state);
     return interaction.editReply(`Contest opened. Entries are reviewed in <#${result.state.logChannelId}>, so make sure it is a private staff channel.`);
   }
