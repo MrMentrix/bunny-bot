@@ -37,4 +37,10 @@ if (demoStyleOf("chat") !== "chat" || demoStyleOf("forum") !== "forum" || demoSt
 if (!isCompletedTitle("✅ Completed") || isCompletedTitle("Apple request") || isCompletedTitle(undefined)) { failed++; console.error("FAIL isCompletedTitle"); }
 if (demoId("demopick", "1", "2") !== "request:demopick:1:2" || demoId("demopick", "1") !== "request:demopick:1") { failed++; console.error("FAIL demoId"); }
 
+const { afterBump, isBump, buildReminder } = await import(pathToFileURL(path.join(root, "utils/bumpReminder.js")).href);
+const bump = { author: { id: "302050872383242240" }, content: "", embeds: [{ description: "Bump done! :thumbsup:" }] };
+if (!isBump(bump) || isBump({ ...bump, author: { id: "1" } }) || isBump({ ...bump, embeds: [{ description: "Please wait another 60 minutes" }] })) { failed++; console.error("FAIL isBump"); }
+if (afterBump({ lastBump: 5 }, 9).dueAt !== 9 + 7200000 || afterBump({ lastBump: 9, dueAt: 1 }, 5).dueAt !== 1) { failed++; console.error("FAIL afterBump"); }
+buildReminder().embeds[0].toJSON();
+
 process.exit(failed ? 1 : 0);

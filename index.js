@@ -44,6 +44,7 @@ import { setupAcademy } from "./utils/academy.js";
 import { postAcademyOnce } from "./utils/academyOnce.js";
 import { addTagsOnce } from "./utils/tagOnce.js";
 import { startFreebieReminder } from "./utils/freebieReminder.js";
+import { handleBumpMessage, startBumpReminder } from "./utils/bumpReminder.js";
 import { postGiveawayOnce } from "./utils/giveawayOnce.js";
 import { startSeasons } from "./utils/seasons.js";
 import { startDerbyRegistration } from "./utils/derbyRegistration.js";
@@ -157,6 +158,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   sendDemoOnce(readyClient).catch((error) => console.error("Demo failed:", error.message));
   startDerbyViolations(readyClient);
   startFreebieReminder(readyClient);
+  startBumpReminder(readyClient);
   for (const guild of readyClient.guilds.cache.values()) {
     setupAcademy(guild).then(() => postAcademyOnce(guild)).catch((error) => console.error("Failed to set up the academy:", error.message));
   }
@@ -221,6 +223,8 @@ const commandNameOf = (customId) => {
 };
 
 client.on(Events.MessageCreate, handleThreadsOnlyMessage);
+client.on(Events.MessageCreate, handleBumpMessage);
+client.on(Events.MessageUpdate, (_old, message) => handleBumpMessage(message));
 client.on(Events.GuildMemberAdd, handleMemberJoin);
 client.on(Events.GuildMemberAdd, addUnverified);
 client.on(Events.GuildMemberRemove, handleMemberLeave);
