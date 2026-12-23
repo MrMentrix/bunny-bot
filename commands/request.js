@@ -18,8 +18,8 @@ import {
   UserSelectMenuBuilder,
 } from "discord.js";
 import { TOM_BROWN } from "../config/requestText.js";
-import { findItem, renderStrip } from "../utils/itemCatalog.js";
-import { CATEGORIES, MAX_OPTIONS } from "../utils/requestCategories.js";
+import { findItem, findMatches, renderStrip } from "../utils/itemCatalog.js";
+import { CATEGORIES, MENUS, categoryOfItem } from "../utils/requestCategories.js";
 import { creditRequest, getRequest, leaderboard, recordRequest, weekKey } from "../utils/supplyDonations.js";
 import { deleteAny, editAny, sendAsTom } from "../utils/tomWebhook.js";
 import { leaderboardLines } from "../utils/supplyScheduler.js";
@@ -49,15 +49,16 @@ export function buildPanel() {
 // --- Picker: one ephemeral message per user, basket kept in memory for a while ---------------------------
 export const MAX_ITEMS = 5;
 export const MAX_AMOUNT = 999;
+const MAX_OPTIONS = 25;
 const TTL_MS = 30 * 60 * 1000;
-const baskets = new Map(); // userId -> { items: Map(name -> amount), history, note, catId, mode (cat|items|qty), pending, expires }
+const baskets = new Map(); // userId -> { items: Map(name -> amount), history, note, catId, mode (cat|items|search|qty), from, query, pending, expires }
 
 export function getBasket(userId, create = false) {
   const now = Date.now();
   for (const [id, b] of baskets) if (b.expires < now) baskets.delete(id);
   let basket = baskets.get(userId);
   if (!basket && create) {
-    basket = { items: new Map(), history: [], note: "", catId: null, mode: "cat", pending: null, expires: 0 };
+    basket = { items: new Map(), history: [], note: "", catId: null, mode: "cat", from: "items", query: "", pending: null, expires: 0 };
     baskets.set(userId, basket);
   }
   if (basket) basket.expires = now + TTL_MS;
@@ -117,6 +118,25 @@ export function buildPicker(basket) {
       ),
       new ActionRowBuilder().addComponents(button("request:back", "Back", "⬅️"))
     );
+  } else if (basket.mode === "search") {
+    const all = findMatches(basket.query);
+    const shown = all.slice(0, MAX_OPTIONS).map((i) => i.name).sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
+    embed.setTitle(`🔎 Search results for '${basket.query}'`.slice(0, 256));
+    if (!shown.length) {
+      embed.setDescription(`${basketText}${note}\n\nNo items found. Try another spelling or fewer letters.`);
+      rows.push(new ActionRowBuilder().addComponents(button("request:search", "Search again", "🔎"), button("request:back", "Back", "⬅️")));
+    } else {
+      embed.setDescription(`${basketText}${note}\n\n${all.length > MAX_OPTIONS ? `Showing the first ${MAX_OPTIONS}, type more letters to narrow it down.` : `${all.length} item${all.length === 1 ? "" : "s"} found. Choose one.`}`);
+      rows.push(
+        new ActionRowBuilder().addComponents(
+          new StringSelectMenuBuilder()
+            .setCustomId("request:found")
+            .setPlaceholder("Choose an item")
+            .addOptions(shown.map((name) => ({ label: name.slice(0, 100), value: name, description: (categoryOfItem(name)?.label.replace(/ \(\d+\/\d+\)$/, "") ?? "").slice(0, 100) || undefined })))
+        ),
+        new ActionRowBuilder().addComponents(button("request:search", "Search again", "🔎"), button("request:back", "Back", "⬅️"))
+      );
+    }
   } else if (basket.mode === "items" && category) {
     embed.setDescription(`${basketText}${note}\n\nChoose one item from **${category.label}**.`);
     embed.setFooter({ text: full ? `You have ${MAX_ITEMS} different items. You can still add more of those, or post the request.` : `Up to ${MAX_ITEMS} different items per request.` });
@@ -134,16 +154,14 @@ export function buildPicker(basket) {
     embed.setFooter({
       text: full ? `You have ${MAX_ITEMS} different items (the maximum). You can still add more of those, or post the request.` : `Up to ${MAX_ITEMS} different items per request.`,
     });
-    // Discord allows 25 options per menu, so the categories are spread over several menus.
-    const strip = (label) => label.replace(/ \(\d+\/\d+\)$/, "");
-    for (let m = 0; m * MAX_OPTIONS < CATEGORIES.length; m++) {
-      const part = CATEGORIES.slice(m * MAX_OPTIONS, (m + 1) * MAX_OPTIONS);
+    // Discord allows 25 options per menu, so the alphabetical categories are spread over a few menus labelled by letters.
+    for (const menu of MENUS) {
       rows.push(
         new ActionRowBuilder().addComponents(
           new StringSelectMenuBuilder()
-            .setCustomId(`request:cat:${m}`)
-            .setPlaceholder(`Choose a category (${strip(part[0].label)} to ${strip(part.at(-1).label)})`.slice(0, 150))
-            .addOptions(part.map((c) => ({ label: c.label.slice(0, 100), value: String(c.id), description: `${c.items.length} items` })))
+            .setCustomId(`request:cat:${menu.index}`)
+            .setPlaceholder(menu.label)
+            .addOptions(menu.categories.map((c) => ({ label: c.label.slice(0, 100), value: String(c.id), description: `${c.items.length} items` })))
         )
       );
     }
@@ -152,6 +170,7 @@ export function buildPicker(basket) {
       new ActionRowBuilder().addComponents(
         button("request:post", "Post request", "✅", ButtonStyle.Success).setDisabled(empty),
         button("request:note", "Note", "📝"),
+        button("request:search", "Search by name", "🔎"),
         button("request:undo", "Remove last", "↩️").setDisabled(!basket.history.length),
         button("request:clear", "Clear", "🗑️").setDisabled(empty && !basket.note)
       )
@@ -162,7 +181,7 @@ export function buildPicker(basket) {
 
 async function pickerView(basket) {
   const view = buildPicker(basket);
-  if (basket.mode === "cat" || basket.mode === "items") {
+  if (basket.mode === "cat" || basket.mode === "items" || basket.mode === "search") {
     const strip = basket.items.size ? await renderStrip(basketItems(basket)) : null;
     if (strip) {
       view.files = [new AttachmentBuilder(strip, { name: "basket.png" })];
@@ -187,6 +206,11 @@ const expired = (interaction) =>
 export function buildQtyModal() {
   const input = new TextInputBuilder().setCustomId("n").setLabel("How many?").setPlaceholder(`1 to ${MAX_AMOUNT}`).setStyle(TextInputStyle.Short).setMinLength(1).setMaxLength(3).setRequired(true);
   return new ModalBuilder().setCustomId("request:qtyform").setTitle("How many?").addComponents(new ActionRowBuilder().addComponents(input));
+}
+
+export function buildSearchModal() {
+  const input = new TextInputBuilder().setCustomId("q").setLabel("Item name").setPlaceholder("bacon, cake, wheat...").setStyle(TextInputStyle.Short).setMinLength(1).setMaxLength(40).setRequired(true);
+  return new ModalBuilder().setCustomId("request:searchform").setTitle("Search by name").addComponents(new ActionRowBuilder().addComponents(input));
 }
 
 export function buildNoteModal(basket) {
@@ -275,9 +299,13 @@ export async function execute(interaction) {
 export async function handleModalSubmit(interaction) {
   const [, kind] = interaction.customId.split(":");
   const basket = getBasket(interaction.user.id);
-  if (kind === "qtyform" || kind === "noteform") {
+  if (kind === "qtyform" || kind === "noteform" || kind === "searchform") {
     if (!basket) return expired(interaction);
-    if (kind === "noteform") {
+    if (kind === "searchform") {
+      basket.query = interaction.fields.getTextInputValue("q").trim().replace(/\s+/g, " ").slice(0, 40);
+      basket.mode = "search";
+      basket.pending = null;
+    } else if (kind === "noteform") {
       basket.note = interaction.fields.getTextInputValue("note").trim();
     } else {
       const amount = parseAmount(interaction.fields.getTextInputValue("n"));
@@ -328,7 +356,7 @@ export async function handleButton(interaction) {
   const [, action, requesterId] = interaction.customId.split(":");
   if (action === "ask") return openPicker(interaction);
   const flags = MessageFlags.Ephemeral;
-  if (["note", "clear", "post", "undo", "back", "q", "qother"].includes(action)) return handlePickerButton(interaction, action);
+  if (["note", "search", "clear", "post", "undo", "back", "q", "qother"].includes(action)) return handlePickerButton(interaction, action);
   const embed = keepImage(EmbedBuilder.from(interaction.message.embeds[0]), interaction.message);
   const lines = embed.data.description.split("\n");
   const helperLine = lines.findIndex(isHelperLine);
@@ -378,9 +406,10 @@ async function handlePickerButton(interaction, action) {
   const basket = getBasket(interaction.user.id);
   if (!basket) return expired(interaction);
   if (action === "note") return interaction.showModal(buildNoteModal(basket));
+  if (action === "search") return interaction.showModal(buildSearchModal());
   if (action === "qother") return basket.pending ? interaction.showModal(buildQtyModal()) : interaction.deferUpdate();
   if (action === "back") {
-    basket.mode = basket.mode === "qty" ? "items" : "cat";
+    basket.mode = basket.mode === "qty" ? (basket.from === "search" && basket.query ? "search" : basket.catId !== null ? "items" : "cat") : "cat";
     basket.pending = null;
   }
   if (action === "undo") undoLast(basket);
@@ -419,7 +448,7 @@ async function handlePickerButton(interaction, action) {
 
 export async function handleSelect(interaction) {
   const [, action, requesterId, messageId] = interaction.customId.split(":");
-  if (action === "cat" || action === "items") {
+  if (action === "cat" || action === "items" || action === "found") {
     const basket = getBasket(interaction.user.id);
     if (!basket) return expired(interaction);
     if (action === "cat") {
@@ -427,6 +456,15 @@ export async function handleSelect(interaction) {
       if (!category) return interaction.deferUpdate();
       basket.catId = category.id;
       basket.mode = "items";
+    } else if (action === "found") {
+      const name = interaction.values[0];
+      if (!findItem(name)) return interaction.deferUpdate();
+      if (!basket.items.has(name) && basket.items.size >= MAX_ITEMS) {
+        return interaction.reply({ content: `You can ask for up to ${MAX_ITEMS} different items per request.`, flags: MessageFlags.Ephemeral });
+      }
+      basket.pending = name;
+      basket.from = "search";
+      basket.mode = "qty";
     } else {
       const category = CATEGORIES.find((c) => c.id === basket.catId);
       const name = interaction.values[0];
@@ -435,6 +473,7 @@ export async function handleSelect(interaction) {
         return interaction.reply({ content: `You can ask for up to ${MAX_ITEMS} different items per request.`, flags: MessageFlags.Ephemeral });
       }
       basket.pending = name;
+      basket.from = "items";
       basket.mode = "qty";
     }
     return interaction.update(await pickerView(basket));

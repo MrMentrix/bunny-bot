@@ -47,6 +47,15 @@ export function searchItems(text, limit = 25) {
   return [...starts, ...contains].slice(0, limit);
 }
 
+// Search by typed name: every word must appear in the name; names starting with the text first, then the rest.
+export function findMatches(text) {
+  const q = String(text ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+  if (!q) return [];
+  const words = q.split(" ");
+  const hits = ITEMS.filter((item) => words.every((w) => item.key.includes(w)));
+  return [...hits.filter((i) => i.key.startsWith(q)), ...hits.filter((i) => !i.key.startsWith(q))];
+}
+
 // A strip of icons with the amount under each one (PNG buffer), or null if no listed item is in the catalogue.
 export async function renderStrip(entries) {
   const cell = 96;
