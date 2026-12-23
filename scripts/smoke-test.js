@@ -35,8 +35,13 @@ if (withState(["1", "9"], avail, "Helping").join() !== "9,2" || withState([], av
 const { isCompletedTitle, guidePayload } = await import(pathToFileURL(path.join(root, "utils/requestDemo.js")).href);
 if (!isCompletedTitle("✅ Completed") || isCompletedTitle("Apple request") || isCompletedTitle(undefined)) { failed++; console.error("FAIL isCompletedTitle"); }
 guidePayload(null).embeds[0].toJSON();
-const { renderCover } = await import(pathToFileURL(path.join(root, "utils/itemCatalog.js")).href);
-if (!(await renderCover(["Steamed Mussels", "Apple"])) || (await renderCover(["Steamed Mussels"])) !== null) { failed++; console.error("FAIL renderCover"); }
+const { renderForumStrip } = await import(pathToFileURL(path.join(root, "utils/itemCatalog.js")).href);
+const { loadImage } = await import("@napi-rs/canvas");
+for (const n of [1, 2, 3, 4, 5]) {
+  const img = await loadImage(await renderForumStrip(["Steamed Mussels", "Apple", "Bread", "Bacon", "Wheat"].slice(0, n).map((name) => ({ name, amount: 999 }))));
+  if (img.width !== 100 + (n % 2 ? n : n + 1) * 300 || img.height !== 200) { failed++; console.error("FAIL renderForumStrip"); }
+}
+if ((await renderForumStrip([{ name: "No such item", amount: 1 }])) !== null) { failed++; console.error("FAIL renderForumStrip empty"); }
 
 const { afterBump, isBump, buildReminder } = await import(pathToFileURL(path.join(root, "utils/bumpReminder.js")).href);
 const bump = { author: { id: "302050872383242240" }, content: "", embeds: [{ description: "Bump done! :thumbsup:" }] };

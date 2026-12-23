@@ -1,14 +1,13 @@
 // PRIVATE DEMO (to be redesigned or removed): /request demo turns a request into a forum post in a private forum.
 // Self-contained: to remove it, delete this file, its lines in commands/request.js and index.js (search "demo"), and the forum.
-// Each request is a forum post: the card with one clear item picture (that is what the forum list shows), then all items with their amounts.
+// Each request is a forum post with one card; its picture shows all items, and the forum list shows just the middle one (see renderForumStrip).
 // Setup (once, at start): data/request-demo.json = { "guildId", "name", "viewers": [user ids] }. The ids are kept in data/request-demo.channel.json.
 // The demo never writes to the donation store (no leaderboard credit).
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder, MessageFlags, PermissionFlagsBits, UserSelectMenuBuilder } from "discord.js";
-import { createCanvas, loadImage } from "@napi-rs/canvas";
-import { renderCover } from "./itemCatalog.js";
+import { renderForumStrip } from "./itemCatalog.js";
 import { getTomHook } from "./tomWebhook.js";
 
 const dataDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data");
@@ -25,7 +24,7 @@ export const DEMO_TAGS = [
 ];
 const STATE_NAMES = DEMO_TAGS.map((t) => t.name);
 const GUIDE_TAG = { name: "Start here", emoji: { name: "👉" }, moderated: true };
-const GUIDE_VERSION = 2; // raise it to update the pinned guide at the next start
+const GUIDE_VERSION = 3; // raise it to update the pinned guide at the next start
 const GUIDE_TITLE = "👉 TAP HERE to request items";
 const topicFor = (guideId) => `**Need items?** Tap here: <#${guideId}>
 **Want to help?** Open a request and press **I can help**.`;
@@ -83,18 +82,6 @@ export async function setupRequestDemo(guild) {
 
 const askButton = (label, style) => new ButtonBuilder().setCustomId("request:demoask").setLabel(label).setEmoji("🧺").setStyle(style);
 
-// Tom on a bright background, so the guide stands out between the item pictures.
-export async function guidePicture(tomFile, size = 512) {
-  const canvas = createCanvas(size, size);
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#ffc93c";
-  ctx.fillRect(0, 0, size, size);
-  const img = await loadImage(tomFile);
-  const scale = (size * 0.92) / Math.max(img.width, img.height);
-  ctx.drawImage(img, (size - img.width * scale) / 2, (size - img.height * scale) / 2, img.width * scale, img.height * scale);
-  return canvas.toBuffer("image/png");
-}
-
 export function guidePayload(picture) {
   const embed = new EmbedBuilder()
     .setTitle("Need A Helping Paw? 🧺")
@@ -117,25 +104,18 @@ export function guidePayload(picture) {
   };
 }
 
-// The pinned "how to request" post with the button that opens the picker: posted once, updated when GUIDE_VERSION changes.
+// The pinned "how to request" post with the button that opens the picker: posted once, posted again when GUIDE_VERSION changes.
 async function updateGuide(forum) {
   const state = read();
-  let thread = state.guideThreadId ? await forum.threads.fetch(state.guideThreadId).catch(() => null) : null;
-  if (thread && state.guideVersion === GUIDE_VERSION) return;
+  const old = state.guideThreadId ? await forum.threads.fetch(state.guideThreadId).catch(() => null) : null;
+  if (old && state.guideVersion === GUIDE_VERSION) return;
   const tomFile = path.join(dataDir, "tom-full.png");
-  const payload = guidePayload(fs.existsSync(tomFile) ? await guidePicture(tomFile) : null);
   const tag = forum.availableTags.find((t) => t.name === GUIDE_TAG.name)?.id;
   const hook = await getTomHook(forum);
-  if (thread) {
-    if (thread.archived) await thread.setArchived(false);
-    await hook.editMessage(thread.id, { threadId: thread.id, ...payload, attachments: [] });
-    await thread.setName(GUIDE_TITLE);
-    if (tag) await thread.setAppliedTags([tag]);
-  } else {
-    const message = await hook.send({ username: "Tom", threadName: GUIDE_TITLE, appliedTags: tag ? [tag] : [], ...payload });
-    thread = await forum.threads.fetch(message.channelId);
-    await thread.pin().catch((error) => console.error("Demo: could not pin the guide:", error.message));
-  }
+  const message = await hook.send({ username: "Tom", threadName: GUIDE_TITLE, appliedTags: tag ? [tag] : [], ...guidePayload(fs.existsSync(tomFile) ? tomFile : null) });
+  const thread = await forum.threads.fetch(message.channelId);
+  if (old) await old.delete("Replaced by the new guide").catch((error) => console.error("Demo: could not remove the old guide:", error.message)); // a forum has one pin
+  await thread.pin().catch((error) => console.error("Demo: could not pin the guide:", error.message));
   await forum.setTopic(topicFor(thread.id));
   // Members cannot write posts themselves, so the button is the only way in.
   await forum.permissionOverwrites.edit(forum.guild.roles.everyone, { SendMessages: false });
@@ -147,39 +127,30 @@ async function updateGuide(forum) {
 const demoRow = (userId) =>
   new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId(`request:demohelp:${userId}`).setLabel("I can help").setEmoji("🙋").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId(`request:demodone:${userId}`).setLabel("Mark done").setEmoji("✅").setStyle(ButtonStyle.Secondary),
-    askButton("Request items too", ButtonStyle.Secondary)
+    new ButtonBuilder().setCustomId(`request:demodone:${userId}`).setLabel("Completed").setEmoji("✅").setStyle(ButtonStyle.Secondary)
   );
 
-// card: the payload of buildCard() (embed without picture); strip: picture of all items with their amounts. Returns the thread.
-// The first message has one clear picture without a number, because the forum list shows the first picture of a post.
-export async function postDemoRequest(client, userId, items, card, strip) {
+// card: the payload of buildCard() (embed without picture). Returns the thread.
+export async function postDemoRequest(client, userId, items, card) {
   const forum = await client.channels.fetch(demoForumId() ?? "0").catch(() => null);
   if (!forum) throw new Error("The demo forum is not set up.");
   const hook = await getTomHook(forum);
-  const cover = await renderCover(items.map((i) => i.name));
-  if (cover) card.embeds[0].setImage(`attachment://${COVER}`);
+  const picture = await renderForumStrip(items);
+  if (picture) card.embeds[0].setImage("attachment://items.png");
   const message = await hook.send({
     username: "Tom",
     threadName: demoTitle(items),
     appliedTags: withState([], forum.availableTags, "Open"),
     embeds: card.embeds,
-    files: cover ? [{ attachment: cover, name: COVER }] : [],
+    files: picture ? [{ attachment: picture, name: "items.png" }] : [],
     components: [demoRow(userId)],
     allowedMentions: NO_PINGS,
   });
   const thread = await forum.threads.fetch(message.channelId);
-  if (strip) {
-    const all = new EmbedBuilder().setColor(card.embeds[0].data.color).setImage("attachment://items.png");
-    await hook
-      .send({ username: "Tom", threadId: thread.id, embeds: [all], files: [{ attachment: strip, name: "items.png" }], allowedMentions: NO_PINGS })
-      .catch((error) => console.error("Demo: could not post the item pictures:", error.message));
-  }
   await thread.members.add(userId).catch((error) => console.error("Demo: could not add the requester:", error.message));
   return thread;
 }
 
-const COVER = "cover.png";
 // Points the picture at the uploaded file again, so it stays on the card after an edit.
 const keepImage = (embed) => {
   const name = embed.data.image?.url?.split("?")[0].split("/").pop();
@@ -229,7 +200,7 @@ export async function handleDemoButton(interaction) {
     return;
   }
 
-  if (!canClose(interaction, requesterId)) return interaction.reply({ content: "Only the person asking (or staff) can mark this done.", flags });
+  if (!canClose(interaction, requesterId)) return interaction.reply({ content: "Only the person asking (or staff) can mark this as completed.", flags });
   if (action === "demodone") {
     const hint = helpersOf(interaction.message.embeds[0].description ?? "").filter((id) => id !== requesterId).slice(0, 10);
     const select = new UserSelectMenuBuilder().setCustomId(`request:demopick:${requesterId}`).setPlaceholder("Who helped?").setMinValues(1).setMaxValues(10);

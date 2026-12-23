@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const TOM_NAME = "Tom";
-const avatarFile = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data", "tom-avatar.png");
+const avatarFile = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data", "tom-avatar-full.png");
 
 // Finds (or creates) the bot-owned webhook named Tom in the channel.
 export async function getTomHook(channel) {

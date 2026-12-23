@@ -122,24 +122,45 @@ export function findClosest(text, limit = 25) {
   return scored.sort((a, b) => a.total - b.total || a.item.name.localeCompare(b.item.name)).slice(0, limit).map((r) => r.item);
 }
 
-// One clear picture of a single item, without a number (PNG buffer): the first listed item that has a picture, or null.
-export async function renderCover(names, size = 400) {
-  for (const name of names) {
-    const file = findItem(name)?.file;
-    if (!file) continue;
-    const large = file.replace(`${path.sep}hayday-icons${path.sep}`, `${path.sep}hayday-icons-original${path.sep}`);
-    const source = [large, file].find((f) => fs.existsSync(f));
-    if (!source) continue;
-    const img = await loadImage(source);
-    const canvas = createCanvas(size, size);
-    const ctx = canvas.getContext("2d");
-    ctx.imageSmoothingQuality = "high";
-    const scale = (size * 0.86) / Math.max(img.width, img.height);
-    const [w, h] = [img.width * scale, img.height * scale];
-    ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
-    return canvas.toBuffer("image/png");
+// Forum version of the strip. The forum list cuts a square out of the middle of a post's picture, so the middle square holds
+// exactly one item and no number: the amounts stand to the right of each item. An even number of items gets an empty place at the end.
+export async function renderForumStrip(entries, size = 200) {
+  const items = entries.map(({ name, amount }) => ({ item: findItem(name), amount })).filter((e) => e.item);
+  if (!items.length) return null;
+  const places = items.length % 2 ? items.length : items.length + 1;
+  const gap = Math.round(size * 0.5); // room for the amount
+  const canvas = createCanvas(gap + places * (size + gap), size);
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingQuality = "high";
+  ctx.textBaseline = "middle";
+  for (const [i, { item, amount }] of items.entries()) {
+    const x = gap + i * (size + gap);
+    const large = item.file?.replace(`${path.sep}hayday-icons${path.sep}`, `${path.sep}hayday-icons-original${path.sep}`);
+    const source = [large, item.file].find((f) => f && fs.existsSync(f));
+    if (source) {
+      const img = await loadImage(source);
+      const scale = (size * 0.92) / Math.max(img.width, img.height);
+      ctx.drawImage(img, x + (size - img.width * scale) / 2, (size - img.height * scale) / 2, img.width * scale, img.height * scale);
+    } else {
+      // No picture yet: a neutral tile with the item's initial.
+      ctx.fillStyle = "#4a4350";
+      ctx.beginPath();
+      ctx.roundRect(x + size * 0.12, size * 0.12, size * 0.76, size * 0.76, size * 0.14);
+      ctx.fill();
+      ctx.fillStyle = "#f0ebf2";
+      ctx.textAlign = "center";
+      ctx.font = `bold ${Math.round(size * 0.45)}px sans-serif`;
+      ctx.fillText(item.name.charAt(0).toUpperCase(), x + size / 2, size / 2);
+    }
+    const text = `x${amount}`;
+    ctx.fillStyle = "#f0ebf2";
+    ctx.textAlign = "left";
+    let font = Math.round(size * 0.27);
+    do ctx.font = `bold ${font}px sans-serif`;
+    while (ctx.measureText(text).width > gap - 6 && --font > 10);
+    ctx.fillText(text, x + size + 2, size * 0.76);
   }
-  return null;
+  return canvas.toBuffer("image/png");
 }
 
 // A strip of icons with the amount under each one (PNG buffer), or null if no listed item is in the catalogue.

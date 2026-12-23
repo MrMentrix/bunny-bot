@@ -345,7 +345,7 @@ export function buildCard(userId, note, items, tags = []) {
     .setColor(TOM_BROWN);
   const row = new ActionRowBuilder().addComponents(
     button(`request:help:${userId}`, "I can help", "🙋"),
-    button(`request:done:${userId}`, "Mark done", "✅")
+    button(`request:done:${userId}`, "Completed", "✅")
   );
   return { embeds: [embed], components: [row], allowedMentions: NO_PINGS, total: items.reduce((a, i) => a + i.amount, 0) };
 }
@@ -518,7 +518,7 @@ export async function handleButton(interaction) {
   }
 
   if (!canClose(interaction, requesterId)) {
-    return interaction.reply({ content: "Only the person asking (or staff) can mark this done.", flags });
+    return interaction.reply({ content: "Only the person asking (or staff) can mark this as completed.", flags });
   }
   if (getRequest(interaction.message.id)?.creditedAt) return interaction.reply({ content: "This one is already done.", flags });
 
@@ -602,7 +602,7 @@ async function handlePickerButton(interaction, action) {
     if (basket.demo) {
       const items = basketItems(basket);
       const { total, ...card } = buildCard(interaction.user.id, basket.note, items, getTags(interaction.user.id));
-      const thread = await postDemoRequest(interaction.client, interaction.user.id, items, card, await renderStrip(items));
+      const thread = await postDemoRequest(interaction.client, interaction.user.id, items, card);
       baskets.delete(interaction.user.id);
       return interaction.editReply({ content: `Demo post created: ${thread.url}`, embeds: [], components: [], files: [], attachments: [], allowedMentions: NO_PINGS });
     }
