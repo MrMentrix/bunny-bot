@@ -1,6 +1,6 @@
 // Every Monday (Sydney) posts last week's top helpers in #request-help, once per week.
 import { EmbedBuilder } from "discord.js";
-import { PANEL_COLOR } from "../config/theme.js";
+import { TOM_BROWN } from "../config/requestText.js";
 import { sendAsTom } from "./tomWebhook.js";
 import { getLastPostedWeek, leaderboard, previousWeekKey, setLastPostedWeek, weekKey } from "./supplyDonations.js";
 
@@ -20,7 +20,7 @@ export async function checkWeeklyPost(client, now = Date.now()) {
     const embed = new EmbedBuilder()
       .setTitle("Top helpers of last week")
       .setDescription(leaderboardLines(rows).join("\n"))
-      .setColor(PANEL_COLOR);
+      .setColor(TOM_BROWN);
     await sendAsTom(channel, {
       content: `Top helper of last week: <@${rows[0].userId}> with ${donationText(rows[0].donations)}, and wins a BEM set (89 barn expansion materials)! Thank you to everyone who helped!`,
       embeds: [embed],

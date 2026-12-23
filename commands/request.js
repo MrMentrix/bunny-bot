@@ -17,7 +17,7 @@ import {
   TextInputStyle,
   UserSelectMenuBuilder,
 } from "discord.js";
-import { PANEL_COLOR } from "../config/theme.js";
+import { TOM_BROWN } from "../config/requestText.js";
 import { findItem, renderStrip } from "../utils/itemCatalog.js";
 import { CATEGORIES, MAX_OPTIONS } from "../utils/requestCategories.js";
 import { creditRequest, getRequest, leaderboard, recordRequest, weekKey } from "../utils/supplyDonations.js";
@@ -42,7 +42,7 @@ export function buildPanel() {
   const embed = new EmbedBuilder()
     .setTitle("Need A Helping Paw? 🧺")
     .setDescription("Tap below, pick the items and amounts you need, and your neighbours will hop in to help 🩷")
-    .setColor(PANEL_COLOR);
+    .setColor(TOM_BROWN);
   return { embeds: [embed], components: [new ActionRowBuilder().addComponents(button("request:ask", "Request items", "🧺"))] };
 }
 
@@ -97,7 +97,7 @@ export function buildPicker(basket) {
   const basketText = items.length
     ? items.map((i) => `**${i.amount}x** ${i.name}`).join("\n") + `\n\n${items.length} item type${items.length === 1 ? "" : "s"}`
     : "Nothing picked yet.";
-  const embed = new EmbedBuilder().setTitle("🧺 Your request").setColor(PANEL_COLOR);
+  const embed = new EmbedBuilder().setTitle("🧺 Your request").setColor(TOM_BROWN);
   const rows = [];
   const category = CATEGORIES.find((c) => c.id === basket.catId);
   const note = basket.note ? `\n\n**Note:** ${basket.note}` : "";
@@ -203,7 +203,7 @@ export function buildCard(userId, note, items) {
   const embed = new EmbedBuilder()
     .setTitle("🧺 Supplies wanted")
     .setDescription([`**From:** <@${userId}>`, `**Needs:**\n${needs}`, note && `**Note:** ${note}`].filter(Boolean).join("\n"))
-    .setColor(PANEL_COLOR);
+    .setColor(TOM_BROWN);
   const row = new ActionRowBuilder().addComponents(
     button(`request:help:${userId}`, "I can help", "🙋"),
     button(`request:done:${userId}`, "Mark done", "✅")
@@ -261,7 +261,7 @@ export async function execute(interaction) {
       .setTitle("Top helpers this week")
       .setDescription(rows.length ? leaderboardLines(rows).join("\n") : "No helpers yet this week. Be the first!")
       .setFooter({ text: "Points = number of donations. Weeks run Monday to Sunday, Sydney time. The top helper wins a BEM set (89 barn expansion materials)." })
-      .setColor(PANEL_COLOR);
+      .setColor(TOM_BROWN);
     if (interaction.channelId === CHANNEL_ID) {
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       await sendAsTom(interaction.channel, { embeds: [embed] });
