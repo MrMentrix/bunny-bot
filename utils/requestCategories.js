@@ -17,8 +17,8 @@ const GROUPS = [
   ["Textiles", "Cotton fabric|Cotton shirt|Sweater|Blue sweater|Blue woolly hat|Violet dress|Wooly chaps"],
   ["Candles & Bouquets", "Raspberry candle|Strawberry candle|Bright bouquet|Rustic bouquet"],
   ["Smelter", "Iron bar|Silver bar|Gold bar|Platinum bar|Refined coal"],
-  ["Vegetables & Grains", "Wheat|Corn|Rice|Carrot|Broccoli|Chili pepper|Cucumber|Eggplant|Ginger|Lettuce|Mint|Mushroom|Onion|Potato|Pumpkin|Tomato|Sesame|Sugarcane"],
-  ["Fruit, Flowers & Fibre", "Strawberry|Grapes|Watermelon|Cotton|Indigo|Peony|Sunflower|Tea leaf|Egg|Wool"],
+  ["Crops", "Asparagus|Beetroot|Bell pepper|Black bean|Broccoli|Cabbage|Carrot|Chamomile|Chickpea|Chili pepper|Corn|Cotton|Cucumber|Eggplant|Garlic|Ginger|Indigo|Lettuce|Lily|Mint|Mushroom|Oats|Onion|Peony|Pineapple|Potato|Pumpkin|Rice|Sesame|Soybean|Strawberry|Sugarcane|Sunflower|Tea leaf|Tomato|Watermelon|Wheat"],
+  ["Animal Products & Fruit", "Egg|Wool|Grapes"],
 ];
 
 export const MAX_OPTIONS = 25;
