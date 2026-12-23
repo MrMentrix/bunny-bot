@@ -15,11 +15,13 @@ import {
   FileUploadBuilder,
 } from "discord.js";
 import {
-  loadContest, saveContest, openContest, addEntry, approvedList, setEntryStatus, statusOfEntry, startVoting, castVote, closeVoting, statusOf, imageDir, imagePath,
+  loadContest, saveContest, openContest, addEntry, approvedList, setEntryStatus, approvePhoto, useCrop, photosOf, allFilesOf, statusOfEntry, startVoting, castVote, closeVoting, statusOf, imageDir, imagePath,
 } from "../utils/contestStore.js";
 
 const NO_PINGS = { parse: [] };
 const MAX_BYTES = 10 * 1024 * 1024;
+const MAX_PHOTOS = 5;
+const MAX_MESSAGE_BYTES = 20 * 1024 * 1024; // more than this in one message is sent photo by photo
 const EXTENSIONS = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" };
 const HOOK_NAME = "Baptiste";
 
@@ -59,6 +61,7 @@ const send = async (guild, channel, payload) => {
 };
 
 const fileOf = (entry) => ({ attachment: imagePath(entry.file), name: entry.file });
+const rawFile = (file) => ({ attachment: imagePath(file), name: file });
 // Public files get a neutral name so nothing about the owner can leak through the attachment URL.
 const publicFileOf = (entry) => ({ attachment: imagePath(entry.file), name: `entry-${entry.no}${path.extname(entry.file)}` });
 
@@ -67,21 +70,50 @@ const STATUS_COLOR = { pending: CONTEST_RED, approved: 0x57f287, rejected: 0xed4
 const STATUS_LABEL = { pending: "Waiting for review", approved: "Approved", rejected: "Rejected" };
 
 // Private staff review card (log channel). Mentions the member, so it must never go to a public channel.
-export function reviewCard(entry, { replaced = false, image } = {}) {
+// With several photos there is one Approve button per photo. entry.split: the photos are separate messages (too big for one).
+export function reviewCard(entry, { replaced = false } = {}) {
   const status = statusOfEntry(entry);
-  const embed = new EmbedBuilder()
+  const photos = photosOf(entry);
+  const several = photos.length > 1;
+  const used = (file) => status === "approved" && entry.file === file;
+  const main = new EmbedBuilder()
     .setColor(STATUS_COLOR[status])
     .setTitle(`Entry #${entry.no}${replaced ? " (replaced)" : ""} · ${STATUS_LABEL[status]}`)
-    .setDescription(`<@${entry.userId}>`)
-    .setImage(image ?? `attachment://${entry.file}`)
+    .setDescription(`<@${entry.userId}>${several && status === "pending" ? `\n${photos.length} photos: approve the right one, or upload a cropped picture.` : ""}`)
     .setTimestamp(entry.at);
+  const embeds = [main];
+  const shown = [...(entry.crop ? [[entry.crop, "Cropped picture"]] : []), ...(entry.split ? [] : photos.map((file, i) => [file, several ? `Photo ${i + 1}` : "Original"]))];
+  if (shown.length === 1) main.setImage(`attachment://${shown[0][0]}`);
+  else for (const [file, title] of shown) embeds.push(new EmbedBuilder().setColor(STATUS_COLOR[used(file) ? "approved" : "pending"]).setTitle(`${title}${used(file) ? " ✅ used" : ""}`).setImage(`attachment://${file}`));
   const done = status === "rejected";
-  const row = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId(`contest:approve:${entry.no}`).setLabel("Approve").setStyle(ButtonStyle.Success).setDisabled(done || status === "approved"),
-    new ButtonBuilder().setCustomId(`contest:reject:${entry.no}`).setLabel("Reject").setStyle(ButtonStyle.Danger).setDisabled(done),
-    new ButtonBuilder().setCustomId(`contest:replace:${entry.no}`).setLabel("Replace picture").setStyle(ButtonStyle.Secondary).setDisabled(done)
+  const approve = photos.map((file, i) =>
+    new ButtonBuilder().setCustomId(`contest:approve:${entry.no}:${i}`).setLabel(several ? `Approve photo ${i + 1}` : entry.crop ? "Use original" : "Approve").setStyle(ButtonStyle.Success).setDisabled(done || used(file))
   );
-  return { embeds: [embed], components: [row], allowedMentions: NO_PINGS };
+  const rest = [
+    new ButtonBuilder().setCustomId(`contest:replace:${entry.no}`).setLabel("Upload cropped picture").setEmoji("✂️").setStyle(ButtonStyle.Secondary).setDisabled(done),
+    new ButtonBuilder().setCustomId(`contest:reject:${entry.no}`).setLabel("Reject").setStyle(ButtonStyle.Danger).setDisabled(done),
+  ];
+  const rows = several ? [approve, rest] : [[...approve, ...rest]];
+  return { embeds, components: rows.map((r) => new ActionRowBuilder().addComponents(...r)), allowedMentions: NO_PINGS };
+}
+
+// Posts the review card with all photos; photos that are too big together follow one by one.
+export async function postReview(guild, channel, entry, replaced = false) {
+  const photos = photosOf(entry);
+  const bytes = photos.reduce((sum, file) => sum + fs.statSync(imagePath(file)).size, 0);
+  if (photos.length === 1 || bytes <= MAX_MESSAGE_BYTES) {
+    try {
+      const msg = await send(guild, channel, { ...reviewCard(entry, { replaced }), files: photos.map(rawFile) });
+      return { logMsgId: msg.id };
+    } catch (error) {
+      if (photos.length === 1) throw error;
+      console.error("Contest review post failed, sending the photos one by one:", error.message);
+    }
+  }
+  const msg = await send(guild, channel, reviewCard({ ...entry, split: true }, { replaced }));
+  const extraMsgIds = [];
+  for (const [i, file] of photos.entries()) extraMsgIds.push((await send(guild, channel, { content: `Entry #${entry.no}, photo ${i + 1}`, files: [rawFile(file)] })).id);
+  return { logMsgId: msg.id, split: true, extraMsgIds };
 }
 
 // Public voting card: only "Entry #N", the picture and the Vote button. No owner, no caption.
@@ -106,38 +138,42 @@ async function downloadPicture(picture) {
 
 const newFileName = (ext) => `${crypto.randomBytes(8).toString("hex")}.${ext}`;
 
-// Shared entry logic for the modal submit. Takes the uploaded attachment; the interaction must be unreplied.
-async function enterContest(interaction, picture) {
-  const state = loadContest();
-  if (state.phase !== "entries") return reply(interaction, "Entries are not open right now.");
-  if (!EXTENSIONS[picture.contentType?.split(";")[0]]) return reply(interaction, "Please upload a PNG, JPG, WEBP or GIF image.");
-  if (picture.size > MAX_BYTES) return reply(interaction, "That picture is too big (max 10 MB).");
+// Entry logic for the modal submit. Takes the uploaded attachments; the interaction must be unreplied.
+async function enterContest(interaction, pictures) {
+  if (loadContest().phase !== "entries") return reply(interaction, "Entries are not open right now.");
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-  const got = await downloadPicture(picture);
-  if (got.error) return interaction.editReply(got.error);
-  const fresh = loadContest();
-  const file = newFileName(got.ext);
-  const result = addEntry(fresh, { userId: interaction.user.id, file });
+  const got = await Promise.all(pictures.slice(0, MAX_PHOTOS).map(downloadPicture));
+  const bad = got.find((g) => g.error);
+  if (bad) return interaction.editReply(bad.error);
+  const state = loadContest();
+  const files = got.map((g) => newFileName(g.ext));
+  const result = addEntry(state, { userId: interaction.user.id, files });
   if (result.error) return interaction.editReply(result.error);
   fs.mkdirSync(imageDir, { recursive: true });
-  fs.writeFileSync(imagePath(file), got.buffer);
+  files.forEach((file, i) => fs.writeFileSync(imagePath(file), got[i].buffer));
+  saveContest(state); // before anything slow, so entries sent at the same time never overwrite each other
   const { entry, previous } = result;
-  const logChannel = interaction.guild.channels.cache.get(fresh.logChannelId) ?? interaction.channel;
+  const logChannel = interaction.guild.channels.cache.get(state.logChannelId) ?? interaction.channel;
   if (previous) {
     try {
       const { hook } = await baptiste(interaction.guild, logChannel);
-      if (previous.logMsgId) await hook.deleteMessage(previous.logMsgId);
+      for (const id of [previous.logMsgId, ...(previous.extraMsgIds ?? [])].filter(Boolean)) await hook.deleteMessage(id).catch(() => {});
     } catch {}
-    fs.rmSync(imagePath(previous.file), { force: true });
+    for (const file of allFilesOf(previous)) fs.rmSync(imagePath(file), { force: true });
   }
   try {
-    const msg = await send(interaction.guild, logChannel, { ...reviewCard(entry, { replaced: Boolean(previous) }), files: [fileOf(entry)] });
-    entry.logMsgId = msg.id;
+    const posted = await postReview(interaction.guild, logChannel, entry, Boolean(previous));
+    const fresh = loadContest();
+    if (fresh.entries[entry.no]?.at === entry.at) {
+      Object.assign(fresh.entries[entry.no], posted);
+      saveContest(fresh);
+    }
   } catch (error) {
     console.error("Contest review post failed:", error.message);
   }
-  saveContest(fresh);
-  return interaction.editReply(`Your entry is saved as **Entry #${entry.no}**. Staff will check it before it appears in the voting. You can press the button again to replace it until entries close.`);
+  return interaction.editReply(
+    `Your entry is saved as **Entry #${entry.no}**${files.length > 1 ? ` with ${files.length} photos. We'll pick the best one for you` : ""}. Staff will check it before it appears in the voting. You can press the button again to replace it until entries close.`
+  );
 }
 
 export function entryModal() {
@@ -146,20 +182,20 @@ export function entryModal() {
     .setTitle("Festive Farm Contest")
     .addLabelComponents(
       new LabelBuilder()
-        .setLabel("Screenshot of your submitted design")
-        .setDescription("Must show the SUBMITTED festive farm design, not the design phase. One image.")
-        .setFileUploadComponent(new FileUploadBuilder().setCustomId("picture").setMinValues(1).setMaxValues(1).setRequired(true))
+        .setLabel("Screenshots of your SUBMITTED design")
+        .setDescription(`Not sure which area to show? Send up to ${MAX_PHOTOS} photos and we'll pick the best one.`)
+        .setFileUploadComponent(new FileUploadBuilder().setCustomId("picture").setMinValues(1).setMaxValues(MAX_PHOTOS).setRequired(true))
     );
 }
 
 export function replaceModal(no) {
   return new ModalBuilder()
     .setCustomId(`contest:replaced:${no}`)
-    .setTitle(`Replace picture of Entry #${no}`)
+    .setTitle(`Cropped picture for Entry #${no}`)
     .addLabelComponents(
       new LabelBuilder()
         .setLabel("Cropped / edited picture")
-        .setDescription("Replaces the stored image. The entry goes back to waiting for review until you press Approve.")
+        .setDescription("This one is used in the voting and counts as approved. The original photos stay on the card.")
         .setFileUploadComponent(new FileUploadBuilder().setCustomId("picture").setMinValues(1).setMaxValues(1).setRequired(true))
     );
 }
@@ -200,11 +236,11 @@ export const announcement = () => ({
       .setDescription(
         [
           "**1. Snap it.** Take a screenshot of your **submitted** festive farm design. Screenshots from the design phase don't count.",
-          "**2. Send it.** Press **Submit entry** below and upload it.",
+          "**2. Send it.** Press **Submit entry** below and upload it. Not sure which area to show? Send up to 5 photos, and we'll pick the best one!",
           "**3. Wait for the big reveal.** Staff check every entry, then it joins the gallery **anonymously**. No names, only art!",
           "**4. Vote.** Votes are secret, and the winner is revealed at the end.",
           "",
-          "One entry per member. Found a better angle? Press the button again to swap your picture until entries close.",
+          "One entry per member. Found a better angle? Press the button again to swap your photos until entries close.",
         ].join("\n")
       ),
   ],
@@ -297,7 +333,7 @@ export async function execute(interaction) {
 const deny = (interaction) => reply(interaction, "Only staff can review entries.");
 
 export async function handleButton(interaction) {
-  const [, action, noText] = interaction.customId.split(":");
+  const [, action, noText, photo] = interaction.customId.split(":");
   if (action === "enter") {
     if (loadContest().phase !== "entries") return reply(interaction, "Entries are not open right now.");
     return interaction.showModal(entryModal());
@@ -309,10 +345,10 @@ export async function handleButton(interaction) {
       if (state.phase !== "entries" || !state.entries[noText]) return reply(interaction, "Entries are closed or this entry no longer exists.");
       return interaction.showModal(replaceModal(noText));
     }
-    const result = setEntryStatus(state, noText, action === "approve" ? "approved" : "rejected");
+    const result = action === "approve" ? approvePhoto(state, noText, Number(photo ?? 0)) : setEntryStatus(state, noText, "rejected");
     if (result.error) return reply(interaction, result.error);
     saveContest(state);
-    const card = reviewCard(result.entry, { image: interaction.message.embeds[0]?.image?.url });
+    const card = reviewCard(result.entry);
     delete card.allowedMentions;
     return interaction.update({ embeds: card.embeds, components: card.components, allowedMentions: NO_PINGS });
   }
@@ -338,29 +374,29 @@ async function replacePicture(interaction, noText) {
   const fresh = loadContest();
   const current = fresh.entries[noText];
   if (!current) return interaction.editReply("This entry no longer exists.");
-  const oldFile = current.file;
-  current.file = newFileName(got.ext);
-  current.status = "pending";
+  const file = newFileName(got.ext);
+  const result = useCrop(fresh, noText, file);
+  if (result.error) return interaction.editReply(result.error);
   fs.mkdirSync(imageDir, { recursive: true });
-  fs.writeFileSync(imagePath(current.file), got.buffer);
+  fs.writeFileSync(imagePath(file), got.buffer);
   saveContest(fresh);
-  fs.rmSync(imagePath(oldFile), { force: true });
+  if (result.oldCrop) fs.rmSync(imagePath(result.oldCrop), { force: true });
   try {
     const logChannel = interaction.guild.channels.cache.get(fresh.logChannelId) ?? interaction.channel;
     const { hook } = await baptiste(interaction.guild, logChannel);
-    const card = reviewCard(current);
-    await hook.editMessage(current.logMsgId, { ...card, attachments: [], files: [fileOf(current)] });
+    // Keep the photos that are already on the card and add the cropped one.
+    const keep = [...(interaction.message?.attachments?.values() ?? [])].filter((a) => a.name !== result.oldCrop);
+    await hook.editMessage(current.logMsgId, { ...reviewCard(current), attachments: keep, files: [rawFile(file)] });
   } catch (error) {
     console.error("Contest review card update failed:", error.message);
-    return interaction.editReply("The picture is replaced, but I couldn't update the review card.");
+    return interaction.editReply("The cropped picture is saved and approved, but I couldn't update the review card.");
   }
-  return interaction.editReply(`Picture of Entry #${current.no} replaced. It is waiting for review again: press Approve when it looks right.`);
+  return interaction.editReply(`Entry #${current.no} now uses your cropped picture and is approved.`);
 }
 
 export async function handleModalSubmit(interaction) {
   const [, action, noText] = interaction.customId.split(":");
   if (action === "replaced") return replacePicture(interaction, noText);
   if (interaction.customId !== "contest:entry") return;
-  const picture = interaction.fields.getUploadedFiles("picture", true).first();
-  return enterContest(interaction, picture);
+  return enterContest(interaction, [...interaction.fields.getUploadedFiles("picture", true).values()]);
 }

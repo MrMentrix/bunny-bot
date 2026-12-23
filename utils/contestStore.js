@@ -31,11 +31,12 @@ export function openContest(state, { entryChannelId, logChannelId, force = false
 }
 
 // Adds or replaces the member's entry (the number stays on replace; a new picture always starts as pending review). Returns { entry, previous }.
-export function addEntry(state, { userId, file, at = Date.now() }) {
+// files: the member's photos; file: the one that is used (the first until staff pick another); crop: a picture cropped by staff.
+export function addEntry(state, { userId, files, at = Date.now() }) {
   if (state.phase !== "entries") return { error: "Entries are not open right now." };
   const existing = Object.values(state.entries).find((e) => e.userId === userId);
   const no = existing?.no ?? state.nextNo++;
-  const entry = { no, userId, file, at, status: "pending", logMsgId: null };
+  const entry = { no, userId, files, file: files[0], crop: null, at, status: "pending", logMsgId: null };
   state.entries[no] = entry;
   return { entry, previous: existing ?? null };
 }
@@ -54,6 +55,29 @@ export function setEntryStatus(state, no, status) {
   if (!entry) return { error: "That entry does not exist (anymore)." };
   entry.status = status;
   return { entry };
+}
+
+export const photosOf = (entry) => entry.files ?? [entry.file];
+export const allFilesOf = (entry) => [...new Set([entry.crop, ...photosOf(entry), entry.file].filter(Boolean))];
+
+// Approves the entry with one of the member's photos.
+export function approvePhoto(state, no, index = 0) {
+  const file = state.entries[no] && photosOf(state.entries[no])[index];
+  if (state.entries[no] && !file) return { error: "That photo does not exist (anymore)." };
+  const result = setEntryStatus(state, no, "approved");
+  if (!result.error) result.entry.file = file;
+  return result;
+}
+
+// Uses a picture cropped by staff; it counts as approved. The member's photos stay, so it can be cropped again. Returns the old crop.
+export function useCrop(state, no, file) {
+  const result = setEntryStatus(state, no, "approved");
+  if (result.error) return result;
+  const oldCrop = result.entry.crop ?? null;
+  result.entry.files = photosOf(result.entry);
+  result.entry.crop = file;
+  result.entry.file = file;
+  return { ...result, oldCrop };
 }
 
 export function startVoting(state, voteChannelId) {

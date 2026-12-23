@@ -91,7 +91,7 @@ export const SECTIONS = [
       "`/contest vote` · in the voting channel: posts all **approved** entries anonymously (picture only) with Vote buttons; entries still waiting are listed in the reply and not posted",
       "`/contest close` · ends voting and reveals the winner and top 3 (counts stay hidden until then); `/contest status` · phase, entries, voters",
       "Members enter with the Submit entry button (picture upload only, no caption); one entry each, one secret vote each (not for their own entry).",
-      "Each entry arrives as a review card in the log channel: **Approve**, **Reject** or **Replace picture** (upload a cropped version; goes back to pending until approved). Needs Manage Messages.",
+      "Each entry arrives as a review card in the log channel: **Approve** (one button per photo), **Upload cropped picture** (is approved right away) or **Reject**. Needs Manage Messages.",
     ],
   },
   {

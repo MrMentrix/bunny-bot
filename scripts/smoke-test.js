@@ -43,4 +43,19 @@ if (!isBump(bump) || isBump({ ...bump, author: { id: "1" } }) || isBump({ ...bum
 if (afterBump({ lastBump: 5 }, 9).dueAt !== 9 + 7200000 || afterBump({ lastBump: 9, dueAt: 1 }, 5).dueAt !== 1) { failed++; console.error("FAIL afterBump"); }
 buildReminder().embeds[0].toJSON();
 
+const store = await import(pathToFileURL(path.join(root, "utils/contestStore.js")).href);
+const contest = await import(pathToFileURL(path.join(root, "commands/contest.js")).href);
+const st = store.openContest(store.emptyContest(), { entryChannelId: "1", logChannelId: "2" }).state;
+const { entry } = store.addEntry(st, { userId: "7", files: ["a.png", "b.png", "c.png"] });
+const labels = () => contest.reviewCard(entry).components.flatMap((r) => r.toJSON().components.map((b) => `${b.label}${b.disabled ? "-" : ""}`)).join("|");
+if (labels() !== "Approve photo 1|Approve photo 2|Approve photo 3|Upload cropped picture|Reject" || contest.reviewCard(entry).embeds.length !== 4) { failed++; console.error("FAIL contest review card"); }
+store.approvePhoto(st, 1, 1);
+if (entry.file !== "b.png" || entry.status !== "approved" || !labels().includes("Approve photo 2-")) { failed++; console.error("FAIL approvePhoto"); }
+if (!store.approvePhoto(st, 1, 9).error) { failed++; console.error("FAIL approvePhoto range"); }
+if (store.useCrop(st, 1, "d.png").oldCrop !== null || store.useCrop(st, 1, "e.png").oldCrop !== "d.png" || entry.file !== "e.png" || store.allFilesOf(entry).join() !== "e.png,a.png,b.png,c.png") { failed++; console.error("FAIL useCrop"); }
+if (store.photosOf({ file: "old.png" }).join() !== "old.png") { failed++; console.error("FAIL photosOf"); }
+contest.reviewCard({ no: 1, userId: "7", file: "old.png", at: 1 }).embeds[0].toJSON();
+contest.entryModal().toJSON();
+contest.replaceModal("1").toJSON();
+
 process.exit(failed ? 1 : 0);
