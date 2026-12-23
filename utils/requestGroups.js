@@ -1,9 +1,8 @@
 // Hay Day machines and what they make (from the Hay Day wiki) plus animal products and crops.
 // Item names must match assets/manifest.json. Every item may appear once; the first listing wins.
 export const GROUPS = [
-  ["Animal Products", "Egg|Milk|Goat milk|Wool|Bacon|Lamb chop|Duck feather"],
+  ["Animal Products", "Egg|Milk|Goat milk|Wool|Bacon|Lamb chop|Duck feather|Lobster tail"],
   ["Mine", "Coal|Iron ore|Silver ore|Gold ore|Platinum ore|Clay"],
-  ["Lobster Pool", "Lobster tail"],
   ["Feed Mill", "Chicken feed|Cow feed|Pig feed|Sheep feed|Lamb feed|Goat feed|Wheat bundle|Meat bucket"],
   ["Bakery", "Bread|Corn bread|Cookie|Raspberry muffin|Blackberry muffin|Pizza|Blueberry muffin|Spicy pizza|Potato bread|Frutti di Mare pizza|Gingerbread cookie|Banana bread|Macaroon|Pineapple coconut bars"],
   ["Dairy", "Cream|Butter|Cheese|Goat cheese"],
@@ -16,9 +15,7 @@ export const GROUPS = [
   ["Cake Oven", "Carrot cake|Cream cake|Red berry cake|Cheesecake|Blueberry cheesecake|Strawberry cake|Chocolate cake|Potato feta cake|Honey apple cake|Fancy cake|Pineapple cake|Lemon cake|Fruit cake|Chocolate roll|Pomegranate cake"],
   ["Smelter", "Silver bar|Gold bar|Platinum bar|Refined coal|Iron bar"],
   ["Juice Press", "Carrot juice|Apple juice|Cherry juice|Tomato juice|Berry juice|Pineapple juice|Orange juice|Grape juice|Passion fruit juice|Watermelon juice|Mango juice|Guava juice"],
-  ["Lure Workbench", "Red lure|Green lure|Blue lure|Purple lure|Gold lure"],
   ["Ice Cream Maker", "Vanilla ice cream|Cherry popsicle|Strawberry ice cream|Chocolate ice cream|Sesame ice cream|Peanut butter milkshake|Orange sorbet|Affogato|Peach ice cream|Mint ice cream|Banana split|Coconut ice cream|Fruit sorbet"],
-  ["Net Maker", "Fishing net|Mystery net|Lobster trap|Duck trap"],
   ["Döner Kebab Stand", "Lamb doner wrap|Spicy bean doner|Tower doner supreme"],
   ["Jam Maker", "Apple jam|Raspberry jam|Blackberry jam|Cherry jam|Strawberry jam|Blueberry chutney|Marmalade|Peach jam|Grape jam|Plum jam|Passion fruit jam"],
   ["Jeweler", "Bracelet|Necklace|Diamond ring|Iron bracelet|Flower pendant"],

@@ -88,31 +88,38 @@ export function removeLine(basket, name) {
   return basket.items.delete(name);
 }
 
-// Flat alphabetical list of the whole catalogue as menu pages of at most 25, grouped three menus per screen,
-// each page labelled with the short range it covers (e.g. "A to Bu").
+// Flat alphabetical list of the whole catalogue as menu pages of at most 25 items, grouped by first letter
+// (small letters share a menu, e.g. "C-D"; big letters are split, e.g. "B (2/3)"), four menus per screen.
 export function buildBrowse(names = ITEMS.map((i) => i.name)) {
   const sorted = [...names].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
-  const count = Math.max(1, Math.ceil(sorted.length / MAX_OPTIONS));
-  const size = Math.ceil(sorted.length / count);
-  const pages = Array.from({ length: count }, (_, p) => sorted.slice(p * size, (p + 1) * size)).filter((p) => p.length);
-  const low = (n) => n.toLowerCase();
-  const cut = (name, len) => {
-    const t = name.slice(0, len);
-    return t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
+  const byLetter = new Map();
+  for (const name of sorted) {
+    const letter = name.charAt(0).toUpperCase();
+    if (!byLetter.has(letter)) byLetter.set(letter, []);
+    byLetter.get(letter).push(name);
+  }
+  const pages = [];
+  let run = [];
+  const flush = () => {
+    if (!run.length) return;
+    const letters = run.map(([l]) => l);
+    pages.push({ items: run.flatMap(([, n]) => n), label: letters.length > 1 ? `${letters[0]}-${letters.at(-1)}` : letters[0] });
+    run = [];
   };
-  const labels = pages.map((page, i) => {
-    const first = page[0];
-    const last = page.at(-1);
-    let a = 1;
-    const before = pages[i - 1]?.at(-1);
-    while (before && a < first.length && low(first.slice(0, a)) === low(before.slice(0, a))) a++;
-    let b = 1;
-    const after = pages[i + 1]?.[0];
-    while (after && b < last.length && low(last.slice(0, b)) === low(after.slice(0, b))) b++;
-    return `${cut(first, a).trim()} to ${cut(last, b).trim()}`;
-  });
+  for (const [letter, list] of byLetter) {
+    if (list.length > MAX_OPTIONS) {
+      flush();
+      const parts = Math.ceil(list.length / MAX_OPTIONS);
+      const size = Math.ceil(list.length / parts);
+      for (let p = 0; p < parts; p++) pages.push({ items: list.slice(p * size, (p + 1) * size), label: `${letter} (${p + 1}/${parts})` });
+      continue;
+    }
+    if (run.reduce((n, [, l]) => n + l.length, 0) + list.length > MAX_OPTIONS) flush();
+    run.push([letter, list]);
+  }
+  flush();
   const screens = [];
-  for (let i = 0; i < pages.length; i += 3) screens.push(pages.slice(i, i + 3).map((items, k) => ({ items, label: labels[i + k] })));
+  for (let i = 0; i < pages.length; i += 4) screens.push(pages.slice(i, i + 4));
   return screens;
 }
 export const BROWSE = buildBrowse();
@@ -181,13 +188,13 @@ export function buildPicker(basket) {
     const page = Math.min(Math.max(0, basket.browsePage), BROWSE.length - 1);
     const screen = BROWSE[page];
     embed.setTitle("🔤 All items A-Z");
-    embed.setDescription(`${basketText}${note}\n\nPick an item from the alphabetical lists. Screen ${page + 1} of ${BROWSE.length}.`);
+    embed.setDescription(`${basketText}${note}\n\nPick an item from the alphabetical lists (menus start with the letter shown). Screen ${page + 1} of ${BROWSE.length}.`);
     screen.forEach((menu, k) => {
       rows.push(
         new ActionRowBuilder().addComponents(
           new StringSelectMenuBuilder()
             .setCustomId(`request:all:${k}`)
-            .setPlaceholder(`Items ${menu.label}`)
+            .setPlaceholder(`${menu.label}: ${menu.items[0]} ... ${menu.items.at(-1)}`.slice(0, 150))
             .addOptions(menu.items.map((name) => ({ label: name.slice(0, 100), value: name, description: basket.items.has(name) ? `In your request: ${basket.items.get(name)}x` : undefined })))
         )
       );
@@ -310,7 +317,7 @@ export function buildSearchModal() {
 }
 
 export function buildNoteModal(basket) {
-  const input = new TextInputBuilder().setCustomId("note").setLabel("Note (optional)").setPlaceholder("Anything helpers should know?").setStyle(TextInputStyle.Short).setMaxLength(100).setRequired(false);
+  const input = new TextInputBuilder().setCustomId("note").setLabel("Note (optional)").setPlaceholder("e.g. Please send to my other account, farm tag #ABC123").setStyle(TextInputStyle.Short).setMaxLength(100).setRequired(false);
   if (basket.note) input.setValue(basket.note);
   return new ModalBuilder().setCustomId("request:noteform").setTitle("Add a note").addComponents(new ActionRowBuilder().addComponents(input));
 }

@@ -27,9 +27,12 @@ for (const [, names] of GROUPS) for (const name of names.split("|")) derbyKeys.a
 // Items that exist but have no picture yet (icon = null); they show up by name everywhere, as a plain tile on the card.
 export const NO_ICON_ITEMS = ["Steamed Mussels", "Grilled Mussels", "Mussel Linguine", "Mussel Chowder", "Mussel Nigiri"];
 
+// Fishing gear cannot be donated, so it is not offered in requests.
+const EXCLUDED = new Set(["Red lure", "Green lure", "Blue lure", "Purple lure", "Gold lure", "Fishing net", "Mystery net", "Lobster trap", "Duck trap"].map(itemKey));
+
 export const ITEMS = [
   ...manifest
-    .filter((m) => derbyKeys.has(itemKey(m.name)))
+    .filter((m) => derbyKeys.has(itemKey(m.name)) && !EXCLUDED.has(itemKey(m.name)))
     .map((m) => ({ name: m.name, key: itemKey(m.name), file: path.join(root, m.file) })),
   ...NO_ICON_ITEMS.filter((name) => !manifest.some((m) => itemKey(m.name) === itemKey(name))).map((name) => ({ name, key: itemKey(name), file: null })),
 ]
