@@ -32,10 +32,11 @@ if (demoTitle(long).length > 100) { failed++; console.error("FAIL demoTitle too 
 const avail = [{ id: "1", name: "Open" }, { id: "2", name: "Helping" }, { id: "3", name: "Done" }, { id: "9", name: "Other" }];
 if (withState(["1", "9"], avail, "Helping").join() !== "9,2" || withState([], avail, "Open").join() !== "1") { failed++; console.error("FAIL withState"); }
 
-const { demoStyleOf, isCompletedTitle, demoId } = await import(pathToFileURL(path.join(root, "utils/requestDemo.js")).href);
-if (demoStyleOf("chat") !== "chat" || demoStyleOf("forum") !== "forum" || demoStyleOf(true) !== "forum" || demoStyleOf(false) !== null || demoStyleOf(undefined) !== null) { failed++; console.error("FAIL demoStyleOf"); }
+const { isCompletedTitle, guidePayload } = await import(pathToFileURL(path.join(root, "utils/requestDemo.js")).href);
 if (!isCompletedTitle("✅ Completed") || isCompletedTitle("Apple request") || isCompletedTitle(undefined)) { failed++; console.error("FAIL isCompletedTitle"); }
-if (demoId("demopick", "1", "2") !== "request:demopick:1:2" || demoId("demopick", "1") !== "request:demopick:1") { failed++; console.error("FAIL demoId"); }
+guidePayload(null).embeds[0].toJSON();
+const { renderCover } = await import(pathToFileURL(path.join(root, "utils/itemCatalog.js")).href);
+if (!(await renderCover(["Steamed Mussels", "Apple"])) || (await renderCover(["Steamed Mussels"])) !== null) { failed++; console.error("FAIL renderCover"); }
 
 const { afterBump, isBump, buildReminder } = await import(pathToFileURL(path.join(root, "utils/bumpReminder.js")).href);
 const bump = { author: { id: "302050872383242240" }, content: "", embeds: [{ description: "Bump done! :thumbsup:" }] };

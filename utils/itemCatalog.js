@@ -122,6 +122,26 @@ export function findClosest(text, limit = 25) {
   return scored.sort((a, b) => a.total - b.total || a.item.name.localeCompare(b.item.name)).slice(0, limit).map((r) => r.item);
 }
 
+// One clear picture of a single item, without a number (PNG buffer): the first listed item that has a picture, or null.
+export async function renderCover(names, size = 400) {
+  for (const name of names) {
+    const file = findItem(name)?.file;
+    if (!file) continue;
+    const large = file.replace(`${path.sep}hayday-icons${path.sep}`, `${path.sep}hayday-icons-original${path.sep}`);
+    const source = [large, file].find((f) => fs.existsSync(f));
+    if (!source) continue;
+    const img = await loadImage(source);
+    const canvas = createCanvas(size, size);
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingQuality = "high";
+    const scale = (size * 0.86) / Math.max(img.width, img.height);
+    const [w, h] = [img.width * scale, img.height * scale];
+    ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+    return canvas.toBuffer("image/png");
+  }
+  return null;
+}
+
 // A strip of icons with the amount under each one (PNG buffer), or null if no listed item is in the catalogue.
 export async function renderStrip(entries) {
   const cell = 96;
