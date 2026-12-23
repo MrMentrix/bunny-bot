@@ -97,11 +97,20 @@ export function reviewCard(entry, { replaced = false } = {}) {
   return { embeds, components: rows.map((r) => new ActionRowBuilder().addComponents(...r)), allowedMentions: NO_PINGS };
 }
 
+const bytesOf = (files) => files.reduce((sum, file) => sum + fs.statSync(imagePath(file)).size, 0);
+
+// The card after a crop: every picture is uploaded again (Discord drops pictures that are only in embeds otherwise).
+// Too big together: the card shows only the cropped one.
+export function cropUpdate(entry) {
+  if (!entry.split && bytesOf(allFilesOf(entry)) > MAX_MESSAGE_BYTES) entry.split = true;
+  const files = entry.split ? [entry.crop] : allFilesOf(entry);
+  return { ...reviewCard(entry), attachments: [], files: files.map(rawFile) };
+}
+
 // Posts the review card with all photos; photos that are too big together follow one by one.
 export async function postReview(guild, channel, entry, replaced = false) {
   const photos = photosOf(entry);
-  const bytes = photos.reduce((sum, file) => sum + fs.statSync(imagePath(file)).size, 0);
-  if (photos.length === 1 || bytes <= MAX_MESSAGE_BYTES) {
+  if (photos.length === 1 || bytesOf(photos) <= MAX_MESSAGE_BYTES) {
     try {
       const msg = await send(guild, channel, { ...reviewCard(entry, { replaced }), files: photos.map(rawFile) });
       return { logMsgId: msg.id };
@@ -384,9 +393,8 @@ async function replacePicture(interaction, noText) {
   try {
     const logChannel = interaction.guild.channels.cache.get(fresh.logChannelId) ?? interaction.channel;
     const { hook } = await baptiste(interaction.guild, logChannel);
-    // Keep the photos that are already on the card and add the cropped one.
-    const keep = [...(interaction.message?.attachments?.values() ?? [])].filter((a) => a.name !== result.oldCrop);
-    await hook.editMessage(current.logMsgId, { ...reviewCard(current), attachments: keep, files: [rawFile(file)] });
+    await hook.editMessage(current.logMsgId, cropUpdate(current));
+    saveContest(fresh); // cropUpdate may have set entry.split
   } catch (error) {
     console.error("Contest review card update failed:", error.message);
     return interaction.editReply("The cropped picture is saved and approved, but I couldn't update the review card.");
