@@ -49,6 +49,7 @@ import { startSeasons } from "./utils/seasons.js";
 import { startDerbyRegistration } from "./utils/derbyRegistration.js";
 import { startDerbyHeaders } from "./utils/derbyHeader.js";
 import { sendDemoOnce } from "./utils/demoOnce.js";
+import { setupRequestDemo } from "./utils/requestDemo.js"; // private request demo
 import { lockRegistrationsOnce } from "./utils/registrationLock.js";
 import { lockHoodsOnce } from "./utils/hoodAccess.js";
 import { changeChannelsOnce } from "./utils/channelOnce.js";
@@ -159,6 +160,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   for (const guild of readyClient.guilds.cache.values()) {
     setupAcademy(guild).then(() => postAcademyOnce(guild)).catch((error) => console.error("Failed to set up the academy:", error.message));
   }
+  for (const guild of readyClient.guilds.cache.values()) setupRequestDemo(guild).catch((error) => console.error("Request demo setup failed:", error.message));
   for (const guild of readyClient.guilds.cache.values()) {
     addTagsOnce(guild).catch((error) => console.error("Failed to add the farm tags:", error.message));
   }

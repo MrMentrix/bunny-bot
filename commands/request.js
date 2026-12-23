@@ -25,6 +25,7 @@ import { CATEGORIES, MENUS, categoryOfItem } from "../utils/requestCategories.js
 import { creditRequest, getRequest, leaderboard, recordRequest, weekKey } from "../utils/supplyDonations.js";
 import { deleteAny, editAny, sendAsTom } from "../utils/tomWebhook.js";
 import { leaderboardLines } from "../utils/supplyScheduler.js";
+import { demoForumId, handleDemoButton, handleDemoSelect, postDemoRequest } from "../utils/requestDemo.js"; // private demo
 
 const CHANNEL_ID = "1544577571511996416"; // request-help
 const filePath = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data", "supplies.json");
@@ -35,6 +36,7 @@ const NO_PINGS = { parse: [] };
 export const data = new SlashCommandBuilder().setName("request").setDescription("Ask your neighbours for items");
 data.addSubcommand((sub) => sub.setName("new").setDescription("Pick the items you need and post a request"));
 data.addSubcommand((sub) => sub.setName("panel").setDescription("Staff: post the request panel as Tom here and remove the old one"));
+data.addSubcommand((sub) => sub.setName("demo").setDescription("Staff: private demo, requests as forum threads"));
 data.addSubcommand((sub) => sub.setName("leaderboard").setDescription("Top helpers of this week"));
 
 const button = (customId, label, emoji, style = ButtonStyle.Secondary) =>
@@ -288,8 +290,9 @@ async function pickerView(basket) {
   return view;
 }
 
-export async function openPicker(interaction) {
+export async function openPicker(interaction, demo = false) {
   const basket = getBasket(interaction.user.id, true);
+  basket.demo = demo; // demo: "Post request" makes a forum thread in the private demo forum
   basket.mode = "cat";
   const view = await pickerView(basket);
   delete view.attachments;
@@ -387,6 +390,13 @@ export async function execute(interaction) {
     await movePanel(interaction.client, false, interaction.channel);
     return interaction.editReply({ content: "Posted the request panel as Tom and removed the old one." });
   }
+  if (sub === "demo") {
+    if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageMessages)) {
+      return interaction.reply({ content: "Only staff can use the demo.", flags: MessageFlags.Ephemeral });
+    }
+    if (!demoForumId()) return interaction.reply({ content: "The demo forum is not set up yet.", flags: MessageFlags.Ephemeral });
+    return openPicker(interaction, true);
+  }
   if (sub === "leaderboard") {
     const rows = leaderboard(weekKey());
     const inRequestHelp = interaction.channelId === CHANNEL_ID;
@@ -481,6 +491,7 @@ const canClose = (interaction, requesterId) =>
 export async function handleButton(interaction) {
   const [, action, requesterId] = interaction.customId.split(":");
   if (action === "ask") return openPicker(interaction);
+  if (action.startsWith("demo")) return handleDemoButton(interaction);
   const flags = MessageFlags.Ephemeral;
   if (["note", "search", "clear", "post", "undo", "back", "q", "qother", "addtag", "browse", "bprev", "bnext", "rmitem", "rmchange", "rmdel"].includes(action)) return handlePickerButton(interaction, action);
   const embed = keepImage(EmbedBuilder.from(interaction.message.embeds[0]), interaction.message);
@@ -583,6 +594,18 @@ async function handlePickerButton(interaction, action) {
   if (action === "post") {
     if (!basket.items.size) return interaction.deferUpdate();
     await interaction.deferUpdate();
+    if (basket.demo) {
+      const items = basketItems(basket);
+      const { total, ...card } = buildCard(interaction.user.id, basket.note, items, getTags(interaction.user.id));
+      const strip = await renderStrip(items);
+      if (strip) {
+        card.files = [new AttachmentBuilder(strip, { name: "items.png" })];
+        card.embeds[0].setImage("attachment://items.png");
+      }
+      const thread = await postDemoRequest(interaction.client, interaction.user.id, items, card);
+      baskets.delete(interaction.user.id);
+      return interaction.editReply({ content: `Demo post created: ${thread.url}`, embeds: [], components: [], files: [], attachments: [], allowedMentions: NO_PINGS });
+    }
     const message = await postCard(interaction.client, interaction.user.id, basket.note, basketItems(basket));
     baskets.delete(interaction.user.id);
     return interaction.editReply({
@@ -599,6 +622,7 @@ async function handlePickerButton(interaction, action) {
 
 export async function handleSelect(interaction) {
   const [, action, requesterId, messageId] = interaction.customId.split(":");
+  if (action === "demopick") return handleDemoSelect(interaction);
   if (action === "cat" || action === "items" || action === "found" || action === "all" || action === "rmpick") {
     const basket = getBasket(interaction.user.id);
     if (!basket) return expired(interaction);

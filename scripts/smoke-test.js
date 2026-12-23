@@ -25,4 +25,11 @@ const { threadNameFor } = await import(pathToFileURL(path.join(root, "utils/thre
 const fakeMsg = { member: { displayName: "Anna" }, author: { username: "anna" }, content: "x".repeat(300) };
 if (threadNameFor(fakeMsg).length > 100) { failed++; console.error("FAIL threadNameFor too long"); }
 
+const { demoTitle, withState } = await import(pathToFileURL(path.join(root, "utils/requestDemo.js")).href);
+const long = Array.from({ length: 5 }, (_, i) => ({ name: "Very long item name number " + i, amount: 999 }));
+if (demoTitle([{ name: "Apple", amount: 1 }, { name: "Bread", amount: 2 }]) !== "Apple x1, Bread x2") { failed++; console.error("FAIL demoTitle"); }
+if (demoTitle(long).length > 100) { failed++; console.error("FAIL demoTitle too long"); }
+const avail = [{ id: "1", name: "Open" }, { id: "2", name: "Helping" }, { id: "3", name: "Done" }, { id: "9", name: "Other" }];
+if (withState(["1", "9"], avail, "Helping").join() !== "9,2" || withState([], avail, "Open").join() !== "1") { failed++; console.error("FAIL withState"); }
+
 process.exit(failed ? 1 : 0);
