@@ -98,7 +98,7 @@ export const SECTIONS = [
     title: "🐇 What members can use",
     lines: [
       "`/bunnyreminder set` · tag CreamBunnies Bunny Time after a chosen time · `/bunnyreminder cancel`",
-      "`/farmname` · set server name to farm name and level",
+      "`/farmname` · set farm name and level · `/level` · level only",
       "`/farmtag save` · save own farm tag (staff can pick another member)",
       "`/tag` · post your own farm tag (or a member's) for everyone to see. Or press and hold a name > Apps > Farm tag",
       "`/birthday set` · `/birthday remove`",
