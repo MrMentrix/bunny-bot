@@ -7,8 +7,9 @@ import { getLastPostedWeek, leaderboard, previousWeekKey, setLastPostedWeek, wee
 const CHANNEL_ID = "1544577571511996416"; // request-help
 const CHECK_INTERVAL_MS = 5 * 60 * 1000;
 
-export const leaderboardLines = (rows) =>
-  rows.map((row, i) => `**${i + 1}.** <@${row.userId}> · ${row.items} items · ${row.requests} ${row.requests === 1 ? "request" : "requests"}`);
+export const donationText = (n) => `${n} ${n === 1 ? "donation" : "donations"}`;
+
+export const leaderboardLines = (rows) => rows.map((row, i) => `**${i + 1}.** <@${row.userId}> · ${donationText(row.donations)}`);
 
 export async function checkWeeklyPost(client, now = Date.now()) {
   const lastWeek = previousWeekKey(weekKey(now));
@@ -21,7 +22,7 @@ export async function checkWeeklyPost(client, now = Date.now()) {
       .setDescription(leaderboardLines(rows).join("\n"))
       .setColor(PANEL_COLOR);
     await sendAsTom(channel, {
-      content: `Top helper of last week: <@${rows[0].userId}> with ${rows[0].items} items, and wins a BEM set (89 barn expansion materials)! Thank you to everyone who helped!`,
+      content: `Top helper of last week: <@${rows[0].userId}> with ${donationText(rows[0].donations)}, and wins a BEM set (89 barn expansion materials)! Thank you to everyone who helped!`,
       embeds: [embed],
       allowedMentions: { parse: [] },
     });

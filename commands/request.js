@@ -21,7 +21,7 @@ import { PANEL_COLOR } from "../config/theme.js";
 import { renderStrip } from "../utils/itemCatalog.js";
 import { CATEGORIES, MAX_OPTIONS } from "../utils/requestCategories.js";
 import { creditRequest, getRequest, leaderboard, recordRequest, weekKey } from "../utils/supplyDonations.js";
-import { sendAsTom } from "../utils/tomWebhook.js";
+import { deleteAny, editAny, sendAsTom } from "../utils/tomWebhook.js";
 import { leaderboardLines } from "../utils/supplyScheduler.js";
 
 const CHANNEL_ID = "1544577571511996416"; // request-help
@@ -216,7 +216,7 @@ export async function postCard(client, userId, note, items) {
     card.embeds[0].setImage("attachment://items.png");
   }
   const channel = await client.channels.fetch(CHANNEL_ID);
-  const message = await channel.send(card);
+  const { message } = await sendAsTom(channel, card);
   recordRequest(message.id, userId, total);
   await movePanel(client).catch((error) => console.error("Failed to move the request panel:", error.message));
   return message;
@@ -237,7 +237,7 @@ export function movePanel(client, onlyIfMissing = false, target = null) {
     const { hook, message: panel } = await sendAsTom(channel, buildPanel());
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
     fs.writeFileSync(filePath, JSON.stringify({ panelId: panel.id, channelId: channel.id }));
-    if (old) await (old.webhookId === hook.id ? hook.deleteMessage(old.id) : old.delete()).catch(() => null);
+    if (old) await deleteAny(oldChannel, old).catch(() => null);
   });
   return queue;
 }
@@ -257,8 +257,13 @@ export async function execute(interaction) {
     const embed = new EmbedBuilder()
       .setTitle("Top helpers this week")
       .setDescription(rows.length ? leaderboardLines(rows).join("\n") : "No helpers yet this week. Be the first!")
-      .setFooter({ text: "Weeks run Monday to Sunday, Sydney time. The top helper wins a BEM set (89 barn expansion materials)." })
+      .setFooter({ text: "Points = number of donations. Weeks run Monday to Sunday, Sydney time. The top helper wins a BEM set (89 barn expansion materials)." })
       .setColor(PANEL_COLOR);
+    if (interaction.channelId === CHANNEL_ID) {
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      await sendAsTom(interaction.channel, { embeds: [embed] });
+      return interaction.editReply({ content: "Posted the leaderboard." });
+    }
     return interaction.reply({ embeds: [embed], allowedMentions: NO_PINGS });
   }
   return openPicker(interaction);
@@ -328,8 +333,8 @@ export async function handleButton(interaction) {
     if (helperLine >= 0) lines[helperLine] += `, ${mention}`;
     else lines.push(`**Offers:** ${mention}`);
     await interaction.update({ embeds: [embed.setDescription(lines.join("\n").slice(0, 4096))], allowedMentions: NO_PINGS });
-    await interaction.message.reply({
-      content: `<@${requesterId}> ${mention} can help you out 🙋`,
+    await sendAsTom(interaction.channel, {
+      content: `<@${requesterId}> ${mention} can help you out 🙋 ${interaction.message.url}`,
       allowedMentions: { parse: [], users: [requesterId] },
     });
     return;
@@ -350,7 +355,7 @@ export async function handleButton(interaction) {
     if (hint.length) select.setDefaultUsers(hint.slice(0, 10));
     const close = button(`request:close:${requesterId}:${interaction.message.id}`, "Nobody helped, just close", "✅");
     return interaction.reply({
-      content: "Who helped you? Pick everyone who delivered. They will be credited for this week's leaderboard.",
+      content: "Who helped you? Pick everyone who delivered. Each of them gets one donation for this week's leaderboard.",
       components: [new ActionRowBuilder().addComponents(select), new ActionRowBuilder().addComponents(close)],
       flags,
     });
@@ -428,6 +433,6 @@ async function finish(interaction, messageId, requesterId, helpers) {
   if (helpers.length) {
     embed.setDescription(`${embed.data.description}\n**Thanks to:** ${helpers.map((id) => `<@${id}>`).join(", ")}`.slice(0, 4096));
   }
-  await message.edit({ embeds: [embed], components: [], allowedMentions: NO_PINGS });
+  await editAny(interaction.channel, message, { embeds: [embed], components: [], allowedMentions: NO_PINGS });
   await interaction.update({ content: helpers.length ? "Done, thank you! Your helpers were credited." : "Closed.", components: [] });
 }

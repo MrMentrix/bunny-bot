@@ -19,3 +19,20 @@ export async function sendAsTom(channel, payload) {
   const hook = await getTomHook(channel);
   return { hook, message: await hook.send({ username: TOM_NAME, allowedMentions: { parse: [] }, ...payload }) };
 }
+
+// Edits a card: webhook-authored messages (Tom) through the webhook, older bot-authored ones with the normal edit.
+export async function editAny(channel, message, payload) {
+  if (message.webhookId) {
+    const hook = await getTomHook(channel);
+    if (hook.id === message.webhookId) return hook.editMessage(message.id, payload);
+  }
+  return message.edit(payload);
+}
+
+export async function deleteAny(channel, message) {
+  if (message.webhookId) {
+    const hook = await getTomHook(channel);
+    if (hook.id === message.webhookId) return hook.deleteMessage(message.id);
+  }
+  return message.delete();
+}

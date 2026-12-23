@@ -39,7 +39,7 @@ export function recordRequest(messageId, requesterId, total) {
 
 export const getRequest = (messageId) => load().requests[messageId] ?? null;
 
-// Credits every helper with the request's total, once per card. Returns false if it was already credited.
+// Credits every helper with one donation for the request, once per card. Returns false if it was already credited.
 export function creditRequest(messageId, requesterId, total, helperIds, now = Date.now()) {
   const data = load();
   const request = (data.requests[messageId] ??= { requesterId, total, creditedAt: null });
@@ -48,9 +48,10 @@ export function creditRequest(messageId, requesterId, total, helperIds, now = Da
   request.helpers = helperIds;
   const week = (data.weeks[weekKey(now)] ??= {});
   for (const id of new Set(helperIds)) {
-    const entry = (week[id] ??= { items: 0, requests: 0 });
-    entry.items += request.total;
-    entry.requests += 1;
+    const entry = (week[id] ??= { donations: 0 });
+    entry.donations = donationsOf(entry) + 1;
+    entry.requests = entry.donations;
+    entry.last = now;
   }
   save(data);
   return true;
@@ -60,11 +61,15 @@ export function markClosed(messageId, requesterId, total, now = Date.now()) {
   return creditRequest(messageId, requesterId, total, [], now);
 }
 
+// Old records only have "requests" (and "items"); the score is the number of donations.
+export const donationsOf = (entry) => entry?.donations ?? entry?.requests ?? 0;
+
+// Most donations first; on a tie whoever reached that count first (earlier last donation) ranks higher, then by id.
 export function leaderboard(key = weekKey(), limit = 10) {
   const week = load().weeks[key] ?? {};
   return Object.entries(week)
-    .map(([userId, v]) => ({ userId, ...v }))
-    .sort((a, b) => b.items - a.items || b.requests - a.requests)
+    .map(([userId, v]) => ({ userId, donations: donationsOf(v), last: v.last ?? Infinity }))
+    .sort((a, b) => b.donations - a.donations || a.last - b.last || a.userId.localeCompare(b.userId))
     .slice(0, limit);
 }
 
