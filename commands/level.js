@@ -21,7 +21,7 @@ export const data = new SlashCommandBuilder()
 
 export function buildPanel() {
   const embed = new EmbedBuilder()
-    .setTitle("Levelled Up? 🎉")
+    .setTitle("Level Up! 🎉")
     .setDescription("Tap the button, type your new level, done! I'll update your name for you 🩷")
     .setColor(PANEL_COLOR);
   const button = new ButtonBuilder().setCustomId("level:open").setLabel("Update my level").setEmoji("⭐").setStyle(ButtonStyle.Secondary);
