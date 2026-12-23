@@ -388,13 +388,13 @@ async function replacePicture(interaction, noText) {
   if (result.error) return interaction.editReply(result.error);
   fs.mkdirSync(imageDir, { recursive: true });
   fs.writeFileSync(imagePath(file), got.buffer);
-  saveContest(fresh);
+  const update = cropUpdate(current); // may set entry.split
+  saveContest(fresh); // before anything slow, so a new entry is never overwritten
   if (result.oldCrop) fs.rmSync(imagePath(result.oldCrop), { force: true });
   try {
     const logChannel = interaction.guild.channels.cache.get(fresh.logChannelId) ?? interaction.channel;
     const { hook } = await baptiste(interaction.guild, logChannel);
-    await hook.editMessage(current.logMsgId, cropUpdate(current));
-    saveContest(fresh); // cropUpdate may have set entry.split
+    await hook.editMessage(current.logMsgId, update);
   } catch (error) {
     console.error("Contest review card update failed:", error.message);
     return interaction.editReply("The cropped picture is saved and approved, but I couldn't update the review card.");
