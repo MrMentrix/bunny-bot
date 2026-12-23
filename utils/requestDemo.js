@@ -66,9 +66,31 @@ export async function setupRequestDemo(guild) {
     console.log(`Created the private request demo forum ${forum.id}.`);
   }
   fs.mkdirSync(dataDir, { recursive: true });
-  fs.writeFileSync(statePath, JSON.stringify({ channelId: forum.id }));
+  fs.writeFileSync(statePath, JSON.stringify({ ...read(), channelId: forum.id }));
+  await postGuide(forum);
   const missing = DEMO_TAGS.filter((tag) => !forum.availableTags.some((t) => t.name === tag.name));
   if (missing.length) await forum.setAvailableTags([...forum.availableTags, ...missing], "Demo tags");
+}
+
+// Pinned "how to request" post with the button that opens the picker (people should not type requests by hand).
+async function postGuide(forum) {
+  if (read().guideThreadId) return;
+  const embed = new EmbedBuilder()
+    .setTitle("Need A Helping Paw? 🧺")
+    .setDescription("Do not write a post by hand. Press **Request items** below, pick the items and amounts you need, and press Post request. Your request then appears here as its own post, and your neighbours hop in to help 🤎")
+    .setColor(0x7a4113);
+  const hook = await getTomHook(forum);
+  const message = await hook.send({
+    username: "Tom",
+    threadName: "Start here: how to request items",
+    embeds: [embed],
+    components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("request:demoask").setLabel("Request items").setEmoji("🧺").setStyle(ButtonStyle.Secondary))],
+    allowedMentions: NO_PINGS,
+  });
+  const thread = await forum.threads.fetch(message.channelId);
+  await thread.pin().catch((error) => console.error("Demo: could not pin the guide:", error.message));
+  fs.writeFileSync(statePath, JSON.stringify({ ...read(), guideThreadId: thread.id }));
+  console.log(`Posted the demo guide ${thread.id}.`);
 }
 
 // --- posting ---

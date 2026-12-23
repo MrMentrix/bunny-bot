@@ -491,6 +491,7 @@ const canClose = (interaction, requesterId) =>
 export async function handleButton(interaction) {
   const [, action, requesterId] = interaction.customId.split(":");
   if (action === "ask") return openPicker(interaction);
+  if (action === "demoask") return openPicker(interaction, true);
   if (action.startsWith("demo")) return handleDemoButton(interaction);
   const flags = MessageFlags.Ephemeral;
   if (["note", "search", "clear", "post", "undo", "back", "q", "qother", "addtag", "browse", "bprev", "bnext", "rmitem", "rmchange", "rmdel"].includes(action)) return handlePickerButton(interaction, action);
