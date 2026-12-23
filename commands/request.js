@@ -18,7 +18,7 @@ import {
   UserSelectMenuBuilder,
 } from "discord.js";
 import { PANEL_COLOR } from "../config/theme.js";
-import { renderStrip } from "../utils/itemCatalog.js";
+import { findItem, renderStrip } from "../utils/itemCatalog.js";
 import { CATEGORIES, MAX_OPTIONS } from "../utils/requestCategories.js";
 import { creditRequest, getRequest, leaderboard, recordRequest, weekKey } from "../utils/supplyDonations.js";
 import { deleteAny, editAny, sendAsTom } from "../utils/tomWebhook.js";
@@ -50,27 +50,35 @@ export function buildPanel() {
 export const MAX_ITEMS = 5;
 export const MAX_AMOUNT = 999;
 const TTL_MS = 30 * 60 * 1000;
-const baskets = new Map(); // userId -> { items: Map(name -> amount), note, catId, mode, expires }
+const baskets = new Map(); // userId -> { items: Map(name -> amount), history, note, catId, mode (cat|items|qty), pending, expires }
 
 export function getBasket(userId, create = false) {
   const now = Date.now();
   for (const [id, b] of baskets) if (b.expires < now) baskets.delete(id);
   let basket = baskets.get(userId);
   if (!basket && create) {
-    basket = { items: new Map(), note: "", catId: null, mode: "cat", expires: 0 };
+    basket = { items: new Map(), history: [], note: "", catId: null, mode: "cat", pending: null, expires: 0 };
     baskets.set(userId, basket);
   }
   if (basket) basket.expires = now + TTL_MS;
   return basket ?? null;
 }
 
-// Replaces the picks made from one category; returns false if the basket would exceed MAX_ITEMS.
-export function setCategoryPicks(basket, categoryItems, picked) {
-  const others = [...basket.items.keys()].filter((n) => !categoryItems.includes(n));
-  const names = picked.filter((n) => categoryItems.includes(n));
-  if (others.length + names.length > MAX_ITEMS) return false;
-  for (const n of categoryItems) if (!names.includes(n)) basket.items.delete(n);
-  for (const n of names) if (!basket.items.has(n)) basket.items.set(n, 1);
+// Adds an amount of one item (merging with an existing line, capped at MAX_AMOUNT); false if it would be a 6th different item.
+export function addToBasket(basket, name, amount) {
+  const prev = basket.items.get(name);
+  if (prev === undefined && basket.items.size >= MAX_ITEMS) return false;
+  basket.items.set(name, Math.min(MAX_AMOUNT, (prev ?? 0) + amount));
+  basket.history.push({ name, prev });
+  return true;
+}
+
+// Undoes the last add.
+export function undoLast(basket) {
+  const last = basket.history.pop();
+  if (!last) return false;
+  if (last.prev === undefined) basket.items.delete(last.name);
+  else basket.items.set(last.name, last.prev);
   return true;
 }
 
@@ -85,36 +93,47 @@ export const basketItems = (basket) => [...basket.items].map(([name, amount]) =>
 
 export function buildPicker(basket) {
   const items = basketItems(basket);
-  const embed = new EmbedBuilder()
-    .setTitle("🧺 Your request")
-    .setDescription(
-      (items.length
-        ? items.map((i) => `**${i.amount}x** ${i.name}`).join("\n")
-        : "Nothing picked yet. Choose a category below, then the items you need.") +
-        (basket.note ? `\n\n**Note:** ${basket.note}` : "")
-    )
-    .setFooter({ text: `Up to ${MAX_ITEMS} different items per request. Use Set amounts to change how many (default 1).` })
-    .setColor(PANEL_COLOR);
+  const full = items.length >= MAX_ITEMS;
+  const basketText = items.length
+    ? items.map((i) => `**${i.amount}x** ${i.name}`).join("\n") + `\n\n${items.length} item type${items.length === 1 ? "" : "s"}`
+    : "Nothing picked yet.";
+  const embed = new EmbedBuilder().setTitle("🧺 Your request").setColor(PANEL_COLOR);
   const rows = [];
   const category = CATEGORIES.find((c) => c.id === basket.catId);
-  const others = items.filter((i) => !category?.items.includes(i.name)).length;
-  if (basket.mode === "items" && category) {
-    const room = Math.min(MAX_ITEMS - others, category.items.length);
-    if (room > 0) {
-      rows.push(
-        new ActionRowBuilder().addComponents(
-          new StringSelectMenuBuilder()
-            .setCustomId("request:items")
-            .setPlaceholder(`${category.label}: choose items`)
-            .setMinValues(0)
-            .setMaxValues(room)
-            .addOptions(category.items.map((name) => ({ label: name.slice(0, 100), value: name, default: basket.items.has(name) })))
-        )
-      );
-    } else {
-      embed.setFooter({ text: `Your basket is full (${MAX_ITEMS} items). Remove some or post the request.` });
+  const note = basket.note ? `\n\n**Note:** ${basket.note}` : "";
+  const files = [];
+  if (basket.mode === "qty" && basket.pending) {
+    const item = findItem(basket.pending);
+    embed.setDescription(`**${basket.pending}**\nHow many do you need?\n\n${basketText}${note}`);
+    if (item?.file && fs.existsSync(item.file)) {
+      files.push(new AttachmentBuilder(item.file, { name: "item.png" }));
+      embed.setThumbnail("attachment://item.png");
     }
+    embed.setFooter({ text: "Tap a number to add it to your request." });
+    rows.push(
+      new ActionRowBuilder().addComponents(
+        ...[1, 5, 10, 25].map((n) => button(`request:q:${n}`, String(n), "🧺")),
+        button("request:qother", "Other...", "✏️")
+      ),
+      new ActionRowBuilder().addComponents(button("request:back", "Back", "⬅️"))
+    );
+  } else if (basket.mode === "items" && category) {
+    embed.setDescription(`${basketText}${note}\n\nChoose one item from **${category.label}**.`);
+    embed.setFooter({ text: full ? `You have ${MAX_ITEMS} different items. You can still add more of those, or post the request.` : `Up to ${MAX_ITEMS} different items per request.` });
+    rows.push(
+      new ActionRowBuilder().addComponents(
+        new StringSelectMenuBuilder()
+          .setCustomId("request:items")
+          .setPlaceholder(`${category.label}: choose an item`.slice(0, 150))
+          .addOptions(category.items.map((name) => ({ label: name.slice(0, 100), value: name, description: basket.items.has(name) ? `In your request: ${basket.items.get(name)}x` : undefined })))
+      ),
+      new ActionRowBuilder().addComponents(button("request:back", "Back", "⬅️"))
+    );
   } else {
+    embed.setDescription(`${basketText}${note}${items.length ? "" : "\nChoose a category below, then the item you need."}`);
+    embed.setFooter({
+      text: full ? `You have ${MAX_ITEMS} different items (the maximum). You can still add more of those, or post the request.` : `Up to ${MAX_ITEMS} different items per request.`,
+    });
     // Discord allows 25 options per menu, so the categories are spread over several menus.
     const strip = (label) => label.replace(/ \(\d+\/\d+\)$/, "");
     for (let m = 0; m * MAX_OPTIONS < CATEGORIES.length; m++) {
@@ -128,28 +147,27 @@ export function buildPicker(basket) {
         )
       );
     }
+    const empty = !items.length;
+    rows.push(
+      new ActionRowBuilder().addComponents(
+        button("request:post", "Post request", "✅", ButtonStyle.Success).setDisabled(empty),
+        button("request:note", "Note", "📝"),
+        button("request:undo", "Remove last", "↩️").setDisabled(!basket.history.length),
+        button("request:clear", "Clear", "🗑️").setDisabled(empty && !basket.note)
+      )
+    );
   }
-  const empty = !items.length;
-  rows.push(
-    new ActionRowBuilder().addComponents(
-      button("request:more", "Add more items", "➕").setDisabled(basket.mode === "cat"),
-      button("request:amounts", "Set amounts", "🔢").setDisabled(empty),
-      button("request:note", "Note", "📝"),
-      button("request:clear", "Clear", "🗑️").setDisabled(empty && !basket.note),
-      button("request:post", "Post request", "✅", ButtonStyle.Success).setDisabled(empty)
-    )
-  );
-  return { embeds: [embed], components: rows, allowedMentions: NO_PINGS };
+  return { embeds: [embed], components: rows, files, allowedMentions: NO_PINGS };
 }
 
 async function pickerView(basket) {
   const view = buildPicker(basket);
-  const strip = basket.items.size ? await renderStrip(basketItems(basket)) : null;
-  if (strip) {
-    view.files = [new AttachmentBuilder(strip, { name: "basket.png" })];
-    view.embeds[0].setImage("attachment://basket.png");
-  } else {
-    view.files = [];
+  if (basket.mode === "cat" || basket.mode === "items") {
+    const strip = basket.items.size ? await renderStrip(basketItems(basket)) : null;
+    if (strip) {
+      view.files = [new AttachmentBuilder(strip, { name: "basket.png" })];
+      view.embeds[0].setImage("attachment://basket.png");
+    }
   }
   view.attachments = [];
   return view;
@@ -166,24 +184,9 @@ export async function openPicker(interaction) {
 const expired = (interaction) =>
   interaction.reply({ content: "That request expired. Press the Request items button or use /request new to start again.", flags: MessageFlags.Ephemeral });
 
-export function buildAmountsModal(basket) {
-  return new ModalBuilder()
-    .setCustomId("request:amountsform")
-    .setTitle("Set amounts")
-    .addComponents(
-      ...basketItems(basket).slice(0, MAX_ITEMS).map((item, i) =>
-        new ActionRowBuilder().addComponents(
-          new TextInputBuilder()
-            .setCustomId(`a${i}`)
-            .setLabel(`${item.name}`.slice(0, 45))
-            .setStyle(TextInputStyle.Short)
-            .setValue(String(item.amount))
-            .setMinLength(1)
-            .setMaxLength(3)
-            .setRequired(true)
-        )
-      )
-    );
+export function buildQtyModal() {
+  const input = new TextInputBuilder().setCustomId("n").setLabel("How many?").setPlaceholder(`1 to ${MAX_AMOUNT}`).setStyle(TextInputStyle.Short).setMinLength(1).setMaxLength(3).setRequired(true);
+  return new ModalBuilder().setCustomId("request:qtyform").setTitle("How many?").addComponents(new ActionRowBuilder().addComponents(input));
 }
 
 export function buildNoteModal(basket) {
@@ -272,17 +275,21 @@ export async function execute(interaction) {
 export async function handleModalSubmit(interaction) {
   const [, kind] = interaction.customId.split(":");
   const basket = getBasket(interaction.user.id);
-  if (kind === "amountsform" || kind === "noteform") {
+  if (kind === "qtyform" || kind === "noteform") {
     if (!basket) return expired(interaction);
     if (kind === "noteform") {
       basket.note = interaction.fields.getTextInputValue("note").trim();
     } else {
-      const names = [...basket.items.keys()].slice(0, MAX_ITEMS);
-      const parsed = names.map((_, i) => parseAmount(interaction.fields.getTextInputValue(`a${i}`)));
-      if (parsed.includes(null)) {
-        return interaction.reply({ content: `Amounts must be whole numbers from 1 to ${MAX_AMOUNT}. Press Set amounts to try again.`, flags: MessageFlags.Ephemeral });
+      const amount = parseAmount(interaction.fields.getTextInputValue("n"));
+      if (!amount) {
+        return interaction.reply({ content: `Please enter a whole number from 1 to ${MAX_AMOUNT}. Press Other... to try again.`, flags: MessageFlags.Ephemeral });
       }
-      names.forEach((name, i) => basket.items.set(name, parsed[i]));
+      if (!basket.pending) return interaction.update(await pickerView(basket));
+      if (!addToBasket(basket, basket.pending, amount)) {
+        return interaction.reply({ content: `You can ask for up to ${MAX_ITEMS} different items per request.`, flags: MessageFlags.Ephemeral });
+      }
+      basket.pending = null;
+      basket.mode = "cat";
     }
     return interaction.update(await pickerView(basket));
   }
@@ -321,7 +328,7 @@ export async function handleButton(interaction) {
   const [, action, requesterId] = interaction.customId.split(":");
   if (action === "ask") return openPicker(interaction);
   const flags = MessageFlags.Ephemeral;
-  if (["more", "amounts", "note", "clear", "post"].includes(action)) return handlePickerButton(interaction, action);
+  if (["note", "clear", "post", "undo", "back", "q", "qother"].includes(action)) return handlePickerButton(interaction, action);
   const embed = keepImage(EmbedBuilder.from(interaction.message.embeds[0]), interaction.message);
   const lines = embed.data.description.split("\n");
   const helperLine = lines.findIndex(isHelperLine);
@@ -370,12 +377,27 @@ export async function handleButton(interaction) {
 async function handlePickerButton(interaction, action) {
   const basket = getBasket(interaction.user.id);
   if (!basket) return expired(interaction);
-  if (action === "amounts") return basket.items.size ? interaction.showModal(buildAmountsModal(basket)) : interaction.deferUpdate();
   if (action === "note") return interaction.showModal(buildNoteModal(basket));
-  if (action === "more") basket.mode = "cat";
+  if (action === "qother") return basket.pending ? interaction.showModal(buildQtyModal()) : interaction.deferUpdate();
+  if (action === "back") {
+    basket.mode = basket.mode === "qty" ? "items" : "cat";
+    basket.pending = null;
+  }
+  if (action === "undo") undoLast(basket);
+  if (action === "q") {
+    const amount = parseAmount(interaction.customId.split(":")[2]);
+    if (!basket.pending || !amount) return interaction.update(await pickerView(basket));
+    if (!addToBasket(basket, basket.pending, amount)) {
+      return interaction.reply({ content: `You can ask for up to ${MAX_ITEMS} different items per request.`, flags: MessageFlags.Ephemeral });
+    }
+    basket.pending = null;
+    basket.mode = "cat";
+  }
   if (action === "clear") {
     basket.items.clear();
+    basket.history = [];
     basket.note = "";
+    basket.pending = null;
     basket.mode = "cat";
   }
   if (action === "post") {
@@ -407,9 +429,13 @@ export async function handleSelect(interaction) {
       basket.mode = "items";
     } else {
       const category = CATEGORIES.find((c) => c.id === basket.catId);
-      if (!category || !setCategoryPicks(basket, category.items, interaction.values)) {
+      const name = interaction.values[0];
+      if (!category?.items.includes(name)) return interaction.deferUpdate();
+      if (!basket.items.has(name) && basket.items.size >= MAX_ITEMS) {
         return interaction.reply({ content: `You can ask for up to ${MAX_ITEMS} different items per request.`, flags: MessageFlags.Ephemeral });
       }
+      basket.pending = name;
+      basket.mode = "qty";
     }
     return interaction.update(await pickerView(basket));
   }
