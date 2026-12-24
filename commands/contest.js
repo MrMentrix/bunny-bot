@@ -15,7 +15,7 @@ import {
   FileUploadBuilder,
 } from "discord.js";
 import {
-  loadContest, saveContest, openContest, addEntry, approvedList, setEntryStatus, approvePhoto, useCrop, photosOf, allFilesOf, notYetOpen, parseCountdown, statusOfEntry, startVoting, castVote, closeVoting, statusOf, imageDir, imagePath,
+  loadContest, saveContest, openContest, addEntry, approvedList, setEntryStatus, approvePhoto, useCrop, photosOf, allFilesOf, notYetOpen, parseCountdown, inRound, statusOfEntry, startVoting, castVote, closeVoting, statusOf, imageDir, imagePath,
 } from "../utils/contestStore.js";
 
 const NO_PINGS = { parse: [] };
@@ -38,7 +38,12 @@ export const data = new SlashCommandBuilder()
       .addBooleanOption((o) => o.setName("repost").setDescription("Only post the announcement (with the entry button) again; keeps entries"))
   )
   .addSubcommand((sub) => sub.setName("vote").setDescription("Staff: close entries and post all approved entries anonymously for voting here"))
-  .addSubcommand((sub) => sub.setName("close").setDescription("Staff: end voting and reveal the winner here"))
+  .addSubcommand((sub) =>
+    sub
+      .setName("close")
+      .setDescription("Staff: end voting and reveal the winner (a tie starts a revote)")
+      .addBooleanOption((o) => o.setName("share").setDescription("Tie: let them all win instead of a revote"))
+  )
   .addSubcommand((sub) => sub.setName("status").setDescription("Staff: phase, entries and votes so far"));
 
 const reply = (interaction, content) => interaction.reply({ content, flags: MessageFlags.Ephemeral, allowedMentions: NO_PINGS });
@@ -258,7 +263,7 @@ export const announcement = (opensAt = null) => ({
           "**3. Wait for the big reveal.** Staff check every entry, then it joins the gallery **anonymously**. No names, only art!",
           "**4. Vote.** Votes are secret, and you can't vote for your own farm. Don't even try, Baptiste will know! 👀",
           "",
-          "🏆 **Prize:** the farm with the most votes wins **1 BEM set** (89 barn expansion materials).",
+          "🏆 **Prize:** the farm with the most votes wins **1 BEM set** (89 barn expansion materials). If it's a tie, we do a revote!",
           "",
           "One entry per member. Found a better angle? Press the button again to swap your photos until entries close.",
         ].join("\n")
@@ -334,13 +339,15 @@ export async function execute(interaction) {
       const msg = await send(interaction.guild, interaction.channel, publicCard(entry));
       entry.cardMsgId = msg.id;
     }
-    saveContest(state);
+    const fresh = loadContest(); // votes that came in meanwhile stay
+    for (const { no, cardMsgId } of approvedList(state)) if (fresh.entries[no]) fresh.entries[no].cardMsgId = cardMsgId;
+    saveContest(fresh);
     const waiting = result.pending;
     return interaction.editReply(`Voting started with ${approvedList(state).length} entries.${waiting ? ` ${waiting} ${waiting === 1 ? "entry is" : "entries are"} still waiting for review and ${waiting === 1 ? "was" : "were"} not posted.` : ""}`);
   }
 
   if (sub === "close") {
-    const result = closeVoting(state);
+    const result = closeVoting(state, { share: interaction.options.getBoolean("share") ?? false });
     if (result.error) return reply(interaction, result.error);
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     saveContest(state);
@@ -351,6 +358,20 @@ export async function execute(interaction) {
       const { hook } = await baptiste(interaction.guild, channel);
       for (const e of rows) if (e.cardMsgId) await hook.editMessage(e.cardMsgId, { components: [] }).catch(() => {});
     } catch {}
+    if (result.revote) {
+      await send(interaction.guild, channel, {
+        content: revoteCall(result.revote.length),
+        embeds: [new EmbedBuilder().setColor(CONTEST_RED).setTitle("🗳️ Revote!").setDescription("Only the farms below are still in. Press **Vote** under your favourite, everyone gets one new vote (you can change it until voting closes). Votes are anonymous and counts stay hidden until the end.")],
+      });
+      for (const entry of approvedList(state).filter((e) => inRound(state, e))) {
+        const msg = await send(interaction.guild, channel, publicCard(entry));
+        entry.cardMsgId = msg.id;
+      }
+      const fresh = loadContest();
+      for (const no of result.revote) fresh.entries[no].cardMsgId = state.entries[no].cardMsgId;
+      saveContest(fresh); // votes that came in meanwhile stay
+      return interaction.editReply(`It's a tie between ${result.revote.map((no) => `#${no}`).join(" and ")}, so I started a revote. Run /contest close again when it is over (share:True lets them all win).`);
+    }
     const medals = ["🥇", "🥈", "🥉"];
     const lines = top.map((r) => `${medals[r.rank - 1]} **Entry #${r.no}** by <@${r.userId}> · ${r.votes} vote${r.votes === 1 ? "" : "s"}`);
     const embed = new EmbedBuilder().setColor(CONTEST_RED).setTitle("🏆 Festive Farm Contest: the winner!");
@@ -371,6 +392,13 @@ export async function execute(interaction) {
     return interaction.editReply("Voting closed and the result is posted.");
   }
 }
+
+export const revoteCall = (count) =>
+  [
+    `📸 Mon Dieu... **${count === 2 ? "two farms have" : `${count} farms have`} exactly the same number of votes!** My heart cannot take this!`,
+    "",
+    "There is only one way to settle it: a **REVOTE**! Your old votes are gone, so everybody please vote again. Only one farm can win the **BEM set**! 🏆",
+  ].join("\n");
 
 const deny = (interaction) => reply(interaction, "Only staff can review entries.");
 

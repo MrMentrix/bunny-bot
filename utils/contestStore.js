@@ -7,7 +7,7 @@ const dataDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "d
 export const imageDir = path.join(dataDir, "contest");
 const filePath = path.join(dataDir, "contest.json");
 
-export const emptyContest = () => ({ phase: "idle", opensAt: null, entryChannelId: null, logChannelId: null, voteChannelId: null, nextNo: 1, entries: {}, votes: {} });
+export const emptyContest = () => ({ phase: "idle", opensAt: null, entryChannelId: null, logChannelId: null, voteChannelId: null, nextNo: 1, entries: {}, votes: {}, finalists: null });
 
 export function loadContest() {
   try {
@@ -102,11 +102,15 @@ export function startVoting(state, voteChannelId) {
   return { pending };
 }
 
+// During a revote only the tied entries take part (state.finalists: their numbers).
+export const inRound = (state, entry) => !state.finalists || state.finalists.includes(entry.no);
+
 // One vote per member; voting again moves it. Own entry is blocked.
 export function castVote(state, userId, no) {
   if (state.phase !== "voting") return { error: "Voting is not open." };
   const entry = state.entries[no];
   if (!entry || statusOfEntry(entry) !== "approved") return { error: "That entry does not exist." };
+  if (!inRound(state, entry)) return { error: "This farm is not in the revote. Please vote on the new cards further down." };
   if (entry.userId === userId) return { error: "Ah ah ah! 👀 Baptiste knows this one is yours. Pick another farm!" };
   const moved = state.votes[userId] !== undefined && state.votes[userId] !== no;
   state.votes[userId] = no;
@@ -117,7 +121,7 @@ export function castVote(state, userId, no) {
 export function tally(state) {
   const counts = {};
   for (const no of Object.values(state.votes)) counts[no] = (counts[no] ?? 0) + 1;
-  const rows = approvedList(state).map((e) => ({ ...e, votes: counts[e.no] ?? 0 })).sort((a, b) => b.votes - a.votes || a.no - b.no);
+  const rows = approvedList(state).filter((e) => inRound(state, e)).map((e) => ({ ...e, votes: counts[e.no] ?? 0 })).sort((a, b) => b.votes - a.votes || a.no - b.no);
   let rank = 0;
   let last = null;
   rows.forEach((row, i) => {
@@ -129,9 +133,15 @@ export function tally(state) {
   return { rows, winners, top: rows.filter((r) => r.rank <= 3 && r.votes > 0) };
 }
 
-export function closeVoting(state) {
+// A tie for first place starts a revote between those entries, unless share is true (then they all win).
+export function closeVoting(state, { share = false } = {}) {
   if (state.phase !== "voting") return { error: "There is no voting to close." };
   const result = tally(state);
+  if (result.winners.length > 1 && !share) {
+    state.finalists = result.winners.map((w) => w.no);
+    state.votes = {};
+    return { result, revote: state.finalists };
+  }
   state.phase = "closed";
   return { result };
 }

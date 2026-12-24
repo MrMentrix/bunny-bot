@@ -245,6 +245,17 @@ check(two.mode === "cat" && contents(two) === "2 Indigo", "skip and pick");
   check(emojis.itemEmoji("Apple").id === "55" && pictures.every((i) => emojis.itemEmoji(i.name)) && !emojis.itemEmoji("Steamed Mussels"), "emoji map");
 }
 
+{
+  const s = store.openContest(store.emptyContest(), {}).state;
+  for (const u of ["a", "b", "c"]) store.addEntry(s, { userId: u, files: [`${u}.png`] }), store.approvePhoto(s, Object.keys(s.entries).length);
+  store.startVoting(s, "1");
+  store.castVote(s, "x", 1), store.castVote(s, "y", 2);
+  const tie = store.closeVoting(s);
+  check(tie.revote?.join() === "1,2" && s.phase === "voting" && !Object.keys(s.votes).length, "contest tie starts a revote");
+  check(store.castVote(s, "x", 3).error && store.castVote(s, "a", 1).error && !store.castVote(s, "a", 2).error, "contest revote votes");
+  const end = store.closeVoting(s);
+  check(!end.revote && s.phase === "closed" && end.result.winners.length === 1 && end.result.winners[0].no === 2, "contest revote ends");
+}
 const cats = await load("utils/requestCategories.js");
 if (cats.MENUS.length > 3 || cats.MENUS.some((m) => m.categories.length > 24) || cats.MENUS.flatMap((m) => m.categories).length !== cats.CATEGORIES.length) { failed++; console.error("FAIL category menus"); }
 if (cats.categoryOfItem("Clay")?.group !== "Crops") { failed++; console.error("FAIL clay is a crop"); }
