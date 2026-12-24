@@ -579,7 +579,7 @@ export async function execute(interaction) {
     const embed = new EmbedBuilder()
       .setTitle("Top helpers this week")
       .setDescription(rows.length ? leaderboardLines(rows).join("\n") : "No helpers yet this week. Be the first!")
-      .setFooter({ text: "Points = number of donations. Weeks run Monday to Sunday, Sydney time. The top helper wins a BEM set (89 barn expansion materials)." })
+      .setFooter({ text: "1 point for every request you help with. Weeks run Monday to Sunday, Sydney time. The top helper wins a BEM set (89 barn expansion materials)." })
       .setColor(inRequestHelp ? TOM_BROWN : PANEL_COLOR);
     if (inRequestHelp) {
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
@@ -720,7 +720,7 @@ export async function handleButton(interaction) {
     if (hint.length) select.setDefaultUsers(hint.slice(0, 10));
     const close = button(`request:close:${requesterId}:${interaction.message.id}`, "Nobody helped, just close", "✅");
     return interaction.reply({
-      content: "Who helped you? Pick everyone who delivered. Each of them gets one donation for this week's leaderboard.",
+      content: "Who helped you? Pick everyone who delivered. Each of them gets 1 point for this week's leaderboard.",
       components: [new ActionRowBuilder().addComponents(select), new ActionRowBuilder().addComponents(close)],
       flags,
     });

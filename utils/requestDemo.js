@@ -24,7 +24,7 @@ export const DEMO_TAGS = [
 ];
 const STATE_NAMES = DEMO_TAGS.map((t) => t.name);
 const GUIDE_TAG = { name: "Start here", emoji: { name: "👉" }, moderated: true };
-const GUIDE_VERSION = 3; // raise it to update the pinned guide at the next start
+const GUIDE_VERSION = 4; // raise it to update the pinned guide at the next start
 const GUIDE_TITLE = "👉 TAP HERE to request items";
 const topicFor = (guideId) => `**Need items?** Tap here: <#${guideId}>
 **Want to help?** Open a request and press **I can help**.`;
@@ -92,6 +92,14 @@ export function guidePayload(picture) {
         "**3.** Press **Post request**",
         "",
         "That's it! Your request gets its own post here, and your neighbours hop in to help 🤎",
+        "",
+        "**🏆 Help others and win a BEM set!**",
+        "• Open a request and press **I can help**, then send the items",
+        "• The person asking presses **Completed** and picks who helped",
+        "• Every request you help with is **1 point**, no matter how many items you send",
+        "• Most points from Monday to Sunday (Sydney time) wins a **BEM set**: 89 barn expansion materials!",
+        "",
+        "Every Monday I announce the winner, and everyone starts again at 0.",
       ].join("\n")
     )
     .setColor(0x7a4113);
@@ -104,7 +112,7 @@ export function guidePayload(picture) {
   };
 }
 
-// The pinned "how to request" post with the button that opens the picker: posted once, posted again when GUIDE_VERSION changes.
+// The pinned "how to request" post with the button that opens the picker: posted once, edited when GUIDE_VERSION changes.
 async function updateGuide(forum) {
   const state = read();
   const old = state.guideThreadId ? await forum.threads.fetch(state.guideThreadId).catch(() => null) : null;
@@ -112,10 +120,16 @@ async function updateGuide(forum) {
   const tomFile = path.join(dataDir, "tom-full.png");
   const tag = forum.availableTags.find((t) => t.name === GUIDE_TAG.name)?.id;
   const hook = await getTomHook(forum);
-  const message = await hook.send({ username: "Tom", threadName: GUIDE_TITLE, appliedTags: tag ? [tag] : [], ...guidePayload(fs.existsSync(tomFile) ? tomFile : null) });
-  const thread = await forum.threads.fetch(message.channelId);
-  if (old) await old.delete("Replaced by the new guide").catch((error) => console.error("Demo: could not remove the old guide:", error.message)); // a forum has one pin
-  await thread.pin().catch((error) => console.error("Demo: could not pin the guide:", error.message));
+  const payload = guidePayload(fs.existsSync(tomFile) ? tomFile : null);
+  let thread = old;
+  if (old) {
+    if (old.archived) await old.setArchived(false);
+    await hook.editMessage(old.id, { threadId: old.id, ...payload, attachments: [] }); // edited, so nobody is notified again
+  } else {
+    const message = await hook.send({ username: "Tom", threadName: GUIDE_TITLE, appliedTags: tag ? [tag] : [], ...payload });
+    thread = await forum.threads.fetch(message.channelId);
+    await thread.pin().catch((error) => console.error("Demo: could not pin the guide:", error.message));
+  }
   await forum.setTopic(topicFor(thread.id));
   // Members cannot write posts themselves, so the button is the only way in.
   await forum.permissionOverwrites.edit(forum.guild.roles.everyone, { SendMessages: false });
