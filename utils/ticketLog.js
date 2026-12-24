@@ -1,21 +1,24 @@
 // Log of a closed ticket: one card in the log channel, and under it a thread that shows the whole conversation again,
 // with the names, pictures, cards and files of the ticket (sent through a webhook of the bot).
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, SnowflakeUtil, ThreadAutoArchiveDuration } from "discord.js";
 import { BRAND_COLOR } from "../config/theme.js";
 
+const assetsDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "assets");
 const HOOK_NAME = "Ticket log";
 const NO_PINGS = { parse: [] };
 const MAX_TEXT = 1900;
 const GROUP_MS = 10 * 60 * 1000; // messages of one person within this time are shown together
 
-// Look of the card per ticket type.
+// Look of the card per ticket type. picture: file in assets/, the bunny on the right side of the card.
 const LOOKS = {
-  application: { title: "🏡 Application closed", color: 0xfea5d1 },
-  guest: { title: "🐇 Guest application closed", color: 0x9bd8a5 },
-  "support-services": { title: "💬 Support ticket closed", color: 0x8ec5ff },
-  "join-our-staff": { title: "⭐ Staff application closed", color: 0xffd166 },
-  violation: { title: "⚠️ Violation ticket closed", color: 0xf28b82 },
-  giveaway: { title: "🎁 Giveaway ticket closed", color: 0xc9a7ff },
+  application: { title: "🏡 Application closed", color: 0xfea5d1, picture: "application-bunny.png" },
+  guest: { title: "🐇 Guest application closed", color: 0x9bd8a5, picture: "welcome-bunny.png" },
+  "support-services": { title: "💬 Support ticket closed", color: 0x8ec5ff, picture: "support-bunny.png" },
+  "join-our-staff": { title: "⭐ Staff application closed", color: 0xffd166, picture: "staff-bunny.png" },
+  violation: { title: "⚠️ Violation ticket closed", color: 0xf28b82, picture: "rules-bunny.png" },
+  giveaway: { title: "🎁 Giveaway ticket closed", color: 0xc9a7ff, picture: "giveaway-bunny.png" },
 };
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -42,9 +45,11 @@ export function buildLogCard({ typeKey, typeLabel, creator, creatorId, creatorNa
       ].join("\n")
     )
     .setAuthor({ name: creatorName ?? "Unknown member", ...(creator ? { iconURL: creator.displayAvatarURL({ extension: "png", size: 128 }) } : {}) });
-  if (creator) embed.setThumbnail(creator.displayAvatarURL({ extension: "png", size: 256 }));
+  if (look.picture) embed.setThumbnail(`attachment://${look.picture}`);
   return embed;
 }
+
+export const cardFiles = (typeKey) => (LOOKS[typeKey]?.picture ? [{ attachment: path.join(assetsDir, LOOKS[typeKey].picture), name: LOOKS[typeKey].picture }] : []);
 
 // All messages of the ticket, oldest first. `beforeId`: leaves out the "Closing ticket..." message.
 export async function fetchConversation(channel, beforeId) {
@@ -147,7 +152,7 @@ export async function postTicketLog({ logChannel, channel, ticket, typeLabel, cl
     openedAt: ticket.createdAt ?? SnowflakeUtil.timestampFrom(channel.id),
     messages: messages.length,
   });
-  const card = await logChannel.send({ embeds: [embed], allowedMentions: NO_PINGS });
+  const card = await logChannel.send({ embeds: [embed], files: cardFiles(ticket.type), allowedMentions: NO_PINGS });
   if (!messages.length) return card;
   try {
     const thread = await card.startThread({ name: `${creatorName ?? channel.name}: conversation`.slice(0, 100), autoArchiveDuration: ThreadAutoArchiveDuration.OneDay });
