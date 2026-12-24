@@ -7,7 +7,7 @@ const dataDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "d
 export const imageDir = path.join(dataDir, "contest");
 const filePath = path.join(dataDir, "contest.json");
 
-export const emptyContest = () => ({ phase: "idle", opensAt: null, entryChannelId: null, logChannelId: null, voteChannelId: null, nextNo: 1, entries: {}, votes: {}, finalists: null });
+export const emptyContest = () => ({ phase: "idle", opensAt: null, closesAt: null, entryChannelId: null, logChannelId: null, voteChannelId: null, nextNo: 1, entries: {}, votes: {}, finalists: null });
 
 export function loadContest() {
   try {
@@ -25,13 +25,16 @@ export function saveContest(state) {
 export const imagePath = (file) => path.join(imageDir, file);
 
 // Starts a new contest. A running one (entries/voting) needs force.
-export function openContest(state, { entryChannelId, logChannelId, opensAt = null, force = false }) {
+export function openContest(state, { entryChannelId, logChannelId, opensAt = null, closesAt = null, force = false }) {
   if ((state.phase === "entries" || state.phase === "voting") && !force) return { error: `A contest is already in progress (phase: ${state.phase}). Use force:true to start a new one.` };
-  return { state: { ...emptyContest(), phase: "entries", opensAt, entryChannelId, logChannelId } };
+  return { state: { ...emptyContest(), phase: "entries", opensAt, closesAt, entryChannelId, logChannelId } };
 }
 
 // Announced early: the contest is on, but pictures are only accepted from opensAt (ms) on.
 export const notYetOpen = (state, now = Date.now()) => state.phase === "entries" && Boolean(state.opensAt) && now < state.opensAt;
+
+// After closesAt no new pictures are accepted; staff can still review until they start the voting.
+export const entriesOver = (state, now = Date.now()) => state.phase === "entries" && Boolean(state.closesAt) && now >= state.closesAt;
 
 // "4d 3h 6m", "4 days 3 hours", "90m" -> milliseconds (as shown on the countdown in the game); null if it is not a time.
 export function parseCountdown(text) {
@@ -46,6 +49,7 @@ export function parseCountdown(text) {
 // files: the member's photos; file: the one that is used (the first until staff pick another); crop: a picture cropped by staff.
 export function addEntry(state, { userId, files, at = Date.now() }) {
   if (state.phase !== "entries" || notYetOpen(state, at)) return { error: "Entries are not open right now." };
+  if (entriesOver(state, at)) return { error: "Entries are closed. The voting starts soon!" };
   const existing = Object.values(state.entries).find((e) => e.userId === userId);
   const no = existing?.no ?? state.nextNo++;
   const entry = { no, userId, files, file: files[0], crop: null, at, status: "pending", logMsgId: null };

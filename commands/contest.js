@@ -15,7 +15,7 @@ import {
   FileUploadBuilder,
 } from "discord.js";
 import {
-  loadContest, saveContest, openContest, addEntry, approvedList, setEntryStatus, approvePhoto, useCrop, photosOf, allFilesOf, notYetOpen, parseCountdown, inRound, statusOfEntry, startVoting, castVote, closeVoting, statusOf, imageDir, imagePath,
+  loadContest, saveContest, openContest, addEntry, approvedList, setEntryStatus, approvePhoto, useCrop, photosOf, allFilesOf, notYetOpen, parseCountdown, inRound, entriesOver, pendingCount, statusOfEntry, startVoting, castVote, closeVoting, statusOf, imageDir, imagePath,
 } from "../utils/contestStore.js";
 
 const NO_PINGS = { parse: [] };
@@ -34,6 +34,7 @@ export const data = new SlashCommandBuilder()
       .setDescription("Staff: open entries in this channel")
       .addChannelOption((o) => o.setName("log_channel").setDescription("Private staff channel for entry review (default: this channel)").addChannelTypes(ChannelType.GuildText))
       .addStringOption((o) => o.setName("opens_in").setDescription("Announce now, accept entries later: time left in the game, e.g. 4d 3h 6m"))
+      .addStringOption((o) => o.setName("closes_in").setDescription("Entries close by themselves after this time, e.g. 4d 3h 6m"))
       .addBooleanOption((o) => o.setName("force").setDescription("Start a new contest even if one is in progress (wipes entries)"))
       .addBooleanOption((o) => o.setName("repost").setDescription("Only post the announcement (with the entry button) again; keeps entries"))
   )
@@ -241,14 +242,14 @@ export const VOTE_WELCOME = [
   "And no, you cannot vote for your own farm. I will know. I *always* know. 👀",
 ].join("\n");
 
-export const announce = async (guild, channel, opensAt = null) => {
+export const announce = async (guild, channel, times = {}) => {
   await send(guild, channel, { content: WELCOME });
-  return send(guild, channel, announcement(opensAt));
+  return send(guild, channel, announcement(times));
 };
 
 const stamp = (ms, style) => `<t:${Math.floor(ms / 1000)}:${style}>`;
 
-export const announcement = (opensAt = null) => ({
+export const announcement = ({ opensAt = null, closesAt = null } = {}) => ({
   embeds: [
     new EmbedBuilder()
       .setColor(CONTEST_RED)
@@ -258,6 +259,7 @@ export const announcement = (opensAt = null) => ({
           ...(opensAt
             ? [`⏳ **Entries open ${stamp(opensAt, "R")}** (${stamp(opensAt, "f")}), when the design phase in the game ends. Until then: decorate, decorate, decorate!`, ""]
             : []),
+          ...(closesAt ? [`⏳ **Last chance to enter: ${stamp(closesAt, "R")}** (${stamp(closesAt, "f")})`, ""] : []),
           "**1. Snap it.** Take a screenshot of your **submitted** festive farm design. Screenshots from the design phase don't count.",
           "**2. Send it.** Press **Submit entry** below and upload it. Not sure which screen in the game is the right one? Send up to 3 screenshots, and we'll pick for you!",
           "**3. Wait for the big reveal.** Staff check every entry, then it joins the gallery **anonymously**. No names, only art!",
@@ -279,13 +281,34 @@ export const OPEN_CALL = "📸 *Click!* The design phase is over, mes amis, and 
 
 const tooEarly = (state) => `Entries open ${stamp(state.opensAt, "R")} (${stamp(state.opensAt, "f")}). Finish your design in the game first, then come back here 🎄`;
 
+export const CLOSED_CALL = "📸 *Click!* That was the last picture! **Entries are closed.** I am hanging your farms in my gallery now... come back soon, the voting is about to begin! ❤️";
+
+async function callClosed(client, state) {
+  saveContest({ ...state, closeCalled: true }); // first, so it is never posted twice
+  const channel = await client.channels.fetch(state.entryChannelId);
+  await send(channel.guild, channel, { content: CLOSED_CALL });
+  const log = await client.channels.fetch(state.logChannelId).catch(() => null);
+  if (log && log.id !== channel.id) {
+    await send(channel.guild, log, { content: `**Entries are closed.** Approved: **${approvedList(state).length}** · still waiting for review: **${pendingCount(state)}**. When every farm is reviewed, run \`/contest vote\` in <#${channel.id}>.` });
+  }
+  console.log("Contest entries are closed.");
+}
+
+// Guests and neighbourhood members take part; new people first join as a guest.
+const isUnverified = (interaction) => interaction.member?.roles?.cache?.some((r) => /^unverified$/i.test(r.name)) ?? false;
+const joinFirst = (interaction) => {
+  const tickets = interaction.guild.channels.cache.find((c) => /tickets$/.test(c.name) && c.permissionsFor(interaction.member)?.has(PermissionFlagsBits.ViewChannel));
+  return `The contest is for our guests and members. Join us as a guest first${tickets ? ` in <#${tickets.id}>` : ""}, it's quick, and then come back! 🐇`;
+};
+
 export function startContestTimer(client) {
   const tick = async () => {
     const state = loadContest();
+    if (entriesOver(state) && !state.closeCalled) return callClosed(client, state);
     if (state.phase !== "entries" || !state.opensAt || state.openCalled || notYetOpen(state)) return;
     saveContest({ ...state, openCalled: true }); // first, so it is never posted twice
     const channel = await client.channels.fetch(state.entryChannelId);
-    await send(channel.guild, channel, { content: OPEN_CALL, ...announcement() });
+    await send(channel.guild, channel, { content: OPEN_CALL, ...announcement({ closesAt: state.closesAt }) });
     console.log("Contest entries are open.");
   };
   setInterval(() => tick().catch((error) => console.error("Contest opening failed:", error.message)), 30_000);
@@ -305,15 +328,20 @@ export async function execute(interaction) {
     if (interaction.options.getBoolean("repost") ?? false) {
       if (state.phase !== "entries") return reply(interaction, "Entries are not open, so there is nothing to re-post. Use /contest open without repost.");
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-      await announce(interaction.guild, interaction.channel, notYetOpen(state) ? state.opensAt : null);
+      await announce(interaction.guild, interaction.channel, { opensAt: notYetOpen(state) ? state.opensAt : null, closesAt: state.closesAt });
       return interaction.editReply("Announcement posted again with the entry button. Existing entries are kept.");
     }
     const opensIn = interaction.options.getString("opens_in");
     const wait = opensIn ? parseCountdown(opensIn) : null;
     if (opensIn && !wait) return reply(interaction, "I couldn't read that time. Write it like the countdown in the game, for example: 4d 3h 6m");
     const opensAt = wait ? Date.now() + wait : null;
+    const closesIn = interaction.options.getString("closes_in");
+    const left = closesIn ? parseCountdown(closesIn) : null;
+    if ((closesIn && !left) || (wait && left && left <= wait)) return reply(interaction, "I couldn't use that closing time. Write it like the countdown in the game, for example: 4d 3h 6m");
+    const closesAt = left ? Date.now() + left : null;
     const result = openContest(state, {
       opensAt,
+      closesAt,
       entryChannelId: interaction.channelId,
       logChannelId: interaction.options.getChannel("log_channel")?.id ?? interaction.channelId,
       force: interaction.options.getBoolean("force") ?? false,
@@ -321,7 +349,7 @@ export async function execute(interaction) {
     if (result.error) return reply(interaction, result.error);
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     fs.rmSync(imageDir, { recursive: true, force: true });
-    await announce(interaction.guild, interaction.channel, opensAt);
+    await announce(interaction.guild, interaction.channel, { opensAt, closesAt });
     saveContest(result.state);
     return interaction.editReply(`Contest ${opensAt ? `announced. Entries open ${stamp(opensAt, "R")}, and Baptiste will call everyone here then` : "opened"}. Entries are reviewed in <#${result.state.logChannelId}>, so make sure it is a private staff channel.`);
   }
@@ -407,7 +435,9 @@ export async function handleButton(interaction) {
   if (action === "enter") {
     const state = loadContest();
     if (state.phase !== "entries") return reply(interaction, "Entries are not open right now.");
+    if (isUnverified(interaction)) return reply(interaction, joinFirst(interaction));
     if (notYetOpen(state)) return reply(interaction, tooEarly(state));
+    if (entriesOver(state)) return reply(interaction, "Entries are closed. The voting starts soon, so come back for that! ❤️");
     return interaction.showModal(entryModal());
   }
   if (action === "approve" || action === "reject" || action === "replace") {
@@ -425,6 +455,7 @@ export async function handleButton(interaction) {
     return interaction.update({ embeds: card.embeds, components: card.components, allowedMentions: NO_PINGS });
   }
   if (action !== "vote") return;
+  if (isUnverified(interaction)) return reply(interaction, joinFirst(interaction));
   const state = loadContest();
   const result = castVote(state, interaction.user.id, noText);
   if (result.error) return reply(interaction, result.error);
