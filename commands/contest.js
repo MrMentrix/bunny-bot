@@ -221,6 +221,7 @@ export const WELCOME = [
   "",
   "🎄 **Enter** your festive farm below",
   "❤️ **Vote** for your favourite when the gallery opens",
+  "🏆 **Win** a whole **BEM set** (89 barn expansion materials) if your farm gets the most votes!",
   "",
   "Who will be the star of my gallery? Bonne chance, mes petits lapins! 🐇",
 ].join("\n");
@@ -230,7 +231,9 @@ export const VOTE_WELCOME = [
   "",
   "I have seen every farm. I gasped. I wept. I dropped a croissant. But I cannot choose, so **you** must do it for me!",
   "",
-  "Take a stroll, find the farm that steals your heart, and press **Vote**! ❤️",
+  "Take a stroll, find the farm that steals your heart, and press **Vote**! ❤️ The farm with the most votes wins a **BEM set**! 🏆",
+  "",
+  "And no, you cannot vote for your own farm. I will know. I *always* know. 👀",
 ].join("\n");
 
 export const announce = async (guild, channel, opensAt = null) => {
@@ -253,7 +256,9 @@ export const announcement = (opensAt = null) => ({
           "**1. Snap it.** Take a screenshot of your **submitted** festive farm design. Screenshots from the design phase don't count.",
           "**2. Send it.** Press **Submit entry** below and upload it. Not sure which screen in the game is the right one? Send up to 3 screenshots, and we'll pick for you!",
           "**3. Wait for the big reveal.** Staff check every entry, then it joins the gallery **anonymously**. No names, only art!",
-          "**4. Vote.** Votes are secret, and the winner is revealed at the end.",
+          "**4. Vote.** Votes are secret, and you can't vote for your own farm. Don't even try, Baptiste will know! 👀",
+          "",
+          "🏆 **Prize:** the farm with the most votes wins **1 BEM set** (89 barn expansion materials).",
           "",
           "One entry per member. Found a better angle? Press the button again to swap your photos until entries close.",
         ].join("\n")
@@ -323,7 +328,7 @@ export async function execute(interaction) {
     saveContest(state);
     await send(interaction.guild, interaction.channel, {
       content: VOTE_WELCOME,
-      embeds: [new EmbedBuilder().setColor(CONTEST_RED).setTitle("🗳️ Voting is open!").setDescription("Press **Vote** under your favourite. One vote per member (you can change it until voting closes). You can't vote for your own entry. Votes are anonymous and counts stay hidden until the end.")],
+      embeds: [new EmbedBuilder().setColor(CONTEST_RED).setTitle("🗳️ Voting is open!").setDescription("Press **Vote** under your favourite. One vote per member (you can change it until voting closes). Votes are anonymous and counts stay hidden until the end.")],
     });
     for (const entry of approvedList(state)) {
       const msg = await send(interaction.guild, interaction.channel, publicCard(entry));

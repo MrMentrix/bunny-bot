@@ -107,7 +107,7 @@ export function castVote(state, userId, no) {
   if (state.phase !== "voting") return { error: "Voting is not open." };
   const entry = state.entries[no];
   if (!entry || statusOfEntry(entry) !== "approved") return { error: "That entry does not exist." };
-  if (entry.userId === userId) return { error: "You can't vote for your own entry." };
+  if (entry.userId === userId) return { error: "Ah ah ah! 👀 Baptiste knows this one is yours. Pick another farm!" };
   const moved = state.votes[userId] !== undefined && state.votes[userId] !== no;
   state.votes[userId] = no;
   return { moved };
