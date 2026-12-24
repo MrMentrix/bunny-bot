@@ -6,7 +6,8 @@ import { GROUPS } from "./requestGroups.js";
 
 export const MAX_OPTIONS = 25;
 
-// [{ id, label, items: [name] }] covering every catalogue item exactly once; leftovers land in "Other".
+// [{ id, label, items: [name], icon }] covering every catalogue item exactly once; leftovers land in "Other".
+// icon: the item whose picture stands for the category (the first one listed in requestGroups.js).
 export function buildCategories(catalogNames = ITEMS.map((i) => i.name)) {
   const known = new Set(catalogNames);
   const used = new Set();
@@ -22,7 +23,7 @@ export function buildCategories(catalogNames = ITEMS.map((i) => i.name)) {
     const pages = Math.ceil(names.length / MAX_OPTIONS);
     const size = Math.ceil(names.length / pages);
     for (let p = 0; p < pages; p++) {
-      out.push({ id: out.length, label: pages > 1 ? `${label} (${p + 1}/${pages})` : label, items: names.slice(p * size, (p + 1) * size) });
+      out.push({ id: out.length, label: pages > 1 ? `${label} (${p + 1}/${pages})` : label, items: names.slice(p * size, (p + 1) * size), icon: p ? names[p * size] : rawNames[0] });
     }
   }
   return out;

@@ -64,4 +64,178 @@ contest.reviewCard({ no: 1, userId: "7", file: "old.png", at: 1 }).embeds[0].toJ
 contest.entryModal().toJSON();
 contest.replaceModal("1").toJSON();
 
+// --- /request: "Type my list" and the pictures in the menus ---
+const load = (file) => import(pathToFileURL(path.join(root, file)).href);
+const check = (ok, what) => { if (!ok) { failed++; console.error(`FAIL ${what}`); } };
+const { parseList } = await load("utils/requestList.js");
+const { ITEMS } = await load("utils/itemCatalog.js");
+const emojis = await load("utils/itemEmojis.js");
+const request = await load("commands/request.js");
+
+// Every item name resolves to exactly itself.
+for (const { name } of ITEMS) {
+  for (const text of [`7 ${name}`, `${name} x7`, `${name} 7`, `7x ${name.toUpperCase()}`]) {
+    const r = parseList(text);
+    check(r.items.length === 1 && r.items[0].name === name && r.items[0].amount === 7 && !r.unclear.length && !r.unknown.length, `parseList "${text}": ${JSON.stringify(r)}`);
+  }
+}
+// text -> "amount name, ...", then "? amount text" for unclear and "! text" for unknown entries
+const summary = (text) => {
+  const r = parseList(text);
+  return [...r.items.map((i) => `${i.amount} ${i.name}`), ...r.unclear.map((u) => `? ${u.amount} ${u.text}`), ...r.unknown.map((u) => `! ${u}`)].join(", ");
+};
+const LISTS = {
+  "5 bacon, 3 blueberry muffin, 10 goat milk": "5 Bacon, 3 Blueberry muffin, 10 Goat milk",
+  "5 bacon 3 bread 10 goat milk": "5 Bacon, 3 Bread, 10 Goat milk",
+  "bacon 5 bread 3": "5 Bacon, 3 Bread",
+  "bacon x 5 bread x 3": "5 Bacon, 3 Bread",
+  "x5 bacon x3 bread": "5 Bacon, 3 Bread",
+  "5x bacon; bread x2\n10 x goat milk": "5 Bacon, 2 Bread, 10 Goat milk",
+  "5 bacon and eggs and 3 bread": "5 Bacon and eggs, 3 Bread",
+  "bread and bacon & eggs": "1 Bread, 1 Bacon and eggs",
+  "2 fish and chips + 1 milk": "2 Fish and chips, 1 Milk",
+  "bacon and egg sandwich": "1 Bacon, 1 Egg sandwich",
+  "bacon and 5 eggs": "1 Bacon, 5 Egg",
+  "3 peanut butter and jelly": "3 Peanut butter and jelly sandwich",
+  "- 5  bacon\n• 3 BLUEBERRY   muffins": "5 Bacon, 3 Blueberry muffin",
+  "1. bacon\n2. bread": "1 Bacon, 1 Bread",
+  "5\nbacon\n3\nbread": "5 Bacon, 3 Bread",
+  "bacon, 5, bread, 3": "5 Bacon, 3 Bread",
+  "please i need some eggs and strawberries": "1 Egg, 1 Strawberry",
+  "bacon bread milk": "1 Bacon, 1 Bread, 1 Milk",
+  "blubery muffin": "1 Blueberry muffin",
+  "tomatos, tea leaves, cookies": "1 Tomato, 1 Tea leaf, 1 Cookie",
+  "2 caffe latte, shepherd’s pie x2": "2 Caffè latte, 2 Shepherd's pie",
+  "5 bacon, 3 bacon": "8 Bacon",
+  "bacon": "1 Bacon",
+  "0 bacon, 5000 bread": "1 Bacon, 999 Bread",
+  "4 cake": "? 4 cake",
+  "5 goat": "? 5 goat",
+  "3 lavender": "? 3 lavender",
+  "chocolate milk": "? 1 chocolate milk",
+  "strawberry pie": "! strawberry pie",
+  "2 qwertz, bacon": "1 Bacon, ! qwertz",
+  "": "",
+  "5": "",
+  "please and , ; ": "",
+};
+for (const [text, wanted] of Object.entries(LISTS)) check(summary(text) === wanted, `parseList ${JSON.stringify(text)}: ${summary(text)}`);
+check(parseList("lavender").unclear[0].candidates[0] === "Indigo" && parseList("0 bacon").adjusted.join() === "Bacon", "parseList alias/adjusted");
+check(!/[@<>*_`~|[\]()#:]/.test(JSON.stringify(parseList("<@123> @everyone **x** `y` [a](http://b.c) ~~z~~").unknown).slice(1, -1)), "parseList keeps markdown or mentions");
+
+// Emoji names are valid and unique, also next to the derby emojis.
+const emojiNames = ITEMS.map((i) => emojis.emojiNameOf(i.name));
+const derbyNames = JSON.parse(fs.readFileSync(path.join(root, "assets/emoji-map.json"), "utf8")).map((m) => m.emojiName);
+check(emojiNames.every((n) => /^hd_[a-z0-9_]{1,29}$/.test(n)) && new Set([...emojiNames, ...derbyNames]).size === ITEMS.length + derbyNames.length, "emoji names");
+check(ITEMS.every((i) => !i.file || fs.statSync(i.file).size < 256 * 1024), "emoji file size");
+
+// Discord's limits, checked on the JSON that is sent.
+function checkView(view, what) {
+  const embed = view.embeds[0].toJSON();
+  const rows = view.components.map((r) => r.toJSON());
+  const parts = rows.flatMap((r) => r.components);
+  const ids = parts.map((c) => c.custom_id);
+  check(embed.title.length <= 256 && embed.description.length <= 4096 && (embed.footer?.text.length ?? 0) <= 2048, `${what}: embed`);
+  check(rows.length >= 1 && rows.length <= 5 && rows.every((r) => r.components.length >= 1 && r.components.length <= 5), `${what}: rows`);
+  check(new Set(ids).size === ids.length && ids.every((id) => id.length <= 100), `${what}: ids`);
+  for (const c of parts) {
+    if (c.type === 2) { check(c.label.length <= 80, `${what}: button`); continue; }
+    check(c.options.length >= 1 && c.options.length <= 25 && c.placeholder.length <= 150 && new Set(c.options.map((o) => o.value)).size === c.options.length, `${what}: menu`);
+    for (const o of c.options) check(o.label.length >= 1 && o.label.length <= 100 && o.value.length <= 100 && (o.description === undefined || (o.description.length >= 1 && o.description.length <= 100)) && (o.emoji === undefined || /^\d+$/.test(o.emoji.id)), `${what}: option ${o.value}`);
+  }
+  return parts;
+}
+const newBasket = (items = []) => ({ ...request.getBasket(`smoke-${Math.random()}`, true), items: new Map(items) });
+const some = [["Bacon", 5], ["Peanut butter and jelly sandwich", 999], ["Steamed Mussels", 3]];
+const { CATEGORIES } = await load("utils/requestCategories.js");
+function checkAllScreens(what) {
+  const seen = [];
+  const view = (basket, name) => { const parts = checkView(request.buildPicker(basket), `${what} ${name}`); seen.push(...parts.flatMap((c) => c.options ?? [])); return parts; };
+  view(newBasket(), "start");
+  const main = view(Object.assign(newBasket(some), { note: "n".repeat(100) }), "start with items");
+  const labelsOf = main.filter((c) => c.label).map((c) => c.label).join("|");
+  check(labelsOf.startsWith("Post request|Type my list|Search by name|All items A-Z|Note|Remove item|Clear"), `${what}: buttons ${labelsOf}`);
+  for (const c of CATEGORIES) view(Object.assign(newBasket(some), { mode: "items", catId: c.id }), `category ${c.label}`);
+  request.BROWSE.forEach((_, i) => view(Object.assign(newBasket(some), { mode: "browse", browsePage: i }), `browse ${i}`));
+  for (const query of ["cake", "a", "lavender", "blubery", "zzzz"]) view(Object.assign(newBasket(some), { mode: "search", query }), `search ${query}`);
+  view(Object.assign(newBasket(some), { mode: "remove" }), "remove");
+  view(Object.assign(newBasket(some), { mode: "edit", editing: "Bacon" }), "edit");
+  view(Object.assign(newBasket(some), { mode: "qty", pending: "Bread" }), "qty");
+  for (const text of ["3 cake", "lavender", "chocolate milk", "a".repeat(500), "zq, ".repeat(125), "cake 3, ".repeat(60)]) {
+    const basket = newBasket(some);
+    request.applyList(basket, text);
+    view(basket, `list ${text.slice(0, 20)}`);
+  }
+  return seen;
+}
+emojis.clearItemEmojis();
+check(checkAllScreens("without emojis").every((o) => !o.emoji), "emojis without a map");
+ITEMS.filter((i) => i.file).forEach((i, n) => emojis.setItemEmoji(i.name, { id: String(1000 + n), name: emojis.emojiNameOf(i.name) }));
+const noPicture = new Set(ITEMS.filter((i) => !i.file).map((i) => i.name));
+check(checkAllScreens("with emojis").every((o) => Boolean(o.emoji) !== noPicture.has(o.value)), "emojis in the menus");
+emojis.clearItemEmojis();
+request.buildListModal().toJSON();
+
+// Typed list -> basket: typed amounts replace old ones, unclear entries one after another, at most five items.
+const contents = (b) => [...b.items].map(([n, a]) => `${a} ${n}`).join(", ");
+const typed = newBasket([["Bacon", 2], ["Milk", 1]]);
+request.applyList(typed, "7 bacon, 4 cheesecake, 3 cake, 2 lavender, nonsense, bread, wheat");
+check(typed.mode === "unclear" && contents(typed) === "7 Bacon, 1 Milk, 4 Cheesecake, 1 Bread, 1 Wheat", `applyList ${contents(typed)}`);
+const step = typed.list?.step;
+request.answerUnclear(typed, step, "Cheesecake");
+request.answerUnclear(typed, step, null); // a second click on the old screen
+check(typed.mode === "cat" && typed.items.get("Cheesecake") === 7 && typed.notice.full.join() === "lavender" && typed.notice.unknown.join() === "nonsense", `answerUnclear ${contents(typed)} ${JSON.stringify(typed.notice)}`);
+check(request.buildPicker(typed).embeds[0].data.description.includes("I couldn't find: nonsense"), "notice");
+const two = newBasket();
+request.applyList(two, "3 cake, 2 lavender");
+const first = two.list.step;
+request.answerUnclear(two, first, null);
+request.answerUnclear(two, first, null);
+check(two.mode === "unclear" && two.list.unclear.length === 1, "old Skip button");
+request.answerUnclear(two, two.list.step, "Indigo");
+check(two.mode === "cat" && contents(two) === "2 Indigo", "skip and pick");
+
+// The handlers, with a fake Discord: list -> pick -> main screen; a refused message is sent again without pictures.
+{
+  const sent = [];
+  const base = { user: { id: "smoke-user" }, client: { application: { emojis: { fetch: async () => new Map() } } } };
+  const act = (extra) => ({ ...base, update: async (v) => sent.push(v), reply: async (v) => sent.push(v), showModal: async (m) => sent.push(m), deferUpdate: async () => {}, ...extra });
+  await request.openPicker(act({}));
+  await request.handleButton(act({ customId: "request:list" }));
+  check(sent.at(-1).toJSON().custom_id === "request:listform", "list button");
+  await request.handleModalSubmit(act({ customId: "request:listform", fields: { getTextInputValue: () => "5 bacon, 3 cake, xyzzy" } }));
+  const pickId = sent.at(-1).components[0].toJSON().components[0].custom_id;
+  await request.handleSelect(act({ customId: pickId, values: ["Carrot cake"] }));
+  check(contents(request.getBasket("smoke-user")) === "5 Bacon, 3 Carrot cake" && sent.at(-1).embeds[0].data.description.includes("I couldn't find: xyzzy"), "list handlers");
+  emojis.setItemEmoji("Bacon", { id: "1", name: "hd_bacon" });
+  let refused = 0;
+  const update = async (v) => {
+    if (JSON.stringify(v.components.map((r) => r.toJSON())).includes("hd_bacon")) { refused++; throw Object.assign(new Error("Invalid Form Body"), { code: 50035 }); }
+    sent.push(v);
+  };
+  const log = console.error;
+  console.error = () => {};
+  await request.handleButton(act({ customId: "request:rmitem", update }));
+  console.error = log;
+  check(refused === 1 && sent.at(-1).embeds[0].data.title.includes("Remove item") && !sent.at(-1).embeds[0].data.description.includes("couldn't find"), "retry without pictures");
+}
+
+// The sync: reuses what exists, creates the rest once, survives errors.
+{
+  const store = new Map([["55", { id: "55", name: emojis.emojiNameOf("Apple") }]]);
+  let calls = 0;
+  const api = { fetch: async () => new Map(store), create: async ({ name }) => { if (++calls === 3) throw new Error("test"); const e = { id: String(100 + calls), name }; store.set(e.id, e); return e; } };
+  const client = { application: { emojis: api } };
+  const { log, error } = console;
+  console.log = console.error = () => {};
+  await emojis.syncItemEmojis(client, 0);
+  const firstRun = calls;
+  await emojis.syncItemEmojis(client, 0);
+  await emojis.syncItemEmojis(client, 0);
+  Object.assign(console, { log, error });
+  const pictures = ITEMS.filter((i) => i.file);
+  check(firstRun === pictures.length - 1 && calls === firstRun + 1 && new Set([...store.values()].map((e) => e.name)).size === pictures.length, "emoji sync");
+  check(emojis.itemEmoji("Apple").id === "55" && pictures.every((i) => emojis.itemEmoji(i.name)) && !emojis.itemEmoji("Steamed Mussels"), "emoji map");
+}
+
 process.exit(failed ? 1 : 0);

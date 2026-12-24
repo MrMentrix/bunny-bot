@@ -54,9 +54,9 @@ export function searchItems(text, limit = 25) {
 // Normalises case, diacritics and punctuation; "squash" also drops doubled letters so sound-alikes match.
 export const normalise = (text) =>
   String(text ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-const squash = (text) => text.replace(/(.)\1+/g, "$1");
+export const squash = (text) => text.replace(/(.)\1+/g, "$1");
 
-function editDistance(a, b) {
+export function editDistance(a, b) {
   let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i++) {
     const cur = [i];

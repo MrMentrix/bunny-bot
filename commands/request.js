@@ -21,7 +21,9 @@ import { TOM_BROWN } from "../config/requestText.js";
 import { PANEL_COLOR } from "../config/theme.js";
 import { getTags, parseTags, saveTags } from "../utils/farmTags.js";
 import { ITEMS, findAlias, findClosest, findItem, findMatches, renderStrip } from "../utils/itemCatalog.js";
+import { clearItemEmojis, itemEmoji, loadItemEmojis } from "../utils/itemEmojis.js";
 import { CATEGORIES, MENUS, categoryOfItem } from "../utils/requestCategories.js";
+import { parseList } from "../utils/requestList.js";
 import { creditRequest, getRequest, leaderboard, recordRequest, weekKey } from "../utils/supplyDonations.js";
 import { deleteAny, editAny, sendAsTom } from "../utils/tomWebhook.js";
 import { leaderboardLines } from "../utils/supplyScheduler.js";
@@ -59,14 +61,14 @@ export const MAX_ITEMS = 5;
 export const MAX_AMOUNT = 999;
 const MAX_OPTIONS = 25;
 const TTL_MS = 30 * 60 * 1000;
-const baskets = new Map(); // userId -> { items: Map(name -> amount), history, note, catId, mode (cat|items|search|browse|remove|edit|qty), from, query, pending, browsePage, editing, expires }
+const baskets = new Map(); // userId -> { items: Map(name -> amount), history, note, catId, mode (cat|items|search|browse|remove|edit|qty|unclear), from, query, pending, browsePage, editing, list, notice, expires }
 
 export function getBasket(userId, create = false) {
   const now = Date.now();
   for (const [id, b] of baskets) if (b.expires < now) baskets.delete(id);
   let basket = baskets.get(userId);
   if (!basket && create) {
-    basket = { userId, items: new Map(), history: [], note: "", catId: null, mode: "cat", from: "items", query: "", pending: null, browsePage: 0, editing: null, expires: 0 };
+    basket = { userId, items: new Map(), history: [], note: "", catId: null, mode: "cat", from: "items", query: "", pending: null, browsePage: 0, editing: null, list: null, notice: null, expires: 0 };
     baskets.set(userId, basket);
   }
   if (basket) basket.expires = now + TTL_MS;
@@ -87,6 +89,70 @@ export function setAmount(basket, name, amount) {
   if (!basket.items.has(name)) return false;
   basket.items.set(name, Math.min(MAX_AMOUNT, amount));
   return true;
+}
+
+// --- "Type my list" ---
+// basket.list: { unclear: [{ text, amount, candidates, alias? }], total, names: Set }, while entries still have to be cleared up.
+// basket.notice: { unknown, full, adjusted } (lists of names) for the main screen until the next action.
+let listStep = 0; // part of the button ids, so a second click on an old screen changes nothing
+
+// A typed item sets the amount; the same item twice in one list is added up.
+function takeTyped(basket, name, amount) {
+  if (!basket.items.has(name) && basket.items.size >= MAX_ITEMS) return basket.notice.full.push(name);
+  basket.items.set(name, Math.min(MAX_AMOUNT, amount + (basket.list.names.has(name) ? basket.items.get(name) : 0)));
+  basket.list.names.add(name);
+}
+
+// Shows the next unclear entry, or the main screen when there is none left.
+function nextUnclear(basket) {
+  basket.list.step = ++listStep;
+  // A full basket has no room for anything new: only ask when an item that is already in it could be meant.
+  while (basket.list.unclear.length && basket.items.size >= MAX_ITEMS && !basket.list.unclear[0].candidates.some((n) => basket.items.has(n))) {
+    basket.notice.full.push(basket.list.unclear.shift().text);
+  }
+  basket.mode = basket.list.unclear.length ? "unclear" : "cat";
+  if (basket.mode === "cat") basket.list = null;
+}
+
+export function applyList(basket, text) {
+  const { items, unclear, unknown, adjusted } = parseList(text);
+  basket.pending = null;
+  basket.editing = null;
+  basket.notice = { unknown, full: [], adjusted, empty: !items.length && !unclear.length && !unknown.length };
+  basket.list = { unclear: [...unclear], total: unclear.length, names: new Set() };
+  for (const { name, amount } of items) takeTyped(basket, name, amount);
+  nextUnclear(basket);
+}
+
+// Answers the current "Did you mean" screen; name = null skips the entry.
+export function answerUnclear(basket, step, name) {
+  const entry = basket.list?.unclear[0];
+  if (basket.mode !== "unclear" || !entry || basket.list.step !== Number(step) || (name && !entry.candidates.includes(name))) return;
+  basket.list.unclear.shift();
+  if (name) takeTyped(basket, name, entry.amount);
+  nextUnclear(basket);
+}
+
+// Every other action ends the notice; it stays while unclear entries are still being answered.
+function dropNotice(basket) {
+  if (basket && basket.mode !== "unclear") basket.notice = null;
+}
+
+export function noticeText(notice) {
+  if (!notice) return "";
+  const names = (list) => {
+    const all = [...new Set(list)];
+    return all.slice(0, 10).join(", ") + (all.length > 10 ? ` and ${all.length - 10} more` : "");
+  };
+  return [
+    notice.empty && "I couldn't read any items there. Try something like: 5 bacon, 3 blueberry muffin",
+    notice.unknown.length && `I couldn't find: ${names(notice.unknown)}`,
+    notice.full.length && `No room left (up to ${MAX_ITEMS} different items): ${names(notice.full)}`,
+    notice.adjusted.length && `Amounts go from 1 to ${MAX_AMOUNT}, so I changed: ${names(notice.adjusted)}`,
+  ]
+    .filter(Boolean)
+    .map((line) => `\n\n🐰 ${line}`)
+    .join("");
 }
 
 // Removes one line from the basket.
@@ -139,6 +205,15 @@ export function parseAmount(text) {
 
 export const basketItems = (basket) => [...basket.items].map(([name, amount]) => ({ name, amount }));
 
+// A menu option for an item, with its picture if the emoji exists already.
+function itemOption(name, { label = name, description, icon = name } = {}) {
+  const emoji = itemEmoji(icon);
+  return { label: label.slice(0, 100), value: name, ...(description ? { description: description.slice(0, 100) } : {}), ...(emoji ? { emoji } : {}) };
+}
+const inRequest = (basket, name) => (basket.items.has(name) ? `In your request: ${basket.items.get(name)}x` : undefined);
+const categoryLabel = (name) => categoryOfItem(name)?.label.replace(/ \(\d+\/\d+\)$/, "");
+const aliasText = (name) => `Looking for the purple crop? Many people mix it up with lavender, but it is **${name}**. Choose it below.`;
+
 export function buildPicker(basket) {
   const items = basketItems(basket);
   const full = items.length >= MAX_ITEMS;
@@ -166,6 +241,21 @@ export function buildPicker(basket) {
       ),
       new ActionRowBuilder().addComponents(button("request:back", "Back", "⬅️"))
     );
+  } else if (basket.mode === "unclear" && basket.list?.unclear.length) {
+    const { unclear, total, step } = basket.list;
+    const { text, amount, candidates, alias } = unclear[0];
+    embed.setTitle("🤔 Did you mean...?");
+    embed.setDescription(`You typed: **${amount}x ${text}**\n${alias ? aliasText(alias) : "Choose the right item below, or skip it."}\n\n${basketText}${note}`);
+    if (total > 1) embed.setFooter({ text: `Question ${total - unclear.length + 1} of ${total}` });
+    rows.push(
+      new ActionRowBuilder().addComponents(
+        new StringSelectMenuBuilder()
+          .setCustomId(`request:listpick:${step}`)
+          .setPlaceholder("Choose an item")
+          .addOptions(candidates.slice(0, MAX_OPTIONS).map((name) => itemOption(name, { description: inRequest(basket, name) ?? categoryLabel(name) })))
+      ),
+      new ActionRowBuilder().addComponents(button(`request:listskip:${step}`, "Skip", "⏭️"))
+    );
   } else if (basket.mode === "search") {
     let all = findMatches(basket.query);
     const alias = findAlias(basket.query);
@@ -178,14 +268,14 @@ export function buildPicker(basket) {
       embed.setDescription(`${basketText}${note}\n\nNo items found. Try fewer letters, or use All items A-Z.`);
       rows.push(new ActionRowBuilder().addComponents(button("request:search", "Search again", "🔎"), button("request:back", "Back", "⬅️")));
     } else {
-      const intro = alias ? `Looking for the purple crop? Many people mix it up with lavender, but it is **${alias.name}**. Choose it below.` : guess ? "No exact match, did you mean:" : all.length > MAX_OPTIONS ? `Showing the first ${MAX_OPTIONS}, type more letters to narrow it down.` : `${all.length} item${all.length === 1 ? "" : "s"} found. Choose one.`;
+      const intro = alias ? aliasText(alias.name) : guess ? "No exact match, did you mean:" : all.length > MAX_OPTIONS ? `Showing the first ${MAX_OPTIONS}, type more letters to narrow it down.` : `${all.length} item${all.length === 1 ? "" : "s"} found. Choose one.`;
       embed.setDescription(`${basketText}${note}\n\n${intro}`);
       rows.push(
         new ActionRowBuilder().addComponents(
           new StringSelectMenuBuilder()
             .setCustomId("request:found")
             .setPlaceholder("Choose an item")
-            .addOptions(shown.map((name) => ({ label: name.slice(0, 100), value: name, description: (categoryOfItem(name)?.label.replace(/ \(\d+\/\d+\)$/, "") ?? "").slice(0, 100) || undefined })))
+            .addOptions(shown.map((name) => itemOption(name, { description: categoryLabel(name) })))
         ),
         new ActionRowBuilder().addComponents(button("request:search", "Search again", "🔎"), button("request:back", "Back", "⬅️"))
       );
@@ -201,7 +291,7 @@ export function buildPicker(basket) {
           new StringSelectMenuBuilder()
             .setCustomId(`request:all:${k}`)
             .setPlaceholder(`${menu.label}: ${menu.items[0]} ... ${menu.items.at(-1)}`.slice(0, 150))
-            .addOptions(menu.items.map((name) => ({ label: name.slice(0, 100), value: name, description: basket.items.has(name) ? `In your request: ${basket.items.get(name)}x` : undefined })))
+            .addOptions(menu.items.map((name) => itemOption(name, { description: inRequest(basket, name) })))
         )
       );
     });
@@ -220,7 +310,7 @@ export function buildPicker(basket) {
         new StringSelectMenuBuilder()
           .setCustomId("request:rmpick")
           .setPlaceholder("Choose a line")
-          .addOptions(items.map((i) => ({ label: `${i.amount}x ${i.name}`.slice(0, 100), value: i.name })))
+          .addOptions(items.map((i) => itemOption(i.name, { label: `${i.amount}x ${i.name}` })))
       ),
       new ActionRowBuilder().addComponents(button("request:back", "Back", "⬅️"))
     );
@@ -242,13 +332,13 @@ export function buildPicker(basket) {
         new StringSelectMenuBuilder()
           .setCustomId("request:items")
           .setPlaceholder(`${category.label}: choose an item`.slice(0, 150))
-          .addOptions(category.items.map((name) => ({ label: name.slice(0, 100), value: name, description: basket.items.has(name) ? `In your request: ${basket.items.get(name)}x` : undefined })))
+          .addOptions(category.items.map((name) => itemOption(name, { description: inRequest(basket, name) })))
       ),
       new ActionRowBuilder().addComponents(button("request:back", "Back", "⬅️"))
     );
   } else {
     const tagHint = needTag ? "\n\nNo farm tag saved yet. Press 'Add my tag' so helpers know where to send items." : "";
-    embed.setDescription(`${basketText}${note}${tagHint}${items.length ? "" : "\nChoose a category below, then the item you need."}`);
+    embed.setDescription(`${basketText}${note}${tagHint}${items.length ? "" : "\nChoose a category below, or press **Type my list** to type everything at once."}${noticeText(basket.notice)}`);
     embed.setFooter({
       text: full ? `You have ${MAX_ITEMS} different items (the maximum). You can still add more of those, or post the request.` : `Up to ${MAX_ITEMS} different items per request.`,
     });
@@ -259,7 +349,7 @@ export function buildPicker(basket) {
           new StringSelectMenuBuilder()
             .setCustomId(`request:cat:${menu.index}`)
             .setPlaceholder(menu.label)
-            .addOptions(menu.categories.map((c) => ({ label: c.label.slice(0, 100), value: String(c.id), description: `${c.items.length} items` })))
+            .addOptions(menu.categories.map((c) => itemOption(String(c.id), { label: c.label, description: `${c.items.length} items`, icon: c.icon })))
         )
       );
     }
@@ -267,11 +357,12 @@ export function buildPicker(basket) {
     rows.push(
       new ActionRowBuilder().addComponents(
         button("request:post", "Post request", "✅", ButtonStyle.Success).setDisabled(empty),
+        button("request:list", "Type my list", "✏️"),
         button("request:search", "Search by name", "🔎"),
-        button("request:browse", "All items A-Z", "🔤"),
-        button("request:note", "Note", "📝")
+        button("request:browse", "All items A-Z", "🔤")
       ),
       new ActionRowBuilder().addComponents(
+        button("request:note", "Note", "📝"),
         button("request:rmitem", "Remove item", "➖").setDisabled(empty),
         button("request:clear", "Clear", "🗑️").setDisabled(empty && !basket.note),
         ...(needTag ? [button("request:addtag", "Add my tag", "🏷️")] : [])
@@ -283,7 +374,7 @@ export function buildPicker(basket) {
 
 async function pickerView(basket) {
   const view = buildPicker(basket);
-  if (["cat", "items", "search", "browse", "remove", "edit"].includes(basket.mode)) {
+  if (["cat", "items", "search", "browse", "remove", "edit", "unclear"].includes(basket.mode)) {
     const strip = basket.items.size ? await renderStrip(basketItems(basket)) : null;
     if (strip) {
       view.files = [new AttachmentBuilder(strip, { name: "basket.png" })];
@@ -298,9 +389,28 @@ export async function openPicker(interaction, demo = false) {
   const basket = getBasket(interaction.user.id, true);
   basket.demo = demo; // true: "Post request" goes to the private demo forum
   basket.mode = "cat";
-  const view = await pickerView(basket);
-  delete view.attachments;
-  return interaction.reply({ ...view, flags: MessageFlags.Ephemeral });
+  basket.list = null;
+  basket.notice = null;
+  return show(interaction, basket, (view) => {
+    delete view.attachments;
+    return interaction.reply({ ...view, flags: MessageFlags.Ephemeral });
+  });
+}
+
+// Sends the current screen. If Discord refuses it (an emoji may have been deleted), it is sent again without pictures.
+export async function show(interaction, basket, send = (view) => interaction.update(view)) {
+  try {
+    return await send(await pickerView(basket));
+  } catch (error) {
+    if (error.code !== 50035) throw error; // "Invalid Form Body"
+    console.error("Picker refused, trying again without pictures:", error.message);
+    clearItemEmojis();
+    loadItemEmojis(interaction.client).catch((e) => console.error("Item emojis could not be read:", e.message));
+    // The map may be filled again at any time, so the pictures are taken out of this view itself.
+    const view = await pickerView(basket);
+    for (const row of view.components) for (const menu of row.components) for (const option of menu.options ?? []) delete option.data.emoji;
+    return send(view);
+  }
 }
 
 const expired = (interaction) =>
@@ -321,6 +431,11 @@ export function buildEditQtyModal(basket) {
 export function buildSearchModal() {
   const input = new TextInputBuilder().setCustomId("q").setLabel("Item name").setPlaceholder("bacon, cake, wheat...").setStyle(TextInputStyle.Short).setMinLength(1).setMaxLength(40).setRequired(true);
   return new ModalBuilder().setCustomId("request:searchform").setTitle("Search by name").addComponents(new ActionRowBuilder().addComponents(input));
+}
+
+export function buildListModal() {
+  const input = new TextInputBuilder().setCustomId("list").setLabel("What do you need?").setPlaceholder("5 bacon, 3 blueberry muffin, 10 goat milk").setStyle(TextInputStyle.Paragraph).setMinLength(1).setMaxLength(500).setRequired(true);
+  return new ModalBuilder().setCustomId("request:listform").setTitle("Type my list").addComponents(new ActionRowBuilder().addComponents(input));
 }
 
 export function buildNoteModal(basket) {
@@ -422,6 +537,12 @@ export async function execute(interaction) {
 export async function handleModalSubmit(interaction) {
   const [, kind] = interaction.customId.split(":");
   const basket = getBasket(interaction.user.id);
+  dropNotice(basket);
+  if (kind === "listform") {
+    if (!basket) return expired(interaction);
+    applyList(basket, interaction.fields.getTextInputValue("list"));
+    return show(interaction, basket);
+  }
   if (kind === "tagform") {
     const tags = parseTags(interaction.fields.getTextInputValue("tag"));
     if (!tags) {
@@ -429,7 +550,7 @@ export async function handleModalSubmit(interaction) {
     }
     saveTags(interaction.user.id, tags);
     if (!basket) return interaction.reply({ content: `Saved ${tags.join(", ")} 🏷️`, flags: MessageFlags.Ephemeral });
-    return interaction.update(await pickerView(basket));
+    return show(interaction, basket);
   }
   if (kind === "qtyform" || kind === "editqtyform" || kind === "noteform" || kind === "searchform") {
     if (!basket) return expired(interaction);
@@ -452,14 +573,14 @@ export async function handleModalSubmit(interaction) {
       if (!amount) {
         return interaction.reply({ content: `Please enter a whole number from 1 to ${MAX_AMOUNT}. Press Other... to try again.`, flags: MessageFlags.Ephemeral });
       }
-      if (!basket.pending) return interaction.update(await pickerView(basket));
+      if (!basket.pending) return show(interaction, basket);
       if (!addToBasket(basket, basket.pending, amount)) {
         return interaction.reply({ content: `You can ask for up to ${MAX_ITEMS} different items per request.`, flags: MessageFlags.Ephemeral });
       }
       basket.pending = null;
       basket.mode = "cat";
     }
-    return interaction.update(await pickerView(basket));
+    return show(interaction, basket);
   }
   // Old free-text form that was still open: send them to the new picker.
   return openPicker(interaction);
@@ -498,7 +619,7 @@ export async function handleButton(interaction) {
   if (action === "demoask") return openPicker(interaction, true);
   if (action.startsWith("demo")) return handleDemoButton(interaction);
   const flags = MessageFlags.Ephemeral;
-  if (["note", "search", "clear", "post", "undo", "back", "q", "qother", "addtag", "browse", "bprev", "bnext", "rmitem", "rmchange", "rmdel"].includes(action)) return handlePickerButton(interaction, action);
+  if (["note", "search", "clear", "post", "list", "listskip", "undo", "back", "q", "qother", "addtag", "browse", "bprev", "bnext", "rmitem", "rmchange", "rmdel"].includes(action)) return handlePickerButton(interaction, action);
   const embed = keepImage(EmbedBuilder.from(interaction.message.embeds[0]), interaction.message);
   const lines = embed.data.description.split("\n");
   const helperLine = lines.findIndex(isHelperLine);
@@ -547,6 +668,12 @@ export async function handleButton(interaction) {
 async function handlePickerButton(interaction, action) {
   const basket = getBasket(interaction.user.id);
   if (!basket) return expired(interaction);
+  if (action === "listskip") {
+    answerUnclear(basket, interaction.customId.split(":")[2], null);
+    return show(interaction, basket);
+  }
+  dropNotice(basket);
+  if (action === "list") return interaction.showModal(buildListModal());
   if (action === "note") return interaction.showModal(buildNoteModal(basket));
   if (action === "search") return interaction.showModal(buildSearchModal());
   if (action === "addtag") return interaction.showModal(buildTagModal());
@@ -563,10 +690,10 @@ async function handlePickerButton(interaction, action) {
     basket.mode = "browse";
   }
   if (action === "rmitem") {
-    if (!basket.items.size) return interaction.update(await pickerView(basket));
+    if (!basket.items.size) return show(interaction, basket);
     basket.mode = "remove";
   }
-  if (action === "rmchange") return basket.editing && basket.items.has(basket.editing) ? interaction.showModal(buildEditQtyModal(basket)) : interaction.update(await pickerView(basket));
+  if (action === "rmchange") return basket.editing && basket.items.has(basket.editing) ? interaction.showModal(buildEditQtyModal(basket)) : show(interaction, basket);
   if (action === "rmdel") {
     if (basket.editing) removeLine(basket, basket.editing);
     basket.editing = null;
@@ -581,7 +708,7 @@ async function handlePickerButton(interaction, action) {
   }
   if (action === "q") {
     const amount = parseAmount(interaction.customId.split(":")[2]);
-    if (!basket.pending || !amount) return interaction.update(await pickerView(basket));
+    if (!basket.pending || !amount) return show(interaction, basket);
     if (!addToBasket(basket, basket.pending, amount)) {
       return interaction.reply({ content: `You can ask for up to ${MAX_ITEMS} different items per request.`, flags: MessageFlags.Ephemeral });
     }
@@ -617,15 +744,20 @@ async function handlePickerButton(interaction, action) {
       allowedMentions: NO_PINGS,
     });
   }
-  return interaction.update(await pickerView(basket));
+  return show(interaction, basket);
 }
 
 export async function handleSelect(interaction) {
   const [, action, requesterId, messageId] = interaction.customId.split(":");
   if (action === "demopick") return handleDemoSelect(interaction);
-  if (action === "cat" || action === "items" || action === "found" || action === "all" || action === "rmpick") {
+  if (action === "cat" || action === "items" || action === "found" || action === "all" || action === "rmpick" || action === "listpick") {
     const basket = getBasket(interaction.user.id);
     if (!basket) return expired(interaction);
+    if (action === "listpick") {
+      answerUnclear(basket, requesterId, interaction.values[0]); // the id's third part is the step here
+      return show(interaction, basket);
+    }
+    dropNotice(basket);
     if (action === "cat") {
       const category = CATEGORIES.find((c) => c.id === Number(interaction.values[0]));
       if (!category) return interaction.deferUpdate();
@@ -633,7 +765,7 @@ export async function handleSelect(interaction) {
       basket.mode = "items";
     } else if (action === "rmpick") {
       const name = interaction.values[0];
-      if (!basket.items.has(name)) return interaction.update(await pickerView(basket));
+      if (!basket.items.has(name)) return show(interaction, basket);
       basket.editing = name;
       basket.mode = "edit";
     } else if (action === "found" || action === "all") {
@@ -656,7 +788,7 @@ export async function handleSelect(interaction) {
       basket.from = "items";
       basket.mode = "qty";
     }
-    return interaction.update(await pickerView(basket));
+    return show(interaction, basket);
   }
   if (action !== "pick") return;
   if (!canClose(interaction, requesterId)) {
