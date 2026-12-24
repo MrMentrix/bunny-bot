@@ -20,6 +20,7 @@ import { AUTO_MESSAGE_TYPES, APPLICATION_FORMS, buildAutoMessagePayloads } from 
 import { getGuildConfig, setGuildValue } from "../utils/configStore.js";
 import { getAutoMessage } from "../utils/autoMessageStore.js";
 import { createTicket, getTicket, deleteTicket, nextTicketNumber } from "../utils/ticketStore.js";
+import { postTicketLog } from "../utils/ticketLog.js";
 import { setFarmNickname } from "../utils/farmName.js";
 import { parseTags, saveTags } from "../utils/farmTags.js";
 
@@ -465,24 +466,7 @@ async function canClose(interaction, ticket) {
   return staffRoleIds.some((roleId) => interaction.member.roles.cache.has(roleId));
 }
 
-async function buildTranscript(channel) {
-  const lines = [];
-  let before;
-
-  for (;;) {
-    const batch = await channel.messages.fetch({ limit: 100, ...(before ? { before } : {}) });
-    if (batch.size === 0) break;
-
-    for (const message of batch.values()) {
-      lines.push(`[${new Date(message.createdTimestamp).toISOString()}] ${message.author.tag}: ${message.content}`);
-    }
-
-    before = batch.last().id;
-    if (batch.size < 100) break;
-  }
-
-  return lines.reverse().join("\n");
-}
+const closing = new Set(); // tickets being saved right now, so a second click does not log them twice
 
 async function handleClose(interaction) {
   const ticket = getTicket(interaction.channelId);
@@ -497,36 +481,31 @@ async function handleClose(interaction) {
     return;
   }
 
-  await interaction.reply({ content: "Closing ticket and saving transcript..." });
-
-  const guildConfig = getGuildConfig(interaction.guildId);
-  const ticketType = TICKET_TYPES[ticket.type];
-  const logChannelId = guildConfig[ticketType.logSetting];
-  const logChannel = logChannelId ? interaction.guild.channels.cache.get(logChannelId) : null;
-  const transcript = await buildTranscript(interaction.channel);
-
-  if (logChannel) {
-    const creator = await interaction.client.users.fetch(ticket.creatorId).catch(() => null);
-
-    const embed = new EmbedBuilder()
-      .setTitle(`Ticket closed: ${interaction.channel.name}`)
-      .addFields(
-        { name: "Creator", value: creator ? creator.tag : ticket.creatorId, inline: true },
-        { name: "Closed by", value: interaction.user.tag, inline: true },
-        { name: "Type", value: ticketType.label, inline: true }
-      )
-      .setColor(BRAND_COLOR)
-      .setTimestamp();
-
-    const attachment = new AttachmentBuilder(Buffer.from(transcript || "(no messages)", "utf8"), {
-      name: `${interaction.channel.name}.txt`,
-    });
-
-    await logChannel.send({ embeds: [embed], files: [attachment] });
+  if (closing.has(interaction.channelId)) {
+    await interaction.reply({ content: "This ticket is already being closed.", flags: MessageFlags.Ephemeral });
+    return;
   }
-
-  deleteTicket(interaction.channelId);
-  await interaction.channel.delete().catch(() => null);
+  closing.add(interaction.channelId);
+  try {
+    await interaction.reply({ content: "Closing the ticket and saving the conversation..." });
+    const ticketType = TICKET_TYPES[ticket.type];
+    const logChannelId = getGuildConfig(interaction.guildId)[ticketType.logSetting];
+    const logChannel = logChannelId ? interaction.guild.channels.cache.get(logChannelId) : null;
+    if (logChannel) {
+      await postTicketLog({
+        logChannel,
+        channel: interaction.channel,
+        ticket,
+        typeLabel: ticketType.label,
+        closedById: interaction.user.id,
+        beforeId: interaction.id,
+      });
+    }
+    deleteTicket(interaction.channelId);
+    await interaction.channel.delete().catch(() => null);
+  } finally {
+    closing.delete(interaction.channelId);
+  }
 }
 
 export function buildFormModal(formKey) {

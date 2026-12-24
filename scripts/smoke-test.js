@@ -52,6 +52,13 @@ if (!isBump(bump) || isBump({ ...bump, author: { id: "1" } }) || isBump({ ...bum
 if (afterBump({ lastBump: 5 }, 9).dueAt !== 9 + 7200000 || afterBump({ lastBump: 9, dueAt: 1 }, 5).dueAt !== 1) { failed++; console.error("FAIL afterBump"); }
 buildReminder().embeds[0].toJSON();
 
+const log = await import(pathToFileURL(path.join(root, "utils/ticketLog.js")).href);
+if (log.openFor(60000) !== "1 minute" || log.openFor(7200000) !== "2 hours" || log.openFor(3 * 864e5) !== "3 days") { failed++; console.error("FAIL openFor"); }
+log.buildLogCard({ typeKey: "application", typeLabel: "Join", creatorId: "1", closedById: "2", openedAt: 0 }).toJSON();
+const said = (id, content, at, extra = {}) => ({ author: { id, username: `u${id}`, displayAvatarURL: () => "https://x.y/a.png" }, content, createdTimestamp: at, embeds: [], attachments: new Map(), stickers: new Map(), ...extra });
+const posts = log.toPosts([said("1", "hi", 0), said("1", "there", 5000), said("2", "x".repeat(4000), 6000), said("2", "", 7000, { embeds: [{ data: { title: "Answers" } }], attachments: new Map([["1", { url: "u", name: "a.png" }]]) })]);
+if (posts.length !== 5 || !posts[0].content.endsWith("hi\nthere") || posts.some((p) => p.content.length > 2000) || posts[4].embeds[0].title !== "Answers" || posts[4].files[0].name !== "a.png") { failed++; console.error("FAIL ticket log posts"); }
+
 const store = await import(pathToFileURL(path.join(root, "utils/contestStore.js")).href);
 const contest = await import(pathToFileURL(path.join(root, "commands/contest.js")).href);
 const st = store.openContest(store.emptyContest(), { entryChannelId: "1", logChannelId: "2" }).state;
