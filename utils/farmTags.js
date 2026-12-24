@@ -27,6 +27,26 @@ export function saveTags(userId, tags, { replace = true } = {}) {
   fs.renameSync(`${filePath}.tmp`, filePath);
 }
 
+// Optional names for farms, so several farms are easy to tell apart: { userId: { "#TAG": "Bunny5" } } in data/farmNames.json.
+const namesPath = path.join(path.dirname(filePath), "farmNames.json");
+const readNames = () => (fs.existsSync(namesPath) ? JSON.parse(fs.readFileSync(namesPath, "utf8")) : {});
+
+// The member's farms, the main farm first: [{ tag, name (or null), main }].
+export function getFarms(userId) {
+  const names = readNames()[userId] ?? {};
+  return getTags(userId).map((tag, i) => ({ tag, name: names[tag] ?? null, main: i === 0 }));
+}
+
+// Adds a farm (or renames it if the tag is already saved).
+export function saveFarm(userId, tag, name) {
+  saveTags(userId, [tag], { replace: false });
+  if (!name) return;
+  const all = readNames();
+  all[userId] = { ...all[userId], [tag]: name };
+  fs.writeFileSync(`${namesPath}.tmp`, JSON.stringify(all, null, 2));
+  fs.renameSync(`${namesPath}.tmp`, namesPath);
+}
+
 // Answers only the person asking.
 export async function replyWithTags(interaction, userId, name) {
   const tags = getTags(userId);

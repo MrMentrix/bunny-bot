@@ -258,6 +258,12 @@ check(two.mode === "cat" && contents(two) === "2 Indigo", "skip and pick");
   const end = store.closeVoting(s);
   check(!end.revote && s.phase === "closed" && end.result.winners.length === 1 && end.result.winners[0].no === 2, "contest revote ends");
 }
+{
+  const text = (farm) => request.buildCard("1", "", [{ name: "Bacon", amount: 5 }], farm).embeds[0].data.description;
+  check(text({ tag: "#AAA", name: null, main: true }).includes("**Farm tag:** `#AAA`") && !text(null).includes("tag"), "card with the main farm");
+  check(text({ tag: "#BBB", name: "Bunny5", main: false }).includes("**Send to:** Bunny5 `#BBB` (not the main farm)"), "card with another farm");
+  request.buildFarmModal().toJSON();
+}
 const cats = await load("utils/requestCategories.js");
 if (cats.MENUS.length > 3 || cats.MENUS.some((m) => m.categories.length > 24) || cats.MENUS.flatMap((m) => m.categories).length !== cats.CATEGORIES.length) { failed++; console.error("FAIL category menus"); }
 if (cats.categoryOfItem("Clay")?.group !== "Crops") { failed++; console.error("FAIL clay is a crop"); }

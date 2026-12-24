@@ -9,6 +9,7 @@ import {
   ButtonStyle,
   EmbedBuilder,
   MessageFlags,
+  escapeMarkdown,
   ModalBuilder,
   PermissionFlagsBits,
   SlashCommandBuilder,
@@ -19,7 +20,7 @@ import {
 } from "discord.js";
 import { TOM_BROWN } from "../config/requestText.js";
 import { PANEL_COLOR } from "../config/theme.js";
-import { getTags, parseTags, saveTags } from "../utils/farmTags.js";
+import { getFarms, getTags, parseTags, saveFarm, saveTags } from "../utils/farmTags.js";
 import { ITEMS, findAlias, findClosest, findItem, findMatches, renderStrip } from "../utils/itemCatalog.js";
 import { clearItemEmojis, itemEmoji, loadItemEmojis } from "../utils/itemEmojis.js";
 import { CATEGORIES, MENUS, categoryOfItem, machineKey } from "../utils/requestCategories.js";
@@ -68,7 +69,7 @@ export function getBasket(userId, create = false) {
   for (const [id, b] of baskets) if (b.expires < now) baskets.delete(id);
   let basket = baskets.get(userId);
   if (!basket && create) {
-    basket = { userId, items: new Map(), history: [], note: "", catId: null, mode: "cat", from: "items", query: "", pending: null, letter: null, editing: null, list: null, notice: null, expires: 0 };
+    basket = { userId, items: new Map(), history: [], note: "", farmTag: null, catId: null, mode: "cat", from: "items", query: "", pending: null, letter: null, editing: null, list: null, notice: null, expires: 0 };
     baskets.set(userId, basket);
   }
   if (basket) basket.expires = now + TTL_MS;
@@ -200,6 +201,14 @@ const inRequest = (basket, name) => (basket.items.has(name) ? `In your request: 
 const categoryLabel = (name) => categoryOfItem(name)?.label.replace(/ \(\d+\/\d+\)$/, "");
 const aliasText = (name) => `Looking for the purple crop? Many people mix it up with lavender, but it is **${name}**. Choose it below.`;
 
+// The farm the items go to: the one picked for this request, otherwise the main farm (null = no tag saved).
+export function farmOf(basket) {
+  const farms = basket.userId ? getFarms(basket.userId) : [];
+  return farms.find((f) => f.tag === basket.farmTag) ?? farms[0] ?? null;
+}
+const farmLabel = (farm) => (farm.name ? `${farm.name}${farm.main ? " (main farm)" : ""}` : farm.main ? "Main farm" : "Other farm").slice(0, 100);
+const farmText = (farm) => `${farm.name ? `${escapeMarkdown(farm.name)} ` : ""}\`${farm.tag}\``;
+
 export function buildPicker(basket) {
   const items = basketItems(basket);
   const full = items.length >= MAX_ITEMS;
@@ -209,7 +218,8 @@ export function buildPicker(basket) {
   const embed = new EmbedBuilder().setTitle("🧺 Your request").setColor(PANEL_COLOR);
   const rows = [];
   const category = CATEGORIES.find((c) => c.id === basket.catId);
-  const note = basket.note ? `\n\n**Note:** ${basket.note}` : "";
+  const farm = farmOf(basket);
+  const note = `${farm && !farm.main ? `\n\n**Send to:** ${farmText(farm)}` : ""}${basket.note ? `\n\n**Note:** ${basket.note}` : ""}`;
   const needTag = Boolean(basket.userId) && !getTags(basket.userId).length;
   const files = [];
   if (basket.mode === "qty" && basket.pending) {
@@ -222,7 +232,13 @@ export function buildPicker(basket) {
     embed.setFooter({ text: "Tap a number to add it to your request." });
     rows.push(
       new ActionRowBuilder().addComponents(
-        ...[1, 5, 10, 25].map((n) => button(`request:q:${n}`, String(n), "🧺")),
+        ...[1, 2, 3, 4, 5].map((n) => button(`request:q:${n}`, String(n), "🧺"))
+      ),
+      new ActionRowBuilder().addComponents(
+        ...[6, 7, 8, 9, 10].map((n) => button(`request:q:${n}`, String(n), "🧺"))
+      ),
+      new ActionRowBuilder().addComponents(
+        ...[15, 20, 30, 50].map((n) => button(`request:q:${n}`, String(n), "🧺")),
         button("request:qother", "Other...", "✏️")
       ),
       new ActionRowBuilder().addComponents(button("request:back", "Back", "⬅️"))
@@ -290,6 +306,19 @@ export function buildPicker(basket) {
       );
     });
     rows.push(new ActionRowBuilder().addComponents(button("request:back", "Back", "⬅️")));
+  } else if (basket.mode === "farm") {
+    const farms = getFarms(basket.userId).slice(0, MAX_OPTIONS);
+    embed.setTitle("🏡 Which farm needs the items?");
+    embed.setDescription("Pick the farm the items should go to. Only this farm is shown on your request, so helpers can't mix them up.");
+    rows.push(
+      new ActionRowBuilder().addComponents(
+        new StringSelectMenuBuilder()
+          .setCustomId("request:farmpick")
+          .setPlaceholder("Choose a farm")
+          .addOptions(farms.map((f) => ({ label: farmLabel(f), value: f.tag, description: f.tag, emoji: "🏡", default: f.tag === farm?.tag })))
+      ),
+      new ActionRowBuilder().addComponents(button("request:farmadd", "Add a farm", "➕"), button("request:back", "Back", "⬅️"))
+    );
   } else if (basket.mode === "remove") {
     embed.setTitle("🗑️ Remove item");
     embed.setDescription(`${basketText}${note}\n\nChoose the line you want to change or remove.`);
@@ -356,7 +385,7 @@ export function buildPicker(basket) {
       ...(items.length || basket.note ? [button("request:note", "Note", "📝")] : []),
       ...(items.length ? [button("request:rmitem", "Change or remove", "➖")] : []),
       ...(items.length || basket.note ? [button("request:clear", "Clear", "🗑️")] : []),
-      ...(needTag ? [button("request:addtag", "Add my tag", "🏷️")] : []),
+      ...(needTag ? [button("request:addtag", "Add my tag", "🏷️")] : items.length ? [button("request:farm", "For another farm", "🏡")] : []),
     ];
     if (own.length) rows.push(new ActionRowBuilder().addComponents(...own));
   }
@@ -430,11 +459,16 @@ export function buildListModal() {
 }
 
 export function buildNoteModal(basket) {
-  const input = new TextInputBuilder().setCustomId("note").setLabel("Note (optional)").setPlaceholder("e.g. Please send to my other account, farm tag #ABC123").setStyle(TextInputStyle.Short).setMaxLength(100).setRequired(false);
+  const input = new TextInputBuilder().setCustomId("note").setLabel("Note (optional)").setPlaceholder("Anything helpers should know?").setStyle(TextInputStyle.Short).setMaxLength(100).setRequired(false);
   if (basket.note) input.setValue(basket.note);
   return new ModalBuilder().setCustomId("request:noteform").setTitle("Add a note").addComponents(new ActionRowBuilder().addComponents(input));
 }
 
+export function buildFarmModal() {
+  const name = new TextInputBuilder().setCustomId("name").setLabel("Farm name").setPlaceholder("e.g. Bunny5").setStyle(TextInputStyle.Short).setMaxLength(30).setRequired(true);
+  const tag = new TextInputBuilder().setCustomId("tag").setLabel("Farm tag").setPlaceholder("e.g. #ABC123XY").setStyle(TextInputStyle.Short).setMaxLength(20).setRequired(true);
+  return new ModalBuilder().setCustomId("request:farmform").setTitle("🏡 Send to another farm").addComponents(new ActionRowBuilder().addComponents(name), new ActionRowBuilder().addComponents(tag));
+}
 export function buildTagModal() {
   const input = new TextInputBuilder().setCustomId("tag").setLabel("Farm tag (several farms: use spaces)").setPlaceholder("e.g. #ABC123XY").setStyle(TextInputStyle.Short).setMaxLength(150).setRequired(true);
   return new ModalBuilder().setCustomId("request:tagform").setTitle("🏷️ Your farm tag").addComponents(new ActionRowBuilder().addComponents(input));
@@ -443,11 +477,13 @@ export function buildTagModal() {
 const sumAmounts = (text) => Math.max(1, Math.min(99999, (String(text).match(/\d+/g) ?? []).reduce((a, n) => a + Number(n), 0)));
 
 // items: [{ name, amount }]
-export function buildCard(userId, note, items, tags = []) {
+// farm: { tag, name, main } or null. Only the farm the items go to is shown.
+export function buildCard(userId, note, items, farm = null) {
+  const where = farm && (farm.main ? `**Farm tag:** \`${farm.tag}\`` : `**Send to:** ${farmText(farm)} (not the main farm)`);
   const needs = items.map((i) => `• ${i.name} x${i.amount}`).join("\n");
   const embed = new EmbedBuilder()
     .setTitle("🧺 Supplies wanted")
-    .setDescription([`**From:** <@${userId}>`, tags.length && `**Farm tag:** ${tags.map((t) => `\`${t}\``).join(" ")}`, `**Needs:**\n${needs}`, note && `**Note:** ${note}`].filter(Boolean).join("\n"))
+    .setDescription([`**From:** <@${userId}>`, where, `**Needs:**\n${needs}`, note && `**Note:** ${note}`].filter(Boolean).join("\n"))
     .setColor(TOM_BROWN);
   const row = new ActionRowBuilder().addComponents(
     button(`request:help:${userId}`, "I can help", "🙋"),
@@ -456,8 +492,8 @@ export function buildCard(userId, note, items, tags = []) {
   return { embeds: [embed], components: [row], allowedMentions: NO_PINGS, total: items.reduce((a, i) => a + i.amount, 0) };
 }
 
-export async function postCard(client, userId, note, items) {
-  const { total, ...card } = buildCard(userId, note, items, getTags(userId));
+export async function postCard(client, userId, note, items, farm = getFarms(userId)[0] ?? null) {
+  const { total, ...card } = buildCard(userId, note, items, farm);
   const strip = await renderStrip(items);
   if (strip) {
     card.files = [new AttachmentBuilder(strip, { name: "items.png" })];
@@ -543,6 +579,16 @@ export async function handleModalSubmit(interaction) {
     if (!basket) return interaction.reply({ content: `Saved ${tags.join(", ")} 🏷️`, flags: MessageFlags.Ephemeral });
     return show(interaction, basket);
   }
+  if (kind === "farmform") {
+    const tags = parseTags(interaction.fields.getTextInputValue("tag"));
+    if (tags?.length !== 1) return interaction.reply({ content: "That doesn't look like a farm tag. It looks like #ABC123XY. Press the button to try again.", flags: MessageFlags.Ephemeral });
+    const name = interaction.fields.getTextInputValue("name").replace(/[`\s]+/g, " ").trim().slice(0, 30);
+    saveFarm(interaction.user.id, tags[0], name);
+    if (!basket) return expired(interaction);
+    basket.farmTag = tags[0];
+    basket.mode = "cat";
+    return show(interaction, basket);
+  }
   if (kind === "qtyform" || kind === "editqtyform" || kind === "noteform" || kind === "searchform") {
     if (!basket) return expired(interaction);
     if (kind === "searchform") {
@@ -610,7 +656,7 @@ export async function handleButton(interaction) {
   if (action === "demoask") return openPicker(interaction, true);
   if (action.startsWith("demo")) return handleDemoButton(interaction);
   const flags = MessageFlags.Ephemeral;
-  if (["note", "search", "clear", "post", "list", "listskip", "undo", "back", "q", "qother", "addtag", "browse", "bprev", "bnext", "rmitem", "rmchange", "rmdel"].includes(action)) return handlePickerButton(interaction, action);
+  if (["note", "search", "clear", "post", "list", "listskip", "undo", "back", "q", "qother", "addtag", "farm", "farmadd", "browse", "bprev", "bnext", "rmitem", "rmchange", "rmdel"].includes(action)) return handlePickerButton(interaction, action);
   const embed = keepImage(EmbedBuilder.from(interaction.message.embeds[0]), interaction.message);
   const lines = embed.data.description.split("\n");
   const helperLine = lines.findIndex(isHelperLine);
@@ -668,6 +714,11 @@ async function handlePickerButton(interaction, action) {
   if (action === "note") return interaction.showModal(buildNoteModal(basket));
   if (action === "search") return interaction.showModal(buildSearchModal());
   if (action === "addtag") return interaction.showModal(buildTagModal());
+  if (action === "farmadd") return interaction.showModal(buildFarmModal());
+  if (action === "farm") {
+    if (getFarms(interaction.user.id).length < 2) return interaction.showModal(buildFarmModal());
+    basket.mode = "farm";
+  }
   if (action === "qother") return basket.pending ? interaction.showModal(buildQtyModal()) : interaction.deferUpdate();
   if (action === "undo") {
     return interaction.reply({ content: "That button was replaced. Press the button again (it is now called Remove item).", flags: MessageFlags.Ephemeral });
@@ -711,6 +762,7 @@ async function handlePickerButton(interaction, action) {
     basket.history = [];
     basket.editing = null;
     basket.note = "";
+    basket.farmTag = null;
     basket.pending = null;
     basket.mode = "cat";
   }
@@ -719,12 +771,12 @@ async function handlePickerButton(interaction, action) {
     await interaction.deferUpdate();
     if (basket.demo) {
       const items = basketItems(basket);
-      const { total, ...card } = buildCard(interaction.user.id, basket.note, items, getTags(interaction.user.id));
+      const { total, ...card } = buildCard(interaction.user.id, basket.note, items, farmOf(basket));
       const thread = await postDemoRequest(interaction.client, interaction.user.id, items, card);
       baskets.delete(interaction.user.id);
       return interaction.editReply({ content: `Demo post created: ${thread.url}`, embeds: [], components: [], files: [], attachments: [], allowedMentions: NO_PINGS });
     }
-    const message = await postCard(interaction.client, interaction.user.id, basket.note, basketItems(basket));
+    const message = await postCard(interaction.client, interaction.user.id, basket.note, basketItems(basket), farmOf(basket));
     baskets.delete(interaction.user.id);
     return interaction.editReply({
       content: `Posted in <#${CHANNEL_ID}> 🧺 ${message.url}`,
@@ -741,7 +793,7 @@ async function handlePickerButton(interaction, action) {
 export async function handleSelect(interaction) {
   const [, action, requesterId, messageId] = interaction.customId.split(":");
   if (action === "demopick") return handleDemoSelect(interaction);
-  if (action === "cat" || action === "letter" || action === "items" || action === "found" || action === "all" || action === "rmpick" || action === "listpick") {
+  if (action === "cat" || action === "letter" || action === "items" || action === "found" || action === "all" || action === "rmpick" || action === "listpick" || action === "farmpick") {
     const basket = getBasket(interaction.user.id);
     if (!basket) return expired(interaction);
     if (action === "listpick") {
@@ -750,7 +802,10 @@ export async function handleSelect(interaction) {
     }
     if (interaction.values[0] === "head") return interaction.deferUpdate(); // the heading of a category menu
     dropNotice(basket);
-    if (action === "letter") {
+    if (action === "farmpick") {
+      basket.farmTag = interaction.values[0];
+      basket.mode = "cat";
+    } else if (action === "letter") {
       basket.letter = interaction.values[0];
       basket.mode = "browse";
     } else if (action === "cat") {
