@@ -61,14 +61,14 @@ export const MAX_ITEMS = 5;
 export const MAX_AMOUNT = 999;
 const MAX_OPTIONS = 25;
 const TTL_MS = 30 * 60 * 1000;
-const baskets = new Map(); // userId -> { items: Map(name -> amount), history, note, catId, mode (cat|items|search|browse|remove|edit|qty|unclear), from, query, pending, browsePage, editing, list, notice, expires }
+const baskets = new Map(); // userId -> { items: Map(name -> amount), history, note, catId, mode (cat|items|search|browse|remove|edit|qty|unclear), from, query, pending, letter, editing, list, notice, expires }
 
 export function getBasket(userId, create = false) {
   const now = Date.now();
   for (const [id, b] of baskets) if (b.expires < now) baskets.delete(id);
   let basket = baskets.get(userId);
   if (!basket && create) {
-    basket = { userId, items: new Map(), history: [], note: "", catId: null, mode: "cat", from: "items", query: "", pending: null, browsePage: 0, editing: null, list: null, notice: null, expires: 0 };
+    basket = { userId, items: new Map(), history: [], note: "", catId: null, mode: "cat", from: "items", query: "", pending: null, letter: null, editing: null, list: null, notice: null, expires: 0 };
     baskets.set(userId, basket);
   }
   if (basket) basket.expires = now + TTL_MS;
@@ -160,39 +160,25 @@ export function removeLine(basket, name) {
   return basket.items.delete(name);
 }
 
-// Flat alphabetical list of the whole catalogue as menu pages of at most 25 items, grouped by first letter
-// (small letters share a menu, e.g. "C-D"; big letters are split, e.g. "B (2/3)"), four menus per screen.
+// The whole catalogue by first letter: [{ letter, items, menus: [[names]] }]. At most 25 letters (Discord's limit for a menu),
+// so the last ones share an entry if needed; a letter with many items is spread over up to 3 menus.
 export function buildBrowse(names = ITEMS.map((i) => i.name)) {
-  const sorted = [...names].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
+  const byName = (a, b) => a.localeCompare(b, "en", { sensitivity: "base" });
   const byLetter = new Map();
-  for (const name of sorted) {
-    const letter = name.charAt(0).toUpperCase();
-    if (!byLetter.has(letter)) byLetter.set(letter, []);
-    byLetter.get(letter).push(name);
+  for (const name of [...names].sort(byName)) {
+    const letter = name.normalize("NFD").charAt(0).toUpperCase();
+    byLetter.set(letter, [...(byLetter.get(letter) ?? []), name]);
   }
-  const pages = [];
-  let run = [];
-  const flush = () => {
-    if (!run.length) return;
-    const letters = run.map(([l]) => l);
-    pages.push({ items: run.flatMap(([, n]) => n), label: letters.length > 1 ? `${letters[0]}-${letters.at(-1)}` : letters[0] });
-    run = [];
-  };
-  for (const [letter, list] of byLetter) {
-    if (list.length > MAX_OPTIONS) {
-      flush();
-      const parts = Math.ceil(list.length / MAX_OPTIONS);
-      const size = Math.ceil(list.length / parts);
-      for (let p = 0; p < parts; p++) pages.push({ items: list.slice(p * size, (p + 1) * size), label: `${letter} (${p + 1}/${parts})` });
-      continue;
-    }
-    if (run.reduce((n, [, l]) => n + l.length, 0) + list.length > MAX_OPTIONS) flush();
-    run.push([letter, list]);
+  const entries = [...byLetter].map(([letter, items]) => ({ letter, items }));
+  while (entries.length > MAX_OPTIONS) {
+    const last = entries.pop();
+    const target = entries.at(-1);
+    entries[entries.length - 1] = { letter: `${target.letter[0]}-${last.letter.at(-1)}`, items: [...target.items, ...last.items] };
   }
-  flush();
-  const screens = [];
-  for (let i = 0; i < pages.length; i += 4) screens.push(pages.slice(i, i + 4));
-  return screens;
+  return entries.map(({ letter, items }) => {
+    const size = Math.ceil(items.length / Math.ceil(items.length / MAX_OPTIONS));
+    return { letter, items, menus: Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size)) };
+  });
 }
 export const BROWSE = buildBrowse();
 
@@ -281,27 +267,29 @@ export function buildPicker(basket) {
       );
     }
   } else if (basket.mode === "browse") {
-    const page = Math.min(Math.max(0, basket.browsePage), BROWSE.length - 1);
-    const screen = BROWSE[page];
+    const current = BROWSE.find((e) => e.letter === basket.letter);
     embed.setTitle("🔤 All items A-Z");
-    embed.setDescription(`${basketText}${note}\n\nPick an item from the alphabetical lists (menus start with the letter shown). Screen ${page + 1} of ${BROWSE.length}.`);
-    screen.forEach((menu, k) => {
+    embed.setDescription(`${basketText}${note}\n\n${current ? "Now choose the item, or pick another letter." : "What letter does your item start with?"}`);
+    const examples = (list) => `${list.slice(0, 3).join(", ")}${list.length > 3 ? "..." : ""}`.slice(0, 100);
+    rows.push(
+      new ActionRowBuilder().addComponents(
+        new StringSelectMenuBuilder()
+          .setCustomId("request:letter")
+          .setPlaceholder("Pick a letter")
+          .addOptions(BROWSE.map((e) => ({ ...itemOption(e.letter, { description: examples(e.items), icon: e.items[0] }), default: e === current })))
+      )
+    );
+    current?.menus.forEach((names, k) => {
       rows.push(
         new ActionRowBuilder().addComponents(
           new StringSelectMenuBuilder()
             .setCustomId(`request:all:${k}`)
-            .setPlaceholder(`${menu.label}: ${menu.items[0]} ... ${menu.items.at(-1)}`.slice(0, 150))
-            .addOptions(menu.items.map((name) => itemOption(name, { description: inRequest(basket, name) })))
+            .setPlaceholder((names.length > 1 ? `${names[0]} to ${names.at(-1)}` : names[0]).slice(0, 150))
+            .addOptions(names.map((name) => itemOption(name, { description: inRequest(basket, name) })))
         )
       );
     });
-    rows.push(
-      new ActionRowBuilder().addComponents(
-        button("request:bprev", "Previous", "◀️").setDisabled(page === 0),
-        button("request:bnext", "Next", "▶️").setDisabled(page >= BROWSE.length - 1),
-        button("request:back", "Back", "⬅️")
-      )
-    );
+    rows.push(new ActionRowBuilder().addComponents(button("request:back", "Back", "⬅️")));
   } else if (basket.mode === "remove") {
     embed.setTitle("🗑️ Remove item");
     embed.setDescription(`${basketText}${note}\n\nChoose the line you want to change or remove.`);
@@ -338,36 +326,37 @@ export function buildPicker(basket) {
     );
   } else {
     const tagHint = needTag ? "\n\nNo farm tag saved yet. Press 'Add my tag' so helpers know where to send items." : "";
-    embed.setDescription(`${basketText}${note}${tagHint}${items.length ? "" : "\nChoose a category below, or press **Type my list** to type everything at once."}${noticeText(basket.notice)}`);
+    embed.setDescription(`${basketText}${note}${tagHint}${items.length ? "" : "\nChoose the machine that makes your item, or press **Type my list** to type everything at once."}${noticeText(basket.notice)}`);
     embed.setFooter({
       text: full ? `You have ${MAX_ITEMS} different items (the maximum). You can still add more of those, or post the request.` : `Up to ${MAX_ITEMS} different items per request.`,
     });
-    // Discord allows 25 options per menu, so the alphabetical categories are spread over a few menus labelled by letters.
+    // Discord allows 25 options per menu: one menu for the farm, the others for the machines.
     for (const menu of MENUS) {
       rows.push(
         new ActionRowBuilder().addComponents(
           new StringSelectMenuBuilder()
             .setCustomId(`request:cat:${menu.index}`)
             .setPlaceholder(menu.label)
-            .addOptions(menu.categories.map((c) => itemOption(String(c.id), { label: c.label, description: `${c.items.length} items`, icon: c.icon })))
+            .addOptions(menu.categories.map((c) => itemOption(String(c.id), { label: c.label, description: `${c.items.slice(0, 3).join(", ")}${c.items.length > 3 ? "..." : ""}`.slice(0, 100), icon: c.icon })))
         )
       );
     }
-    const empty = !items.length;
+    // Only the ways to find an item at first; the buttons for the request itself come once something is picked.
     rows.push(
       new ActionRowBuilder().addComponents(
-        button("request:post", "Post request", "✅", ButtonStyle.Success).setDisabled(empty),
         button("request:list", "Type my list", "✏️"),
         button("request:search", "Search by name", "🔎"),
         button("request:browse", "All items A-Z", "🔤")
-      ),
-      new ActionRowBuilder().addComponents(
-        button("request:note", "Note", "📝"),
-        button("request:rmitem", "Remove item", "➖").setDisabled(empty),
-        button("request:clear", "Clear", "🗑️").setDisabled(empty && !basket.note),
-        ...(needTag ? [button("request:addtag", "Add my tag", "🏷️")] : [])
       )
     );
+    const own = [
+      ...(items.length ? [button("request:post", "Post request", "✅", ButtonStyle.Success)] : []),
+      ...(items.length || basket.note ? [button("request:note", "Note", "📝")] : []),
+      ...(items.length ? [button("request:rmitem", "Change or remove", "➖")] : []),
+      ...(items.length || basket.note ? [button("request:clear", "Clear", "🗑️")] : []),
+      ...(needTag ? [button("request:addtag", "Add my tag", "🏷️")] : []),
+    ];
+    if (own.length) rows.push(new ActionRowBuilder().addComponents(...own));
   }
   return { embeds: [embed], components: rows, files, allowedMentions: NO_PINGS };
 }
@@ -683,10 +672,10 @@ async function handlePickerButton(interaction, action) {
   }
   if (action === "browse") {
     basket.mode = "browse";
-    basket.browsePage = 0;
+    basket.letter = null;
   }
   if (action === "bprev" || action === "bnext") {
-    basket.browsePage = Math.min(BROWSE.length - 1, Math.max(0, basket.browsePage + (action === "bnext" ? 1 : -1)));
+    basket.letter = null; // buttons of an older version of this screen
     basket.mode = "browse";
   }
   if (action === "rmitem") {
@@ -750,7 +739,7 @@ async function handlePickerButton(interaction, action) {
 export async function handleSelect(interaction) {
   const [, action, requesterId, messageId] = interaction.customId.split(":");
   if (action === "demopick") return handleDemoSelect(interaction);
-  if (action === "cat" || action === "items" || action === "found" || action === "all" || action === "rmpick" || action === "listpick") {
+  if (action === "cat" || action === "letter" || action === "items" || action === "found" || action === "all" || action === "rmpick" || action === "listpick") {
     const basket = getBasket(interaction.user.id);
     if (!basket) return expired(interaction);
     if (action === "listpick") {
@@ -758,7 +747,10 @@ export async function handleSelect(interaction) {
       return show(interaction, basket);
     }
     dropNotice(basket);
-    if (action === "cat") {
+    if (action === "letter") {
+      basket.letter = interaction.values[0];
+      basket.mode = "browse";
+    } else if (action === "cat") {
       const category = CATEGORIES.find((c) => c.id === Number(interaction.values[0]));
       if (!category) return interaction.deferUpdate();
       basket.catId = category.id;

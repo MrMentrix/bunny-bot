@@ -159,9 +159,10 @@ function checkAllScreens(what) {
   view(newBasket(), "start");
   const main = view(Object.assign(newBasket(some), { note: "n".repeat(100) }), "start with items");
   const labelsOf = main.filter((c) => c.label).map((c) => c.label).join("|");
-  check(labelsOf.startsWith("Post request|Type my list|Search by name|All items A-Z|Note|Remove item|Clear"), `${what}: buttons ${labelsOf}`);
+  check(labelsOf.startsWith("Type my list|Search by name|All items A-Z|Post request|Note|Change or remove|Clear"), `${what}: buttons ${labelsOf}`);
   for (const c of CATEGORIES) view(Object.assign(newBasket(some), { mode: "items", catId: c.id }), `category ${c.label}`);
-  request.BROWSE.forEach((_, i) => view(Object.assign(newBasket(some), { mode: "browse", browsePage: i }), `browse ${i}`));
+  for (const { letter } of [{ letter: null }, ...request.BROWSE]) view(Object.assign(newBasket(some), { mode: "browse", letter }), `browse ${letter}`);
+  if (request.BROWSE.length > 25 || request.BROWSE.some((e) => e.menus.length > 3) || request.BROWSE.flatMap((e) => e.menus.flat()).length !== ITEMS.length) { failed++; console.error("FAIL buildBrowse"); }
   for (const query of ["cake", "a", "lavender", "blubery", "zzzz"]) view(Object.assign(newBasket(some), { mode: "search", query }), `search ${query}`);
   view(Object.assign(newBasket(some), { mode: "remove" }), "remove");
   view(Object.assign(newBasket(some), { mode: "edit", editing: "Bacon" }), "edit");

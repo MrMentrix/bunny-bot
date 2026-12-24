@@ -23,7 +23,10 @@ export function buildCategories(catalogNames = ITEMS.map((i) => i.name)) {
     const pages = Math.ceil(names.length / MAX_OPTIONS);
     const size = Math.ceil(names.length / pages);
     for (let p = 0; p < pages; p++) {
-      out.push({ id: out.length, label: pages > 1 ? `${label} (${p + 1}/${pages})` : label, items: names.slice(p * size, (p + 1) * size), icon: p ? names[p * size] : rawNames[0] });
+      const items = names.slice(p * size, (p + 1) * size);
+      // "Crops A-G" and "Crops H-Z" say more than "Crops (1/2)".
+      const range = `${p ? items[0][0] : "A"}-${p === pages - 1 ? "Z" : items.at(-1)[0]}`.toUpperCase();
+      out.push({ id: out.length, label: pages > 1 ? `${label} ${range}` : label, group: label, items, icon: p ? items[0] : rawNames[0] });
     }
   }
   return out;
@@ -31,29 +34,21 @@ export function buildCategories(catalogNames = ITEMS.map((i) => i.name)) {
 
 export const CATEGORIES = buildCategories();
 
-const letterOf = (c) => c.label[0].toUpperCase();
+// Everything that does not come out of a machine.
+const FARM = new Set(["Crops", "Animal Products", "Fruit, Trees & Bushes", "Mine", "Other"]);
 
-// Splits the (alphabetical) categories into menus of at most 25, breaking where the first letter changes if possible.
+// First the farm things (crops first), then all machines from A to Z, at most 25 per menu.
 export function buildMenus(categories = CATEGORIES) {
-  const count = Math.ceil(categories.length / MAX_OPTIONS);
-  const menus = [];
-  let start = 0;
+  const farm = categories.filter((c) => FARM.has(c.group)).sort((a, b) => (b.group === "Crops") - (a.group === "Crops"));
+  const machines = categories.filter((c) => !FARM.has(c.group));
+  const menus = [{ index: 0, categories: farm, label: "🌾 Farm: crops, animals, fruit, mine" }];
+  const count = Math.ceil(machines.length / MAX_OPTIONS);
+  const size = Math.ceil(machines.length / count);
   for (let m = 0; m < count; m++) {
-    const left = count - m;
-    let end = left === 1 ? categories.length : start + Math.ceil((categories.length - start) / left);
-    if (left > 1) {
-      // Move the cut to the nearest letter change (within the 25 limit, leaving room for the remaining menus).
-      const ok = (e) => e - start <= MAX_OPTIONS && e > start && categories.length - e <= (left - 1) * MAX_OPTIONS && letterOf(categories[e - 1]) !== letterOf(categories[e]);
-      for (let d = 0; d <= 6; d++) {
-        if (ok(end - d)) { end -= d; break; }
-        if (ok(end + d)) { end += d; break; }
-      }
-    }
-    const part = categories.slice(start, end);
-    const a = letterOf(part[0]);
-    const b = letterOf(part.at(-1));
-    menus.push({ index: m, categories: part, label: a === b ? `Categories ${a}` : `Categories ${a}-${b}` });
-    start = end;
+    const part = machines.slice(m * size, (m + 1) * size);
+    const from = m ? part[0].label[0] : "A";
+    const to = m === count - 1 ? "Z" : part.at(-1).label[0];
+    menus.push({ index: m + 1, categories: part, label: `🏭 Machines ${from}-${to}: ${part[0].label}, ${part[1]?.label ?? ""}...` });
   }
   return menus;
 }
