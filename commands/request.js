@@ -206,7 +206,7 @@ export function farmOf(basket) {
   const farms = basket.userId ? getFarms(basket.userId) : [];
   return farms.find((f) => f.tag === basket.farmTag) ?? farms[0] ?? null;
 }
-const farmLabel = (farm) => (farm.name ? `${farm.name}${farm.main ? " (main farm)" : ""}` : farm.main ? "Main farm" : "Other farm").slice(0, 100);
+const farmLabel = (farm) => (farm.name ? `${farm.name}${farm.main ? " (main farm)" : ""}` : farm.main ? "Main farm" : "Alt farm").slice(0, 100);
 const farmText = (farm) => `${farm.name ? `${escapeMarkdown(farm.name)} ` : ""}\`${farm.tag}\``;
 
 export function buildPicker(basket) {
@@ -308,7 +308,7 @@ export function buildPicker(basket) {
     rows.push(new ActionRowBuilder().addComponents(button("request:back", "Back", "⬅️")));
   } else if (basket.mode === "farm") {
     const farms = getFarms(basket.userId).slice(0, MAX_OPTIONS);
-    embed.setTitle("🏡 Which farm needs the items?");
+    embed.setTitle("🏡 Which farm is accepting the items?");
     embed.setDescription("Pick the farm the items should go to. Only this farm is shown on your request, so helpers can't mix them up.");
     rows.push(
       new ActionRowBuilder().addComponents(
@@ -317,7 +317,7 @@ export function buildPicker(basket) {
           .setPlaceholder("Choose a farm")
           .addOptions(farms.map((f) => ({ label: farmLabel(f), value: f.tag, description: f.tag, emoji: "🏡", default: f.tag === farm?.tag })))
       ),
-      new ActionRowBuilder().addComponents(button("request:farmadd", "Add a farm", "➕"), button("request:back", "Back", "⬅️"))
+      new ActionRowBuilder().addComponents(button("request:farmadd", "Add an alt farm", "➕"), button("request:back", "Back", "⬅️"))
     );
   } else if (basket.mode === "remove") {
     embed.setTitle("🗑️ Remove item");
@@ -385,7 +385,7 @@ export function buildPicker(basket) {
       ...(items.length || basket.note ? [button("request:note", "Note", "📝")] : []),
       ...(items.length ? [button("request:rmitem", "Change or remove", "➖")] : []),
       ...(items.length || basket.note ? [button("request:clear", "Clear", "🗑️")] : []),
-      ...(needTag ? [button("request:addtag", "Add my tag", "🏷️")] : items.length ? [button("request:farm", "For another farm", "🏡")] : []),
+      ...(needTag ? [button("request:addtag", "Add my tag", "🏷️")] : items.length ? [button("request:farm", "Accepting on alt", "🏡")] : []),
     ];
     if (own.length) rows.push(new ActionRowBuilder().addComponents(...own));
   }
@@ -465,9 +465,9 @@ export function buildNoteModal(basket) {
 }
 
 export function buildFarmModal() {
-  const name = new TextInputBuilder().setCustomId("name").setLabel("Farm name").setPlaceholder("e.g. Bunny5").setStyle(TextInputStyle.Short).setMaxLength(30).setRequired(true);
+  const name = new TextInputBuilder().setCustomId("name").setLabel("Name of your alt farm").setPlaceholder("e.g. Bunny5").setStyle(TextInputStyle.Short).setMaxLength(30).setRequired(true);
   const tag = new TextInputBuilder().setCustomId("tag").setLabel("Farm tag").setPlaceholder("e.g. #ABC123XY").setStyle(TextInputStyle.Short).setMaxLength(20).setRequired(true);
-  return new ModalBuilder().setCustomId("request:farmform").setTitle("🏡 Send to another farm").addComponents(new ActionRowBuilder().addComponents(name), new ActionRowBuilder().addComponents(tag));
+  return new ModalBuilder().setCustomId("request:farmform").setTitle("🏡 Accepting on an alt farm").addComponents(new ActionRowBuilder().addComponents(name), new ActionRowBuilder().addComponents(tag));
 }
 export function buildTagModal() {
   const input = new TextInputBuilder().setCustomId("tag").setLabel("Farm tag (several farms: use spaces)").setPlaceholder("e.g. #ABC123XY").setStyle(TextInputStyle.Short).setMaxLength(150).setRequired(true);
@@ -479,7 +479,7 @@ const sumAmounts = (text) => Math.max(1, Math.min(99999, (String(text).match(/\d
 // items: [{ name, amount }]
 // farm: { tag, name, main } or null. Only the farm the items go to is shown.
 export function buildCard(userId, note, items, farm = null) {
-  const where = farm && (farm.main ? `**Farm tag:** \`${farm.tag}\`` : `**Send to:** ${farmText(farm)} (not the main farm)`);
+  const where = farm && (farm.main ? `**Farm tag:** \`${farm.tag}\`` : `**Send to:** ${farmText(farm)} (alt farm)`);
   const needs = items.map((i) => `• ${i.name} x${i.amount}`).join("\n");
   const embed = new EmbedBuilder()
     .setTitle("🧺 Supplies wanted")

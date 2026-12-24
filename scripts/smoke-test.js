@@ -261,7 +261,7 @@ check(two.mode === "cat" && contents(two) === "2 Indigo", "skip and pick");
 {
   const text = (farm) => request.buildCard("1", "", [{ name: "Bacon", amount: 5 }], farm).embeds[0].data.description;
   check(text({ tag: "#AAA", name: null, main: true }).includes("**Farm tag:** `#AAA`") && !text(null).includes("tag"), "card with the main farm");
-  check(text({ tag: "#BBB", name: "Bunny5", main: false }).includes("**Send to:** Bunny5 `#BBB` (not the main farm)"), "card with another farm");
+  check(text({ tag: "#BBB", name: "Bunny5", main: false }).includes("**Send to:** Bunny5 `#BBB` (alt farm)"), "card with another farm");
   request.buildFarmModal().toJSON();
 }
 const cats = await load("utils/requestCategories.js");
