@@ -87,7 +87,7 @@ export const SECTIONS = [
     lines: [
       "`/academy add` · post a tip (title, text, picture, topic) as the Teacher webhook",
       "**Festive Farm Contest**",
-      "`/contest open [log_channel] [force] [repost]` · in the entry channel: announcement with a Submit entry button + entries open (entry review cards go to the log channel: use a private staff channel); `repost:true` only posts the announcement again and keeps entries",
+      "`/contest open [log_channel] [opens_in] [force] [repost]` · in the entry channel: posts the card, entries open now or after `opens_in` (4d 3h) (review cards go to the log channel: use a private one); `repost:true` only posts the announcement again and keeps entries",
       "`/contest vote` · in the voting channel: posts all **approved** entries anonymously (picture only) with Vote buttons; entries still waiting are listed in the reply and not posted",
       "`/contest close` · ends voting and reveals the winner and top 3 (counts stay hidden until then); `/contest status` · phase, entries, voters",
       "Members enter with the Submit entry button (picture upload only, no caption); one entry each, one secret vote each (not for their own entry).",

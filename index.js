@@ -45,6 +45,7 @@ import { setupAcademy } from "./utils/academy.js";
 import { postAcademyOnce } from "./utils/academyOnce.js";
 import { addTagsOnce } from "./utils/tagOnce.js";
 import { startFreebieReminder } from "./utils/freebieReminder.js";
+import { startContestTimer } from "./commands/contest.js";
 import { handleBumpMessage, startBumpReminder } from "./utils/bumpReminder.js";
 import { postGiveawayOnce } from "./utils/giveawayOnce.js";
 import { startSeasons } from "./utils/seasons.js";
@@ -162,6 +163,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   startDerbyViolations(readyClient);
   startFreebieReminder(readyClient);
   startBumpReminder(readyClient);
+  startContestTimer(readyClient);
   for (const guild of readyClient.guilds.cache.values()) {
     setupAcademy(guild).then(() => postAcademyOnce(guild)).catch((error) => console.error("Failed to set up the academy:", error.message));
   }

@@ -61,6 +61,11 @@ if (!store.approvePhoto(st, 1, 9).error) { failed++; console.error("FAIL approve
 if (store.useCrop(st, 1, "d.png").oldCrop !== null || store.useCrop(st, 1, "e.png").oldCrop !== "d.png" || entry.file !== "e.png" || store.allFilesOf(entry).join() !== "e.png,a.png,b.png,c.png") { failed++; console.error("FAIL useCrop"); }
 if (store.photosOf({ file: "old.png" }).join() !== "old.png") { failed++; console.error("FAIL photosOf"); }
 contest.reviewCard({ no: 1, userId: "7", file: "old.png", at: 1 }).embeds[0].toJSON();
+const DAY = 86400000;
+if (store.parseCountdown("4d 3h 6m") !== 4 * DAY + 3 * 3600000 + 6 * 60000 || store.parseCountdown("4 days, 3 hours and 6 minutes") !== store.parseCountdown("4d3h6m") || store.parseCountdown("soon") !== null || store.parseCountdown("0m") !== null) { failed++; console.error("FAIL parseCountdown"); }
+const early = store.openContest(store.emptyContest(), { opensAt: Date.now() + DAY }).state;
+if (!store.notYetOpen(early) || store.notYetOpen(early, Date.now() + 2 * DAY) || !store.addEntry(early, { userId: "7", files: ["a.png"] }).error || !store.startVoting(early, "1").error || store.notYetOpen(st)) { failed++; console.error("FAIL notYetOpen"); }
+contest.announcement(Date.now() + DAY).embeds[0].toJSON();
 contest.entryModal().toJSON();
 contest.replaceModal("1").toJSON();
 
