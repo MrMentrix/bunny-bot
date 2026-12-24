@@ -1,7 +1,7 @@
 // Every Monday (Sydney) posts last week's top helpers in the request forum, once per week.
 import { EmbedBuilder } from "discord.js";
 import { TOM_BROWN } from "../config/requestText.js";
-import { postInForum } from "./requestForum.js";
+import { closeCompleted, postInForum } from "./requestForum.js";
 import { getLastPostedWeek, leaderboard, previousWeekKey, setLastPostedWeek, weekKey } from "./supplyDonations.js";
 
 const CHECK_INTERVAL_MS = 5 * 60 * 1000;
@@ -40,6 +40,7 @@ export function startSupplyScheduler(client) {
     } finally {
       running = false;
     }
+    await closeCompleted(client).catch((error) => console.error("Closing completed requests failed:", error.message));
   };
   tick();
   return setInterval(tick, CHECK_INTERVAL_MS);

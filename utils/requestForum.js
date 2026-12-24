@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder, MessageFlags, PermissionFlagsBits, ThreadAutoArchiveDuration, UserSelectMenuBuilder } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder, MessageFlags, PermissionFlagsBits, SnowflakeUtil, ThreadAutoArchiveDuration, UserSelectMenuBuilder } from "discord.js";
 import { renderForumStrip } from "./itemCatalog.js";
 import { creditRequest, getRequest, recordRequest } from "./supplyDonations.js";
 import { getTomHook } from "./tomWebhook.js";
@@ -165,6 +165,22 @@ export async function postRequest(client, userId, items, card) {
   await thread.setAutoArchiveDuration(ThreadAutoArchiveDuration.OneWeek).catch(() => null);
   await thread.members.add(userId).catch((error) => console.error("Requests: could not add the requester:", error.message));
   return thread;
+}
+
+// A message by staff opens a completed post again, so it shows up in the channel list. It is closed once nobody has written for a while.
+const QUIET_MS = 10 * 60 * 1000;
+export function shouldClose(thread, doneTagId, now = Date.now()) {
+  if (!doneTagId || thread.archived || !thread.appliedTags.includes(doneTagId)) return false;
+  return now - SnowflakeUtil.timestampFrom(thread.lastMessageId ?? thread.id) >= QUIET_MS;
+}
+export async function closeCompleted(client) {
+  const forum = await client.channels.fetch(requestForumId() ?? "0").catch(() => null);
+  if (!forum) return;
+  const doneTagId = forum.availableTags.find((t) => t.name === "Done")?.id;
+  const { threads } = await forum.threads.fetchActive();
+  for (const thread of threads.values()) {
+    if (thread.parentId === forum.id && shouldClose(thread, doneTagId)) await thread.setArchived(true, "Request completed");
+  }
 }
 
 // A post by Tom in the forum (weekly winners).

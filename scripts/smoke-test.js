@@ -35,6 +35,9 @@ if (withState(["1", "9"], avail, "Helping").join() !== "9,2" || withState([], av
 const { isCompletedTitle, guidePayload } = await import(pathToFileURL(path.join(root, "utils/requestForum.js")).href);
 if (!isCompletedTitle("✅ Completed") || isCompletedTitle("Apple request") || isCompletedTitle(undefined)) { failed++; console.error("FAIL isCompletedTitle"); }
 guidePayload(null).embeds[0].toJSON();
+const { shouldClose } = await import(pathToFileURL(path.join(root, "utils/requestForum.js")).href);
+const at = 1798106643000, post = { id: "1", archived: false, appliedTags: ["3"], lastMessageId: String((BigInt(at) - 1420070400000n) << 22n) };
+if (!shouldClose(post, "3", at + 600000) || shouldClose(post, "3", at + 1000) || shouldClose({ ...post, appliedTags: ["1"] }, "3", at + 600000) || shouldClose({ ...post, archived: true }, "3", at + 600000)) { failed++; console.error("FAIL shouldClose"); }
 const { renderForumStrip } = await import(pathToFileURL(path.join(root, "utils/itemCatalog.js")).href);
 const { loadImage } = await import("@napi-rs/canvas");
 for (const n of [1, 2, 3, 4, 5]) {
