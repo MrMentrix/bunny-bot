@@ -35,7 +35,7 @@ import { addUnverified, checkUnverified, removeUnverified } from "./utils/unveri
 import { backfillUnverified } from "./utils/unverifiedBackfill.js";
 import { ensureLeaveChannel, handleMemberLeave } from "./utils/leaveLog.js";
 import { startBirthdays } from "./utils/birthdays.js";
-import { keepBaskets, movePanel as ensureRequestPanel } from "./commands/request.js";
+import { keepBaskets } from "./commands/request.js";
 import { setupSuggestions } from "./commands/suggest.js";
 import { setupStaffGuide } from "./utils/staffGuide.js";
 import { setupStaffDuties } from "./utils/staffDuties.js";
@@ -52,7 +52,7 @@ import { startSeasons } from "./utils/seasons.js";
 import { startDerbyRegistration } from "./utils/derbyRegistration.js";
 import { startDerbyHeaders } from "./utils/derbyHeader.js";
 import { sendDemoOnce } from "./utils/demoOnce.js";
-import { setupRequestDemo } from "./utils/requestDemo.js"; // private request demo
+import { setupRequestForum } from "./utils/requestForum.js";
 import { lockRegistrationsOnce } from "./utils/registrationLock.js";
 import { lockHoodsOnce } from "./utils/hoodAccess.js";
 import { changeChannelsOnce } from "./utils/channelOnce.js";
@@ -168,7 +168,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   for (const guild of readyClient.guilds.cache.values()) {
     setupAcademy(guild).then(() => postAcademyOnce(guild)).catch((error) => console.error("Failed to set up the academy:", error.message));
   }
-  for (const guild of readyClient.guilds.cache.values()) setupRequestDemo(guild).catch((error) => console.error("Request demo setup failed:", error.message));
+  for (const guild of readyClient.guilds.cache.values()) setupRequestForum(guild).catch((error) => console.error("Request forum setup failed:", error.message));
   for (const guild of readyClient.guilds.cache.values()) {
     addTagsOnce(guild).catch((error) => console.error("Failed to add the farm tags:", error.message));
   }
@@ -184,7 +184,6 @@ client.once(Events.ClientReady, async (readyClient) => {
   for (const guild of readyClient.guilds.cache.values()) {
     setupSuggestions(guild).catch((error) => console.error("Failed to set up suggestions:", error.message));
   }
-  ensureRequestPanel(readyClient, true).catch((error) => console.error("Failed to post the request panel:", error.message));
   for (const guild of readyClient.guilds.cache.values()) {
     if (!guild.members.me?.permissions.has("ManageNicknames")) console.error("Missing the Manage Nicknames permission.");
   }

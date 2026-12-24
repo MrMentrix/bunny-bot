@@ -28,11 +28,3 @@ export async function editAny(channel, message, payload) {
   }
   return message.edit(payload);
 }
-
-export async function deleteAny(channel, message) {
-  if (message.webhookId) {
-    const hook = await getTomHook(channel);
-    if (hook.id === message.webhookId) return hook.deleteMessage(message.id);
-  }
-  return message.delete();
-}

@@ -1,10 +1,9 @@
-// Every Monday (Sydney) posts last week's top helpers in #request-help, once per week.
+// Every Monday (Sydney) posts last week's top helpers in the request forum, once per week.
 import { EmbedBuilder } from "discord.js";
 import { TOM_BROWN } from "../config/requestText.js";
-import { sendAsTom } from "./tomWebhook.js";
+import { postInForum } from "./requestForum.js";
 import { getLastPostedWeek, leaderboard, previousWeekKey, setLastPostedWeek, weekKey } from "./supplyDonations.js";
 
-const CHANNEL_ID = "1544577571511996416"; // request-help
 const CHECK_INTERVAL_MS = 5 * 60 * 1000;
 
 export const donationText = (n) => `${n} ${n === 1 ? "point" : "points"}`;
@@ -16,15 +15,13 @@ export async function checkWeeklyPost(client, now = Date.now()) {
   if (getLastPostedWeek() === lastWeek) return false;
   const rows = leaderboard(lastWeek);
   if (rows.length) {
-    const channel = await client.channels.fetch(CHANNEL_ID);
     const embed = new EmbedBuilder()
       .setTitle("Top helpers of last week")
       .setDescription(leaderboardLines(rows).join("\n"))
       .setColor(TOM_BROWN);
-    await sendAsTom(channel, {
+    await postInForum(client, "🏆 Top helpers of last week", {
       content: `Top helper of last week: <@${rows[0].userId}> with ${donationText(rows[0].donations)}, who wins a BEM set (89 barn expansion materials)! 🏆 Thank you to everyone who helped!`,
       embeds: [embed],
-      allowedMentions: { parse: [] },
     });
   }
   setLastPostedWeek(lastWeek);
