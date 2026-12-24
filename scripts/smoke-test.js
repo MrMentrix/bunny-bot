@@ -177,6 +177,7 @@ function checkAllScreens(what) {
 emojis.clearItemEmojis();
 check(checkAllScreens("without emojis").every((o) => !o.emoji), "emojis without a map");
 ITEMS.filter((i) => i.file).forEach((i, n) => emojis.setItemEmoji(i.name, { id: String(1000 + n), name: emojis.emojiNameOf(i.name) }));
+emojis.MACHINES.forEach((m, n) => emojis.setItemEmoji(m.name, { id: String(5000 + n), name: emojis.emojiNameOf(m.name) }));
 const noPicture = new Set(ITEMS.filter((i) => !i.file).map((i) => i.name));
 check(checkAllScreens("with emojis").every((o) => Boolean(o.emoji) !== noPicture.has(o.value)), "emojis in the menus");
 emojis.clearItemEmojis();
@@ -239,9 +240,14 @@ check(two.mode === "cat" && contents(two) === "2 Indigo", "skip and pick");
   await emojis.syncItemEmojis(client, 0);
   await emojis.syncItemEmojis(client, 0);
   Object.assign(console, { log, error });
-  const pictures = ITEMS.filter((i) => i.file);
+  const pictures = [...ITEMS.filter((i) => i.file), ...emojis.MACHINES];
   check(firstRun === pictures.length - 1 && calls === firstRun + 1 && new Set([...store.values()].map((e) => e.name)).size === pictures.length, "emoji sync");
   check(emojis.itemEmoji("Apple").id === "55" && pictures.every((i) => emojis.itemEmoji(i.name)) && !emojis.itemEmoji("Steamed Mussels"), "emoji map");
 }
+
+const cats = await load("utils/requestCategories.js");
+if (cats.MENUS.length > 3 || cats.MENUS.some((m) => m.categories.length > 24) || cats.MENUS.flatMap((m) => m.categories).length !== cats.CATEGORIES.length) { failed++; console.error("FAIL category menus"); }
+if (cats.categoryOfItem("Clay")?.group !== "Crops") { failed++; console.error("FAIL clay is a crop"); }
+if (emojis.MACHINES.length !== 50) { failed++; console.error("FAIL machine pictures"); }
 
 process.exit(failed ? 1 : 0);

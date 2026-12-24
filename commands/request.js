@@ -22,7 +22,7 @@ import { PANEL_COLOR } from "../config/theme.js";
 import { getTags, parseTags, saveTags } from "../utils/farmTags.js";
 import { ITEMS, findAlias, findClosest, findItem, findMatches, renderStrip } from "../utils/itemCatalog.js";
 import { clearItemEmojis, itemEmoji, loadItemEmojis } from "../utils/itemEmojis.js";
-import { CATEGORIES, MENUS, categoryOfItem } from "../utils/requestCategories.js";
+import { CATEGORIES, MENUS, categoryOfItem, machineKey } from "../utils/requestCategories.js";
 import { parseList } from "../utils/requestList.js";
 import { creditRequest, getRequest, leaderboard, recordRequest, weekKey } from "../utils/supplyDonations.js";
 import { deleteAny, editAny, sendAsTom } from "../utils/tomWebhook.js";
@@ -193,7 +193,7 @@ export const basketItems = (basket) => [...basket.items].map(([name, amount]) =>
 
 // A menu option for an item, with its picture if the emoji exists already.
 function itemOption(name, { label = name, description, icon = name } = {}) {
-  const emoji = itemEmoji(icon);
+  const emoji = [icon].flat().map(itemEmoji).find(Boolean); // the first one that has a picture
   return { label: label.slice(0, 100), value: name, ...(description ? { description: description.slice(0, 100) } : {}), ...(emoji ? { emoji } : {}) };
 }
 const inRequest = (basket, name) => (basket.items.has(name) ? `In your request: ${basket.items.get(name)}x` : undefined);
@@ -337,7 +337,9 @@ export function buildPicker(basket) {
           new StringSelectMenuBuilder()
             .setCustomId(`request:cat:${menu.index}`)
             .setPlaceholder(menu.label)
-            .addOptions(menu.categories.map((c) => itemOption(String(c.id), { label: c.label, description: `${c.items.slice(0, 3).join(", ")}${c.items.length > 3 ? "..." : ""}`.slice(0, 100), icon: c.icon })))
+            // The heading is a selected option, because only an option can show a picture on the closed menu.
+            .addOptions({ ...itemOption("head", { label: menu.label, description: "Choose below", icon: menu.icon }), default: true })
+            .addOptions(menu.categories.map((c) => itemOption(String(c.id), { label: c.label, description: `${c.items.slice(0, 3).join(", ")}${c.items.length > 3 ? "..." : ""}`.slice(0, 100), icon: [machineKey(c.label), c.icon] })))
         )
       );
     }
@@ -746,6 +748,7 @@ export async function handleSelect(interaction) {
       answerUnclear(basket, requesterId, interaction.values[0]); // the id's third part is the step here
       return show(interaction, basket);
     }
+    if (interaction.values[0] === "head") return interaction.deferUpdate(); // the heading of a category menu
     dropNotice(basket);
     if (action === "letter") {
       basket.letter = interaction.values[0];

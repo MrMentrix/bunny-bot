@@ -2,7 +2,7 @@
 // Item names must match assets/manifest.json. Every item may appear once; the first listing wins.
 export const GROUPS = [
   ["Animal Products", "Egg|Milk|Goat milk|Wool|Bacon|Lamb chop|Duck feather|Lobster tail"],
-  ["Mine", "Coal|Iron ore|Silver ore|Gold ore|Platinum ore|Clay"],
+  ["Mine", "Coal|Iron ore|Silver ore|Gold ore|Platinum ore"],
   ["Feed Mill", "Chicken feed|Cow feed|Pig feed|Sheep feed|Lamb feed|Goat feed|Wheat bundle|Meat bucket"],
   ["Bakery", "Bread|Corn bread|Cookie|Raspberry muffin|Blackberry muffin|Pizza|Blueberry muffin|Spicy pizza|Potato bread|Frutti di Mare pizza|Gingerbread cookie|Banana bread|Macaroon|Pineapple coconut bars"],
   ["Dairy", "Cream|Butter|Cheese|Goat cheese"],
@@ -53,6 +53,6 @@ export const GROUPS = [
   ["Waffle Maker", "Plain waffles|Berry waffles|Chocolate waffles|Blueberry waffles|Breakfast waffles"],
   ["Porridge Bar", "Apple porridge|Sweet porridge|Fresh porridge"],
   ["Milkshake Bar", "Vanilla milkshake|Mocha milkshake|Fruity milkshake"],
-  ["Crops", "Asparagus|Beetroot|Bell pepper|Black bean|Broccoli|Cabbage|Carrot|Chamomile|Chickpea|Chili pepper|Corn|Cotton|Cucumber|Eggplant|Garlic|Ginger|Indigo|Lettuce|Lily|Mint|Mushroom|Oats|Onion|Peony|Pineapple|Potato|Pumpkin|Rice|Sesame|Soybean|Strawberry|Sugarcane|Sunflower|Tea leaf|Tomato|Watermelon|Wheat|Peanuts"],
+  ["Crops", "Asparagus|Beetroot|Bell pepper|Black bean|Broccoli|Cabbage|Carrot|Chamomile|Chickpea|Chili pepper|Corn|Cotton|Cucumber|Eggplant|Garlic|Ginger|Indigo|Lettuce|Lily|Mint|Mushroom|Oats|Onion|Peony|Pineapple|Potato|Pumpkin|Rice|Sesame|Soybean|Strawberry|Sugarcane|Sunflower|Tea leaf|Tomato|Watermelon|Wheat|Peanuts|Clay"],
   ["Fruit, Trees & Bushes", "Apple|Cherry|Raspberry|Blackberry|Blueberries|Lemon|Orange|Peach|Plum|Banana|Passion fruit|Mango|Coconut|Guava|Pomegranate|Grapes|Olive|Cacao|Coffee bean"],
 ];

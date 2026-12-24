@@ -3,8 +3,15 @@
 // The map only holds emojis Discord has confirmed, so a menu never points at one that does not exist.
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { ITEMS, normalise } from "./itemCatalog.js";
 import { getEmojiForItem } from "./derbyEmojis.js";
+import { CATEGORIES, machineKey } from "./requestCategories.js";
+
+const machineDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "assets", "machine-icons");
+// Pictures of the machines: assets/machine-icons/<machine>.png, e.g. "bbq-grill.png".
+export const MACHINES = CATEGORIES.map((c) => ({ name: machineKey(c.label), file: path.join(machineDir, `${normalise(c.label).replace(/ /g, "-")}.png`) })).filter((m) => fs.existsSync(m.file));
 
 const PAUSE_MS = 1000; // between two new emojis
 const known = new Map(); // item name -> { id, name }
@@ -29,6 +36,11 @@ export async function loadItemEmojis(client) {
     const emoji = remote.get(getEmojiForItem(item.name)?.emojiId) ?? byName.get(emojiNameOf(item.name));
     if (emoji) setItemEmoji(item.name, emoji);
     else if (item.file) missing.push(item);
+  }
+  for (const machine of MACHINES) {
+    const emoji = byName.get(emojiNameOf(machine.name));
+    if (emoji) setItemEmoji(machine.name, emoji);
+    else missing.push(machine);
   }
   return missing;
 }

@@ -35,20 +35,25 @@ export function buildCategories(catalogNames = ITEMS.map((i) => i.name)) {
 export const CATEGORIES = buildCategories();
 
 // Everything that does not come out of a machine.
-const FARM = new Set(["Crops", "Animal Products", "Fruit, Trees & Bushes", "Mine", "Other"]);
+// (Feed Mill and Smelter belong to the animals and the mine; that also leaves room for a heading in the machine menus.)
+const FARM = new Set(["Crops", "Animal Products", "Fruit, Trees & Bushes", "Mine", "Feed Mill", "Smelter", "Other"]);
+const PER_MENU = MAX_OPTIONS - 1; // the first option is the heading
 
-// First the farm things (crops first), then all machines from A to Z, at most 25 per menu.
+// Key of a machine's picture in the emoji map (utils/itemEmojis.js).
+export const machineKey = (label) => `machine:${label}`;
+
+// First the farm things (crops first), then all machines from A to Z. icon: the picture shown on the closed menu.
 export function buildMenus(categories = CATEGORIES) {
   const farm = categories.filter((c) => FARM.has(c.group)).sort((a, b) => (b.group === "Crops") - (a.group === "Crops"));
   const machines = categories.filter((c) => !FARM.has(c.group));
-  const menus = [{ index: 0, categories: farm, label: "🌾 Farm: crops, animals, fruit, mine" }];
-  const count = Math.ceil(machines.length / MAX_OPTIONS);
+  const menus = [{ index: 0, categories: farm, label: "Farm: crops, animals, fruit, mine", icon: "Wheat" }];
+  const count = Math.ceil(machines.length / PER_MENU);
   const size = Math.ceil(machines.length / count);
   for (let m = 0; m < count; m++) {
     const part = machines.slice(m * size, (m + 1) * size);
     const from = m ? part[0].label[0] : "A";
     const to = m === count - 1 ? "Z" : part.at(-1).label[0];
-    menus.push({ index: m + 1, categories: part, label: `🏭 Machines ${from}-${to}: ${part[0].label}, ${part[1]?.label ?? ""}...` });
+    menus.push({ index: m + 1, categories: part, label: `Machines ${from}-${to}`, icon: machineKey(m ? "Milkshake Bar" : "Bakery") });
   }
   return menus;
 }
