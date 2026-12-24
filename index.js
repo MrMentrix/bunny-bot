@@ -35,7 +35,7 @@ import { addUnverified, checkUnverified, removeUnverified } from "./utils/unveri
 import { backfillUnverified } from "./utils/unverifiedBackfill.js";
 import { ensureLeaveChannel, handleMemberLeave } from "./utils/leaveLog.js";
 import { startBirthdays } from "./utils/birthdays.js";
-import { movePanel as ensureRequestPanel } from "./commands/request.js";
+import { keepBaskets, movePanel as ensureRequestPanel } from "./commands/request.js";
 import { setupSuggestions } from "./commands/suggest.js";
 import { setupStaffGuide } from "./utils/staffGuide.js";
 import { setupStaffDuties } from "./utils/staffDuties.js";
@@ -164,6 +164,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   startFreebieReminder(readyClient);
   startBumpReminder(readyClient);
   startContestTimer(readyClient);
+  keepBaskets();
   for (const guild of readyClient.guilds.cache.values()) {
     setupAcademy(guild).then(() => postAcademyOnce(guild)).catch((error) => console.error("Failed to set up the academy:", error.message));
   }

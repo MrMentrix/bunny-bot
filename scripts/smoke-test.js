@@ -263,6 +263,13 @@ check(two.mode === "cat" && contents(two) === "2 Indigo", "skip and pick");
   check(text({ tag: "#AAA", name: null, main: true }).includes("**Farm tag:** `#AAA`") && !text(null).includes("tag"), "card with the main farm");
   check(text({ tag: "#BBB", name: "Bunny5", main: false }).includes("**Send to:** Bunny5 `#BBB` (alt farm)"), "card with another farm");
   request.buildFarmModal().toJSON();
+  const kept = newBasket([["Bacon", 5]]);
+  request.applyList(kept, "3 cake");
+  const [back] = request.unpackBaskets(JSON.parse(JSON.stringify(request.packBaskets(new Map([["x", kept]])))));
+  check(back.items.get("Bacon") === 5 && JSON.stringify(request.buildPicker(back).embeds) === JSON.stringify(request.buildPicker(kept).embeds), "open requests survive a restart");
+  request.answerUnclear?.(back, String(back.list.step), back.list.unclear[0].candidates[0]);
+  check(back.items.size === 2, "a typed list goes on after a restart");
+  check(!request.unpackBaskets([{ ...kept, items: [], expires: 1 }]).length, "old requests are dropped");
 }
 const cats = await load("utils/requestCategories.js");
 if (cats.MENUS.length > 3 || cats.MENUS.some((m) => m.categories.length > 24) || cats.MENUS.flatMap((m) => m.categories).length !== cats.CATEGORIES.length) { failed++; console.error("FAIL category menus"); }

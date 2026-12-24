@@ -61,10 +61,40 @@ export function buildPanel() {
 export const MAX_ITEMS = 5;
 export const MAX_AMOUNT = 999;
 const MAX_OPTIONS = 25;
-const TTL_MS = 30 * 60 * 1000;
+const TTL_MS = 24 * 60 * 60 * 1000;
 const baskets = new Map(); // userId -> { items: Map(name -> amount), history, note, catId, mode (cat|items|search|browse|remove|edit|qty|unclear), from, query, pending, letter, editing, list, notice, expires }
 
+// Open requests are kept in data/requestBaskets.json, so a restart of the bot does not lose them.
+// Only the bot itself switches this on (keepBaskets), so tests and scripts never touch the file.
+const basketsPath = path.join(path.dirname(filePath), "requestBaskets.json");
+let keeping = false;
+let saveTimer = null;
+export const packBaskets = (map) => [...map.values()].map((b) => ({ ...b, items: [...b.items], list: b.list && { ...b.list, names: [...b.list.names] } }));
+export const unpackBaskets = (list, now = Date.now()) => list.filter((b) => b.expires > now).map((b) => ({ ...b, items: new Map(b.items), list: b.list && { ...b.list, names: new Set(b.list.names) } }));
+function saveBaskets() {
+  saveTimer = null;
+  try {
+    fs.mkdirSync(path.dirname(basketsPath), { recursive: true });
+    fs.writeFileSync(`${basketsPath}.tmp`, JSON.stringify(packBaskets(baskets)));
+    fs.renameSync(`${basketsPath}.tmp`, basketsPath);
+  } catch (error) {
+    console.error("Could not save the open requests:", error.message);
+  }
+}
+// A moment later, when the click that asked for the basket has changed it.
+const saveSoon = () => { if (keeping) saveTimer ??= setTimeout(saveBaskets, 1000); };
+const dropBasket = (userId) => { baskets.delete(userId); saveSoon(); };
+export function keepBaskets() {
+  try {
+    if (fs.existsSync(basketsPath)) for (const b of unpackBaskets(JSON.parse(fs.readFileSync(basketsPath, "utf8")))) baskets.set(b.userId, b);
+  } catch (error) {
+    console.error("Could not read the open requests:", error.message);
+  }
+  keeping = true;
+}
+
 export function getBasket(userId, create = false) {
+  saveSoon();
   const now = Date.now();
   for (const [id, b] of baskets) if (b.expires < now) baskets.delete(id);
   let basket = baskets.get(userId);
@@ -434,7 +464,7 @@ export async function show(interaction, basket, send = (view) => interaction.upd
 }
 
 const expired = (interaction) =>
-  interaction.reply({ content: "That request expired. Press the Request items button or use /request new to start again.", flags: MessageFlags.Ephemeral });
+  interaction.reply({ content: "This one is too old or was already posted. Press **Request items** to start a new one 🧺", flags: MessageFlags.Ephemeral });
 
 export function buildQtyModal() {
   const input = new TextInputBuilder().setCustomId("n").setLabel("How many?").setPlaceholder(`1 to ${MAX_AMOUNT}`).setStyle(TextInputStyle.Short).setMinLength(1).setMaxLength(3).setRequired(true);
@@ -773,11 +803,11 @@ async function handlePickerButton(interaction, action) {
       const items = basketItems(basket);
       const { total, ...card } = buildCard(interaction.user.id, basket.note, items, farmOf(basket));
       const thread = await postDemoRequest(interaction.client, interaction.user.id, items, card);
-      baskets.delete(interaction.user.id);
+      dropBasket(interaction.user.id);
       return interaction.editReply({ content: `Demo post created: ${thread.url}`, embeds: [], components: [], files: [], attachments: [], allowedMentions: NO_PINGS });
     }
     const message = await postCard(interaction.client, interaction.user.id, basket.note, basketItems(basket), farmOf(basket));
-    baskets.delete(interaction.user.id);
+    dropBasket(interaction.user.id);
     return interaction.editReply({
       content: `Posted in <#${CHANNEL_ID}> 🧺 ${message.url}`,
       embeds: [],
