@@ -3,7 +3,12 @@ import { ActionRowBuilder, MessageFlags, PermissionFlagsBits, SlashCommandBuilde
 import { closeTicketButton, openTicketChannel } from "./ticket.js";
 import { TICKET_TYPES } from "../config/ticketTypes.js";
 
-const TYPES = { checkin: "support-services", violation: "violation" };
+// prefix: start of the channel name for violations; label: how the ticket is announced.
+const TYPES = {
+  checkin: { key: "support-services" },
+  violation: { key: "violation", prefix: "derby", label: "Derby Violation" },
+  community: { key: "violation", prefix: "community", label: "Community Violation" },
+};
 
 export const data = new SlashCommandBuilder()
   .setName("openticket")
@@ -16,7 +21,7 @@ export const data = new SlashCommandBuilder()
       .setName("type")
       .setDescription("What the ticket is for")
       .setRequired(true)
-      .addChoices({ name: "Check-in", value: "checkin" }, { name: "Derby violation", value: "violation" })
+      .addChoices({ name: "Check-in", value: "checkin" }, { name: "Derby violation", value: "violation" }, { name: "Community violation", value: "community" })
   )
   .addStringOption((o) => o.setName("note").setDescription("A first message for the member (optional)").setMaxLength(1000));
 
@@ -27,10 +32,10 @@ export async function execute(interaction) {
   if (!member) return interaction.reply({ content: "That person isn't in the server.", flags: MessageFlags.Ephemeral });
 
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-  const typeKey = TYPES[interaction.options.getString("type", true)];
+  const type = TYPES[interaction.options.getString("type", true)];
   const note = interaction.options.getString("note")?.trim();
-  const channel = await openTicketChannel(interaction.guild, typeKey, user, null);
-  const label = TICKET_TYPES[typeKey].label;
+  const channel = await openTicketChannel(interaction.guild, type.key, user, null, type.prefix);
+  const label = type.label ?? TICKET_TYPES[type.key].label;
   await channel.send({
     content: `<@${user.id}> a staff member opened a **${label}** ticket for you.${note ? `\n\n${note}` : ""}\n\n— opened by <@${interaction.user.id}>`,
     allowedMentions: { parse: [], users: [user.id] },

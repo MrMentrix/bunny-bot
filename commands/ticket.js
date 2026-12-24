@@ -373,7 +373,8 @@ async function ownCategoryFor(guild, { setting, name }) {
 }
 
 // Creates the private channel of a ticket for `user` and the type's staff roles, and records it.
-export async function openTicketChannel(guild, typeKey, user, category) {
+// prefix: replaces the type's channelPrefix in the channel name (e.g. "derby" for a derby violation).
+export async function openTicketChannel(guild, typeKey, user, category, prefix = null) {
   const ticketType = TICKET_TYPES[typeKey];
   const parent = ticketType.ownCategory ? await ownCategoryFor(guild, ticketType.ownCategory) : category;
   const access = [
@@ -396,7 +397,7 @@ export async function openTicketChannel(guild, typeKey, user, category) {
   const userName = ticketType.nameChannelAfterUser ? usernameToChannelName(user.username) : null;
   const channelName = userName
     ? ticketType.prefixUserName
-      ? `${ticketType.channelPrefix}-${userName}`.slice(0, 100)
+      ? `${prefix ?? ticketType.channelPrefix}-${userName}`.slice(0, 100)
       : userName
     : numberedName;
 

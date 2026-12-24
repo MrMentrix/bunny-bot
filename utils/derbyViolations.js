@@ -206,7 +206,7 @@ function openViolationTicket(guild, userId) {
 async function ticketFor(guild, member, warning) {
   let channel = openViolationTicket(guild, member.id);
   const isNew = !channel;
-  channel ??= await openTicketChannel(guild, "violation", member.user);
+  channel ??= await openTicketChannel(guild, "violation", member.user, null, warning.kind);
   const buttons = [...(isNew ? [closeTicketButton()] : []), removeButton(warning)];
   await channel.send({
     content: [

@@ -49,7 +49,8 @@ export const TICKET_TYPES = {
     prefixUserName: true,
     hidden: true,
     staffOnlyClose: true,
-    ownCategory: { setting: "support-tickets-category", name: "・ 𝑺𝑼𝑷𝑷𝑶𝑹𝑻 𝑻𝑰𝑪𝑲𝑬𝑻𝑺 ・" },
+    // Derby and community violations share this category; the channels are named derby-<user> and community-<user>.
+    ownCategory: { setting: "violation-tickets-category", name: "・ 𝑽𝑰𝑶𝑳𝑨𝑻𝑰𝑶𝑵 𝑻𝑰𝑪𝑲𝑬𝑻𝑺 ・" },
     staffRoleSettings: ["supporter-role", "moderator-role"],
     logSetting: "ticket-log",
   },
