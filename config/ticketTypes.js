@@ -1,6 +1,9 @@
+// tag and emoji: short name of the type in the log forum, on the ticket board and in /history.
 export const TICKET_TYPES = {
   "support-services": {
     label: "Support Services",
+    tag: "Support",
+    emoji: "💬",
     channelPrefix: "ticket",
     nameChannelAfterUser: true,
     // Own category; created on the first ticket and remembered under this config key.
@@ -12,6 +15,8 @@ export const TICKET_TYPES = {
   },
   guest: {
     label: "Join as a Guest",
+    tag: "Guest",
+    emoji: "🐇",
     channelPrefix: "guest",
     nameChannelAfterUser: true,
     // Existing category of the server, found by its name.
@@ -24,6 +29,8 @@ export const TICKET_TYPES = {
   },
   application: {
     label: "Join our neighbourhood",
+    tag: "Application",
+    emoji: "🏡",
     channelPrefix: "application",
     nameChannelAfterUser: true,
     staffRoleSettings: ["moderator-role"],
@@ -34,6 +41,8 @@ export const TICKET_TYPES = {
   },
   "join-our-staff": {
     label: "Join our staff",
+    tag: "Staff",
+    emoji: "⭐",
     channelPrefix: "staff",
     usesModal: true,
     staffRoleSettings: ["moderator-role"],
@@ -44,6 +53,8 @@ export const TICKET_TYPES = {
   // Opened by the bot when staff warn a member; not on the ticket panel.
   violation: {
     label: "Violation Warning",
+    tag: "Violation",
+    emoji: "⚠️",
     channelPrefix: "violation",
     nameChannelAfterUser: true,
     prefixUserName: true,
@@ -56,6 +67,8 @@ export const TICKET_TYPES = {
   },
   giveaway: {
     label: "Giveaway",
+    tag: "Giveaway",
+    emoji: "🎁",
     channelPrefix: "giveaway",
     nameChannelAfterUser: true,
     ownCategory: { setting: "giveaway-tickets-category", name: "・ 𝑮𝑰𝑽𝑬𝑨𝑾𝑨𝒀 𝑻𝑰𝑪𝑲𝑬𝑻𝑺 ・" },

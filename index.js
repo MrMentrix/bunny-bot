@@ -53,6 +53,10 @@ import { startDerbyRegistration } from "./utils/derbyRegistration.js";
 import { startDerbyHeaders } from "./utils/derbyHeader.js";
 import { sendDemoOnce } from "./utils/demoOnce.js";
 import { setupRequestForum } from "./utils/requestForum.js";
+import { setupLogForum } from "./utils/ticketForum.js";
+import { importOldLogs } from "./utils/ticketImport.js";
+import { addClaimButtons } from "./utils/ticketClaim.js";
+import { handleTicketMessage, startTicketBoard } from "./utils/ticketBoard.js";
 import { lockRegistrationsOnce } from "./utils/registrationLock.js";
 import { lockHoodsOnce } from "./utils/hoodAccess.js";
 import { changeChannelsOnce } from "./utils/channelOnce.js";
@@ -170,6 +174,13 @@ client.once(Events.ClientReady, async (readyClient) => {
   }
   for (const guild of readyClient.guilds.cache.values()) setupRequestForum(guild).catch((error) => console.error("Request forum setup failed:", error.message));
   for (const guild of readyClient.guilds.cache.values()) {
+    setupLogForum(guild).catch((error) => console.error("Ticket log forum setup failed:", error.message));
+    addClaimButtons(guild).catch((error) => console.error("Failed to add the claim buttons:", error.message));
+    startTicketBoard(guild);
+    // Later than the other jobs that load all members, which Discord rate-limits.
+    setTimeout(() => importOldLogs(readyClient, guild).catch((error) => console.error("Ticket log import stopped:", error.message)), 150_000);
+  }
+  for (const guild of readyClient.guilds.cache.values()) {
     addTagsOnce(guild).catch((error) => console.error("Failed to add the farm tags:", error.message));
   }
   startBunnyReminders(readyClient);
@@ -229,6 +240,7 @@ const commandNameOf = (customId) => {
 
 client.on(Events.MessageCreate, handleThreadsOnlyMessage);
 client.on(Events.MessageCreate, handleBumpMessage);
+client.on(Events.MessageCreate, handleTicketMessage);
 client.on(Events.MessageUpdate, (_old, message) => handleBumpMessage(message));
 client.on(Events.GuildMemberAdd, handleMemberJoin);
 client.on(Events.GuildMemberAdd, addUnverified);

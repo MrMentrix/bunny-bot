@@ -8,7 +8,7 @@ import {
   PermissionFlagsBits,
   SnowflakeUtil,
 } from "discord.js";
-import { closeTicketButton, openTicketChannel } from "../commands/ticket.js";
+import { openTicketChannel } from "../commands/ticket.js";
 import { HOODS, VIOLATIONS } from "../config/derby.js";
 import { allMembers, checklistChannel, findChannel, hoodByKey } from "./derbyRegistration.js";
 import {
@@ -22,6 +22,7 @@ import {
   updateWarnings,
 } from "./derbyStore.js";
 import { buildViolationList, DAY, LIST_PAGE, stamp } from "./derbyViews.js";
+import { ticketRow } from "./ticketClaim.js";
 import { deleteTicket, getAllTickets } from "./ticketStore.js";
 
 const UNKNOWN_MEMBER = 10007;
@@ -207,7 +208,7 @@ async function ticketFor(guild, member, warning) {
   let channel = openViolationTicket(guild, member.id);
   const isNew = !channel;
   channel ??= await openTicketChannel(guild, "violation", member.user, null, warning.kind);
-  const buttons = [...(isNew ? [closeTicketButton()] : []), removeButton(warning)];
+  const row = isNew ? ticketRow(removeButton(warning)) : new ActionRowBuilder().addComponents(removeButton(warning));
   await channel.send({
     content: [
       `⚠️ **${VIOLATIONS[warning.kind].label}** warning for <@${member.id}>`,
@@ -215,7 +216,7 @@ async function ticketFor(guild, member, warning) {
       `**Given by:** ${warning.byName} · ${stamp(warning.at, "D")}`,
       "It's removed after your next successful derby or at staff's discretion. You can talk it over with staff here.",
     ].join("\n"),
-    components: [new ActionRowBuilder().addComponents(buttons)],
+    components: [row],
     allowedMentions: { parse: [] },
   });
   return { channel, isNew };

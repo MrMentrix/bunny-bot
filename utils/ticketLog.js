@@ -1,9 +1,11 @@
-// Log of a closed ticket: one card in the log channel, and under it a thread that shows the whole conversation again,
+// Log of a closed ticket: one post in the log forum with a card, and below it the whole conversation again,
 // with the names, pictures, cards and files of the ticket (sent through a webhook of the bot).
+// Without the forum the card goes to the old log channel, with the conversation in a thread under it.
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, SnowflakeUtil, ThreadAutoArchiveDuration } from "discord.js";
+import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, SnowflakeUtil, ThreadAutoArchiveDuration, escapeMarkdown } from "discord.js";
 import { BRAND_COLOR } from "../config/theme.js";
+import { TICKET_TYPES } from "../config/ticketTypes.js";
 
 const assetsDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "assets");
 const HOOK_NAME = "Ticket log";
@@ -29,7 +31,10 @@ export function openFor(ms) {
   return plural(Math.round(minutes / 1440), "day");
 }
 
-export function buildLogCard({ typeKey, typeLabel, creator, creatorId, creatorName, closedById, openedAt, closedAt = Date.now(), messages = 0 }) {
+// A mention, or just the name if the account is unknown (old logs).
+const person = (id, name) => (id ? `<@${id}>` : escapeMarkdown(name ?? "Unknown member"));
+
+export function buildLogCard({ typeKey, typeLabel, creator, creatorId, creatorName, closedById, closedByName, claimedBy, openedAt, closedAt = Date.now(), messages = 0 }) {
   const look = LOOKS[typeKey] ?? { title: "Ticket closed", color: BRAND_COLOR };
   const stamp = (ms) => `<t:${Math.floor(ms / 1000)}:d>`;
   const embed = new EmbedBuilder()
@@ -37,9 +42,10 @@ export function buildLogCard({ typeKey, typeLabel, creator, creatorId, creatorNa
     .setColor(look.color)
     .setDescription(
       [
-        `**Member:** <@${creatorId}>`,
+        `**Member:** ${person(creatorId, creatorName)}`,
         `**Ticket:** ${typeLabel}`,
-        `**Closed by:** <@${closedById}>`,
+        ...(claimedBy ? [`**Taken care of by:** <@${claimedBy}>`] : []),
+        `**Closed by:** ${person(closedById, closedByName)}`,
         `**Open:** ${stamp(openedAt)} to ${stamp(closedAt)} (${openFor(closedAt - openedAt)})`,
         `**Messages:** ${messages}`,
       ].join("\n")
@@ -135,36 +141,97 @@ async function sendPost(hook, threadId, post) {
 const asText = (messages) =>
   messages.map((m) => `[${m.createdAt.toISOString()}] ${m.author.username}: ${[m.content, ...m.embeds.map((e) => JSON.stringify(plainEmbed(e))), ...[...m.attachments.values()].map((a) => a.name)].filter(Boolean).join(" ")}`).join("\n");
 
-// Posts the card and the conversation. If the conversation cannot be shown, it is attached as a text file, so nothing gets lost.
-export async function postTicketLog({ logChannel, channel, ticket, typeLabel, closedById, beforeId }) {
-  const client = logChannel.client;
-  const creator = await client.users.fetch(ticket.creatorId).catch(() => null);
-  const member = await logChannel.guild.members.fetch(ticket.creatorId).catch(() => null);
-  const creatorName = member?.displayName ?? creator?.displayName;
-  const messages = await fetchConversation(channel, beforeId);
-  const embed = buildLogCard({
-    typeKey: ticket.type,
-    typeLabel,
-    creator,
-    creatorId: ticket.creatorId,
-    creatorName,
-    closedById,
-    openedAt: ticket.createdAt ?? SnowflakeUtil.timestampFrom(channel.id),
-    messages: messages.length,
+// "Anna · Support", at most 100 characters (Discord's limit for a post title).
+export function logTitle(name, typeKey) {
+  const end = ` · ${TICKET_TYPES[typeKey]?.tag ?? "Ticket"}`;
+  return `${[...(name || "Unknown member")].slice(0, 45).join("")}${end}`;
+}
+
+async function getLogHook(channel) {
+  const hooks = await channel.fetchWebhooks();
+  return hooks.find((h) => h.name === HOOK_NAME && h.owner?.id === channel.client.user.id) ?? channel.createWebhook({ name: HOOK_NAME, reason: "Ticket conversations" });
+}
+
+async function replay(channel, thread, posts) {
+  if (!posts.length) throw new Error("there is nothing to show");
+  const hook = await getLogHook(channel);
+  for (const post of posts) await sendPost(hook, thread.id, post);
+}
+
+const textFile = (text, name) => ({ files: [new AttachmentBuilder(Buffer.from(text, "utf8"), { name })], allowedMentions: NO_PINGS });
+
+// One forum post: card, conversation, archived. `posts`: from toPosts(); `text`: the same as plain text, attached if the conversation cannot be shown.
+// `onCreated`: called with the post before the conversation is added.
+export async function postToForum(forum, { typeKey, name, embed, posts, text, fileName, onCreated }) {
+  const tag = forum.availableTags.find((t) => t.name === TICKET_TYPES[typeKey]?.tag);
+  const thread = await forum.threads.create({
+    name: logTitle(name, typeKey),
+    autoArchiveDuration: ThreadAutoArchiveDuration.OneDay,
+    appliedTags: tag ? [tag.id] : [],
+    message: { embeds: [embed], files: cardFiles(typeKey), allowedMentions: NO_PINGS },
   });
-  const card = await logChannel.send({ embeds: [embed], files: cardFiles(ticket.type), allowedMentions: NO_PINGS });
-  if (!messages.length) return card;
+  onCreated?.(thread);
+  if (text) {
+    try {
+      await replay(forum, thread, posts);
+    } catch (error) {
+      console.error("Ticket log: the conversation could not be shown, saving it as a file:", error.message);
+      await thread.send(textFile(text, fileName));
+    }
+  }
+  await thread.setArchived(true).catch(() => null); // keeps the channel list tidy, it can still be opened and read
+  return thread;
+}
+
+async function postToChannel(logChannel, { typeKey, name, embed, posts, text, fileName }) {
+  const card = await logChannel.send({ embeds: [embed], files: cardFiles(typeKey), allowedMentions: NO_PINGS });
+  if (!text) return card;
   try {
-    const thread = await card.startThread({ name: `${creatorName ?? channel.name}: conversation`.slice(0, 100), autoArchiveDuration: ThreadAutoArchiveDuration.OneDay });
-    const hooks = await logChannel.fetchWebhooks();
-    const hook = hooks.find((h) => h.name === HOOK_NAME && h.owner?.id === client.user.id) ?? (await logChannel.createWebhook({ name: HOOK_NAME, reason: "Ticket conversations" }));
-    for (const post of toPosts(messages)) await sendPost(hook, thread.id, post);
+    const thread = await card.startThread({ name: `${name}: conversation`.slice(0, 100), autoArchiveDuration: ThreadAutoArchiveDuration.OneDay });
+    await replay(logChannel, thread, posts);
     const open = new ButtonBuilder().setLabel("Read the conversation").setEmoji("💬").setStyle(ButtonStyle.Link).setURL(thread.url);
     await card.edit({ components: [new ActionRowBuilder().addComponents(open)] });
-    await thread.setArchived(true).catch(() => null); // keeps the channel list tidy, it can still be opened and read
+    await thread.setArchived(true).catch(() => null);
   } catch (error) {
     console.error("Ticket log: the conversation could not be shown, saving it as a file:", error.message);
-    await card.reply({ files: [new AttachmentBuilder(Buffer.from(asText(messages), "utf8"), { name: `${channel.name}.txt` })], allowedMentions: NO_PINGS });
+    await card.reply(textFile(text, fileName));
   }
   return card;
+}
+
+// Posts the log of a ticket and returns { url, messages, creatorName (username) }. Throws if nothing could be saved.
+export async function postTicketLog({ forum, logChannel, channel, ticket, typeLabel, closedById, beforeId }) {
+  const { guild, client } = channel;
+  const creator = await client.users.fetch(ticket.creatorId).catch(() => null);
+  const member = await guild.members.fetch(ticket.creatorId).catch(() => null);
+  const creatorName = member?.displayName ?? creator?.displayName;
+  const messages = await fetchConversation(channel, beforeId);
+  const log = () => ({
+    typeKey: ticket.type,
+    name: creatorName ?? channel.name,
+    embed: buildLogCard({
+      typeKey: ticket.type,
+      typeLabel,
+      creator,
+      creatorId: ticket.creatorId,
+      creatorName,
+      closedById,
+      claimedBy: ticket.claimedBy,
+      openedAt: ticket.createdAt ?? SnowflakeUtil.timestampFrom(channel.id),
+      messages: messages.length,
+    }),
+    posts: toPosts(messages),
+    text: asText(messages),
+    fileName: `${channel.name}.txt`,
+  });
+  const saved = { messages: messages.length, creatorName: creator?.username ?? null };
+  if (forum) {
+    try {
+      return { ...saved, url: (await postToForum(forum, log())).url };
+    } catch (error) {
+      if (!logChannel) throw error;
+      console.error("Ticket log: the forum did not work, using the log channel:", error.message);
+    }
+  }
+  return { ...saved, url: (await postToChannel(logChannel, log())).url };
 }

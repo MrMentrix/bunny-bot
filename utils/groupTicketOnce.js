@@ -3,9 +3,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ActionRowBuilder, ChannelType, PermissionsBitField } from "discord.js";
-import { closeTicketButton } from "../commands/ticket.js";
+import { ChannelType, PermissionsBitField } from "discord.js";
 import { getGuildConfig } from "./configStore.js";
+import { ticketRow } from "./ticketClaim.js";
 import { createTicket } from "./ticketStore.js";
 
 const dataDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data");
@@ -36,7 +36,7 @@ export async function openGroupTicketOnce(guild) {
   await channel.send({
     content: spec.text,
     allowedMentions: { parse: [], users: spec.members },
-    components: [new ActionRowBuilder().addComponents(closeTicketButton())],
+    components: [ticketRow()],
   });
   console.log(`Group ticket ${spec.id}: opened ${channel.name} (${channel.id}).`);
 }

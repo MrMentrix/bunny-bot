@@ -21,6 +21,10 @@ import { getGuildConfig, setGuildValue } from "../utils/configStore.js";
 import { getAutoMessage } from "../utils/autoMessageStore.js";
 import { createTicket, getTicket, deleteTicket, nextTicketNumber } from "../utils/ticketStore.js";
 import { postTicketLog } from "../utils/ticketLog.js";
+import { getLogForum } from "../utils/ticketForum.js";
+import { handleClaim, handleTakeover, ticketRow } from "../utils/ticketClaim.js";
+import { refreshBoardSoon } from "../utils/ticketBoard.js";
+import { addHistory } from "../utils/ticketHistory.js";
 import { setFarmNickname } from "../utils/farmName.js";
 import { parseTags, saveTags } from "../utils/farmTags.js";
 
@@ -404,11 +408,9 @@ export async function openTicketChannel(guild, typeKey, user, category, prefix =
 
   const channel = await guild.channels.create({ name: channelName, type: ChannelType.GuildText, parent: parent.id, permissionOverwrites });
   createTicket(channel.id, { guildId: guild.id, type: typeKey, creatorId: user.id, createdAt: Date.now() });
+  refreshBoardSoon(guild, 2000);
   return channel;
 }
-
-export const closeTicketButton = () =>
-  new ButtonBuilder().setCustomId("ticket:close").setLabel("Close Ticket").setStyle(ButtonStyle.Danger);
 
 async function handleCreate(interaction, typeKey, answers) {
   const ticketType = TICKET_TYPES[typeKey];
@@ -431,8 +433,6 @@ async function handleCreate(interaction, typeKey, answers) {
 
   const ticketChannel = await openTicketChannel(interaction.guild, typeKey, interaction.user, category);
 
-  const closeRow = new ActionRowBuilder().addComponents(closeTicketButton());
-
   const pingContent = pingRoleIds.map((id) => `<@&${id}>`).join(" ");
   const intro = `${pingContent} — new **${ticketType.label}** ${answers ? "" : "ticket "}from ${interaction.user}.`;
 
@@ -440,7 +440,7 @@ async function handleCreate(interaction, typeKey, answers) {
     content: intro,
     embeds: answers ? [EMBED_BUILDERS[typeKey](interaction.user, answers)] : [],
     allowedMentions: { roles: pingRoleIds },
-    components: [closeRow],
+    components: [ticketRow()],
   });
 
   if (ticketType.autoMessageKey) {
@@ -491,8 +491,11 @@ async function handleClose(interaction) {
     const ticketType = TICKET_TYPES[ticket.type];
     const logChannelId = getGuildConfig(interaction.guildId)[ticketType.logSetting];
     const logChannel = logChannelId ? interaction.guild.channels.cache.get(logChannelId) : null;
-    if (logChannel) {
-      await postTicketLog({
+    const forum = getLogForum(interaction.guild);
+    let log = null;
+    if (forum || logChannel) {
+      log = await postTicketLog({
+        forum,
         logChannel,
         channel: interaction.channel,
         ticket,
@@ -501,8 +504,26 @@ async function handleClose(interaction) {
         beforeId: interaction.id,
       });
     }
+    try {
+      addHistory({
+        guildId: interaction.guildId,
+        creatorId: ticket.creatorId,
+        creatorName: log?.creatorName ?? null,
+        type: ticket.type,
+        label: ticketType.label,
+        openedAt: ticket.createdAt ?? null,
+        closedAt: Date.now(),
+        closedById: interaction.user.id,
+        claimedBy: getTicket(interaction.channelId)?.claimedBy ?? null,
+        messages: log?.messages ?? null,
+        logUrl: log?.url ?? null,
+      });
+    } catch (error) {
+      console.error("Failed to save the ticket history:", error.message);
+    }
     deleteTicket(interaction.channelId);
     await interaction.channel.delete().catch(() => null);
+    refreshBoardSoon(interaction.guild, 2000);
   } finally {
     closing.delete(interaction.channelId);
   }
@@ -566,9 +587,9 @@ export async function handleButton(interaction) {
     return;
   }
 
-  if (action === "close") {
-    await handleClose(interaction);
-  }
+  if (action === "close") return handleClose(interaction);
+  if (action === "claim") return handleClaim(interaction);
+  if (action === "takeover") return handleTakeover(interaction);
 }
 
 export async function handleModalSubmit(interaction) {

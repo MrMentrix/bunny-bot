@@ -1,7 +1,8 @@
 // /openticket (staff): opens a ticket for a member, e.g. to check in or to talk about a derby violation. The channel is named after their username.
-import { ActionRowBuilder, MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
-import { closeTicketButton, openTicketChannel } from "./ticket.js";
+import { MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
+import { openTicketChannel } from "./ticket.js";
 import { TICKET_TYPES } from "../config/ticketTypes.js";
+import { ticketRow } from "../utils/ticketClaim.js";
 
 // prefix: start of the channel name for violations; label: how the ticket is announced.
 const TYPES = {
@@ -39,7 +40,7 @@ export async function execute(interaction) {
   await channel.send({
     content: `<@${user.id}> a staff member opened a **${label}** ticket for you.${note ? `\n\n${note}` : ""}\n\n— opened by <@${interaction.user.id}>`,
     allowedMentions: { parse: [], users: [user.id] },
-    components: [new ActionRowBuilder().addComponents(closeTicketButton())],
+    components: [ticketRow()],
   });
   await interaction.editReply(`Ticket opened for ${user}: ${channel}`);
 }

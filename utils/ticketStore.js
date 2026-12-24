@@ -30,6 +30,15 @@ export function getTicket(channelId) {
   return readJson(filePath)[channelId] ?? null;
 }
 
+// Changes a ticket in one step (so two clicks can't overwrite each other). Returns it, or null if it is gone.
+export function updateTicket(channelId, change) {
+  const all = readJson(filePath);
+  if (!all[channelId]) return null;
+  change(all[channelId]);
+  writeJson(filePath, all);
+  return all[channelId];
+}
+
 export function getAllTickets() {
   return readJson(filePath);
 }
