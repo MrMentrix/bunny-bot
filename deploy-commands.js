@@ -11,7 +11,7 @@ const commandFiles = fs.readdirSync(commandsPath).filter((file) => file.endsWith
 const commands = [];
 for (const file of commandFiles) {
   const command = await import(path.join(commandsPath, file));
-  commands.push(command.data.toJSON());
+  if (!command.disabled) commands.push(command.data.toJSON());
 }
 
 const rest = new REST().setToken(process.env.DISCORD_TOKEN);

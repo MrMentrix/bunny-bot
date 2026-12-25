@@ -1,9 +1,10 @@
 // /rank: own chat level and rank, the top 10, and all ranks of the bakery. (/level is the farm level.)
 import { EmbedBuilder, MessageFlags, SlashCommandBuilder } from "discord.js";
-import { RANKS } from "../config/ranks.js";
+import { LEVELS_ON, RANKS } from "../config/ranks.js";
 import { PANEL_COLOR } from "../config/theme.js";
 import { bunnyFile, levelOf, nextRank, progressBar, ranking, rankOf, xpOf } from "../utils/levels.js";
 
+export const disabled = !LEVELS_ON; // not registered while the ranks are paused
 export const data = new SlashCommandBuilder()
   .setName("rank")
   .setDescription("Chat levels and bakery ranks")
@@ -41,6 +42,7 @@ export const buildList = () =>
     .setDescription(`${RANKS.map((r) => `${r.emoji} **${r.name}** · level ${r.level}`).join("\n")}\n\nChat with everyone to get to the next level!`);
 
 export async function execute(interaction) {
+  if (disabled) return interaction.reply({ content: "Chat ranks are taking a break.", flags: MessageFlags.Ephemeral });
   const sub = interaction.options.getSubcommand();
   if (sub === "list") return interaction.reply({ embeds: [buildList()], flags: MessageFlags.Ephemeral });
   if (sub === "top") return interaction.reply({ embeds: [buildTop()], allowedMentions: { parse: [] } });

@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { EmbedBuilder } from "discord.js";
-import { RANKS } from "../config/ranks.js";
+import { LEVELS_ON, RANKS } from "../config/ranks.js";
 import { PANEL_COLOR } from "../config/theme.js";
 import { getTicket } from "./ticketStore.js";
 
@@ -122,7 +122,7 @@ export async function syncRole(member) {
 
 // --- counting ---
 export async function handleLevelMessage(message) {
-  if (!message.guild || message.author.bot || message.webhookId || message.system || !data().importedAt) return;
+  if (!message.guild || message.author.bot || message.webhookId || message.system || !LEVELS_ON || !data().importedAt) return;
   if (getTicket(message.channelId)) return; // tickets are private, they don't count
   const now = Date.now();
   const user = (data().users[message.author.id] ??= { xp: 0, last: 0 });
@@ -145,7 +145,7 @@ export async function handleLevelMessage(message) {
 }
 
 // Members who come back get their rank again.
-export const handleLevelJoin = (member) => (member.user.bot ? null : syncRole(member).catch((error) => console.error("Chat rank failed:", error.message)));
+export const handleLevelJoin = (member) => (member.user.bot || !LEVELS_ON ? null : syncRole(member).catch((error) => console.error("Chat rank failed:", error.message)));
 
 // --- setup ---
 // Once: takes over the levels that the old bot announced in the level channel.
@@ -167,7 +167,18 @@ async function importLevels(guild) {
   console.log(`Took over ${Object.keys(levels).length} chat levels.`);
 }
 
+// While paused: the rank roles are deleted (only those the bot made) and the old counts dropped, so nothing outdated is left.
+async function removeRanks(guild) {
+  if (!fs.existsSync(filePath)) return;
+  const roles = await guild.roles.fetch();
+  for (const id of Object.values(data().roles ?? {})) await roles.get(id)?.delete("Chat ranks are paused");
+  store = { users: {}, roles: {}, announce: false };
+  fs.renameSync(filePath, `${filePath}.paused`);
+  console.log("Chat ranks are paused, their roles are removed.");
+}
+
 export async function setupLevels(guild) {
+  if (!LEVELS_ON) return removeRanks(guild);
   await ensureRoles(guild);
   if (!data().importedAt) await importLevels(guild);
   if (data().rolesGivenAt) return;
