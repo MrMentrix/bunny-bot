@@ -70,6 +70,9 @@ export async function fetchConversation(channel, beforeId) {
   return all.reverse().filter((m) => !m.system);
 }
 
+// Messages written by people: the automatic ones of the bot are shown in the log, but not counted.
+export const countWritten = (messages) => messages.filter((m) => !m.author.bot && !m.webhookId).length;
+
 export function splitText(text, max = MAX_TEXT) {
   const parts = [];
   let rest = text;
@@ -218,13 +221,13 @@ export async function postTicketLog({ forum, logChannel, channel, ticket, typeLa
       closedById,
       claimedBy: ticket.claimedBy,
       openedAt: ticket.createdAt ?? SnowflakeUtil.timestampFrom(channel.id),
-      messages: messages.length,
+      messages: countWritten(messages),
     }),
     posts: toPosts(messages),
     text: asText(messages),
     fileName: `${channel.name}.txt`,
   });
-  const saved = { messages: messages.length, creatorName: creator?.username ?? null };
+  const saved = { messages: countWritten(messages), creatorName: creator?.username ?? null };
   if (forum) {
     try {
       return { ...saved, url: (await postToForum(forum, log())).url };

@@ -59,6 +59,7 @@ const { TICKET_TYPES } = await import(pathToFileURL(path.join(root, "config/tick
 for (const key of Object.keys(TICKET_TYPES)) if (!fs.existsSync(log.cardFiles(key)[0]?.attachment ?? "")) { failed++; console.error("FAIL ticket log picture", key); }
 const guide = (await import(pathToFileURL(path.join(root, "utils/staffGuide.js")).href)).buildEmbeds();
 if (guide.length > 10 || guide.reduce((n, e) => n + e.data.title.length + e.data.description.length, 0) > 6000) { failed++; console.error("FAIL staff guide is too long for one message"); }
+if (log.countWritten([{ author: { bot: true } }, { author: {}, webhookId: "1" }, { author: {} }]) !== 1) { failed++; console.error("FAIL countWritten"); }
 const said = (id, content, at, extra = {}) => ({ author: { id, username: `u${id}`, displayAvatarURL: () => "https://x.y/a.png" }, content, createdTimestamp: at, embeds: [], attachments: new Map(), stickers: new Map(), ...extra });
 const posts = log.toPosts([said("1", "hi", 0), said("1", "there", 5000), said("2", "x".repeat(4000), 6000), said("2", "", 7000, { embeds: [{ data: { title: "Answers" } }], attachments: new Map([["1", { url: "u", name: "a.png" }]]) })]);
 if (posts.length !== 5 || !posts[0].content.endsWith("hi\nthere") || posts.some((p) => p.content.length > 2000) || posts[4].embeds[0].title !== "Answers" || posts[4].files[0].name !== "a.png") { failed++; console.error("FAIL ticket log posts"); }

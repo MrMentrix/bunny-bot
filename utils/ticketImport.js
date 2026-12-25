@@ -36,6 +36,9 @@ export function parseTranscript(text) {
   return messages;
 }
 
+// In the old files only bots have a name with "#1234".
+export const countPeople = (messages) => messages.filter((m) => !/#\d{4}$/.test(m.username)).length;
+
 // Labels that no longer exist are old names of the application.
 export const typeOfLabel = (label) => Object.keys(TICKET_TYPES).find((key) => TICKET_TYPES[key].label === label) ?? OLD_LABELS[label] ?? "application";
 
@@ -77,7 +80,7 @@ async function importOne({ guild, forum, message, byName, onCreated }) {
   const thread = await postToForum(forum, {
     typeKey,
     name: creator?.displayName ?? creatorTag,
-    embed: buildLogCard({ ...people, typeKey, typeLabel, creator: creator?.user, creatorName: creator?.displayName ?? creatorTag, openedAt, closedAt, messages: messages.length }),
+    embed: buildLogCard({ ...people, typeKey, typeLabel, creator: creator?.user, creatorName: creator?.displayName ?? creatorTag, openedAt, closedAt, messages: countPeople(messages) }),
     posts: toPosts(
       messages.map((m) => ({
         author: { id: m.username, username: m.username, displayAvatarURL: (options) => find(m.username)?.user.displayAvatarURL(options) },
@@ -101,7 +104,7 @@ async function importOne({ guild, forum, message, byName, onCreated }) {
     openedAt,
     closedAt,
     claimedBy: null,
-    messages: messages.length,
+    messages: countPeople(messages),
     logUrl: thread.url,
     importedFrom: message.id,
   });
