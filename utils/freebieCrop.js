@@ -21,13 +21,28 @@ export function findTile(data, w, h) {
   // top rim: first cream line from the top (the Claim button's white rim further down must not match)
   let top = -1;
   for (let y = 0; y < h - 8; y++) if (isBorder(px(cx, y)) && !isBorder(px(cx, y + 6))) { top = y; break; }
-  let lip = -1;
-  // dark lower edge: scan upwards from the bottom so the Claim button's own brown shadow does not match
-  if (top >= 0) for (let y = h - 1; y > top + 200; y--) if (near(px(cx, y), LIP, 28) && !near(px(cx, y - 8), LIP, 28)) { lip = y - 7; while (lip > top && near(px(cx, lip - 1), LIP, 28)) lip--; break; }
+  // Dark lower edge: scan upwards from the bottom so the Claim button's own brown shadow does not match. The exact color
+  // first, because the shadow under the tile is similar.
+  const lipWithin = (t) => {
+    for (let y = h - 1; y > top + 200; y--) {
+      if (!near(px(cx, y), LIP, t) || near(px(cx, y - 8), LIP, t)) continue;
+      let lip = y - 7;
+      while (lip > top && near(px(cx, lip - 1), LIP, t)) lip--;
+      return lip;
+    }
+    return -1;
+  };
+  const exact = top < 0 ? -1 : lipWithin(10);
+  const lip = top < 0 || exact >= 0 ? exact : lipWithin(28);
+  if (top < 0 || lip < 0) return null;
+  // The rim runs along the whole side (it gets darker in the lower half), a light spot in the gift (rope, paper) only along
+  // a bit of it. So a column counts as rim only if it is cream at most of these heights.
+  const heights = Array.from({ length: 21 }, (_, i) => Math.round(top + (lip - top) * (0.08 + i * 0.017)));
+  const isRim = (x) => heights.filter((y) => isBorder(px(x, y))).length >= heights.length * 0.8;
   let left = -1;
-  for (let x = cx; x > 0; x--) if (isBorder(px(x, cy)) && !isBorder(px(x + 6, cy))) { left = x; break; }
+  for (let x = cx; x > 0; x--) if (isRim(x)) { left = x; break; }
   let right = -1;
-  for (let x = cx; x < w - 1; x++) if (isBorder(px(x, cy)) && !isBorder(px(x - 6, cy))) { right = x; break; }
+  for (let x = cx; x < w - 1; x++) if (isRim(x)) { right = x; break; }
   if ([top, lip, left, right].some((v) => v < 0)) return null;
   const tile = { left, top, right, bottom: lip, w: right - left, h: lip - top };
   if (tile.w < w * 0.3 || tile.h < h * 0.15) return null;
