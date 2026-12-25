@@ -1,5 +1,5 @@
 // Chat levels: people collect points by chatting (at most once a minute) and get a bakery rank with its role.
-// data/levels.json: { importedAt, announce, roles: { rank name: role id }, users: { id: { xp, last } } }
+// data/levels.json: { importedAt, announce, roles: { first level of the rank: role id }, users: { id: { xp, last } } }
 // announce: false = count and give roles, but post nothing (while the old level bot is still switched on).
 import fs from "node:fs";
 import path from "node:path";
@@ -12,6 +12,7 @@ import { getTicket } from "./ticketStore.js";
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const filePath = path.join(root, "data", "levels.json");
 const CHANNEL_ID = "1544543543199014953"; // bunny-levels
+const WHITE = 0xffffff; // like the other profile roles; the neighbourhood roles are higher, so names keep their color
 const COOLDOWN_MS = 60 * 1000;
 const OLD_MESSAGE = /<@!?(\d+)>.*?level \**(\d+)/i; // "<member>, you just hopped to level 5!"
 
@@ -87,21 +88,33 @@ export function progressBar(xp) {
 }
 
 // --- roles ---
+// "Cookie · Level 3-4", the last one "Master Baker · Level 50+".
+export function roleName(rank) {
+  const next = nextRank(rank.level);
+  const range = !next ? `${rank.level}+` : next.level - 1 > rank.level ? `${rank.level}-${next.level - 1}` : rank.level;
+  return `${rank.name} · Level ${range}`;
+}
+
+// The roles are remembered by level, so a rank can get a new name in config/ranks.js and keeps its role and members.
 async function ensureRoles(guild) {
   const roles = await guild.roles.fetch();
   const saved = (data().roles ??= {});
   for (const rank of RANKS) {
-    if (roles.has(saved[rank.name])) continue;
-    // No color and no permissions: names keep the color of their neighbourhood.
-    const role = roles.find((r) => r.name === rank.name && r.permissions.bitfield === 0n) ?? (await guild.roles.create({ name: rank.name, permissions: [], reason: "Chat rank" }));
-    saved[rank.name] = role.id;
+    if (saved[rank.name]) {
+      saved[rank.level] = saved[rank.name]; // older files used the name
+      delete saved[rank.name];
+    }
+    const name = roleName(rank);
+    const role = roles.get(saved[rank.level]);
+    if (!role) saved[rank.level] = (await guild.roles.create({ name, color: WHITE, permissions: [], reason: "Chat rank" })).id;
+    else if (role.name !== name || role.color !== WHITE) await role.edit({ name, color: WHITE, reason: "Chat rank" });
     save();
   }
 }
 
 export async function syncRole(member) {
   const roles = data().roles ?? {};
-  const wanted = roles[rankOf(levelOf(xpOf(member.id)))?.name];
+  const wanted = roles[rankOf(levelOf(xpOf(member.id)))?.level];
   const surplus = Object.values(roles).filter((id) => id !== wanted && member.roles.cache.has(id));
   if (wanted && !member.roles.cache.has(wanted)) await member.roles.add(wanted, "Chat rank");
   if (surplus.length) await member.roles.remove(surplus, "Chat rank");
