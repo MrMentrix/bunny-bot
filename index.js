@@ -53,6 +53,7 @@ import { startDerbyRegistration } from "./utils/derbyRegistration.js";
 import { startDerbyHeaders } from "./utils/derbyHeader.js";
 import { sendDemoOnce } from "./utils/demoOnce.js";
 import { setupRequestForum } from "./utils/requestForum.js";
+import { handleLevelJoin, handleLevelMessage, setupLevels } from "./utils/levels.js";
 import { setupLogForum } from "./utils/ticketForum.js";
 import { importOldLogs } from "./utils/ticketImport.js";
 import { addClaimButtons } from "./utils/ticketClaim.js";
@@ -174,6 +175,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   }
   for (const guild of readyClient.guilds.cache.values()) setupRequestForum(guild).catch((error) => console.error("Request forum setup failed:", error.message));
   for (const guild of readyClient.guilds.cache.values()) {
+    setupLevels(guild).catch((error) => console.error("Chat level setup failed:", error.message));
     setupLogForum(guild).catch((error) => console.error("Ticket log forum setup failed:", error.message));
     addClaimButtons(guild).catch((error) => console.error("Failed to add the claim buttons:", error.message));
     startTicketBoard(guild);
@@ -241,6 +243,8 @@ const commandNameOf = (customId) => {
 client.on(Events.MessageCreate, handleThreadsOnlyMessage);
 client.on(Events.MessageCreate, handleBumpMessage);
 client.on(Events.MessageCreate, handleTicketMessage);
+client.on(Events.MessageCreate, handleLevelMessage);
+client.on(Events.GuildMemberAdd, handleLevelJoin);
 client.on(Events.MessageUpdate, (_old, message) => handleBumpMessage(message));
 client.on(Events.GuildMemberAdd, handleMemberJoin);
 client.on(Events.GuildMemberAdd, addUnverified);
