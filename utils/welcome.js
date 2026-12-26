@@ -1,27 +1,25 @@
 // Greets new members in the welcome channel.
+import { fileURLToPath } from "node:url";
 import { EmbedBuilder } from "discord.js";
 import { PANEL_COLOR } from "../config/theme.js";
 
 const WELCOME_CHANNEL_ID = "1544178009697685654";
 const INFO_CHANNEL_ID = "1579413063281672252";
 const TICKETS_CHANNEL_ID = "1546101586659385344";
-const RULES_CHANNEL_ID = "1544218002000580648";
+const picture = fileURLToPath(new URL("../assets/welcome.gif", import.meta.url)); // the bunny melts into "Welcome!"
 
 export function buildWelcome(userId) {
   const text = [
-    `Hey <@${userId}>, welcome to **Bunny Bakers**!`,
-    "We're home to five Hay Day neighbourhoods, from ultra competitive to beginner-friendly, so there's something baking for everyone.",
+    `Hey <@${userId}>, something smells good in here... it must be you! 🐰`,
     "",
-    `Have a read about us in <#${INFO_CHANNEL_ID}>, then open a ticket in <#${TICKETS_CHANNEL_ID}> to join the batch, or just hop in as a guest for a taste.`,
-    "",
-    `Our <#${RULES_CHANNEL_ID}> vary between hoods, but all share two core ingredients:`,
-    "320 point tasks only",
-    "14 hour delayed derby start",
+    `**Want to join a neighbourhood or be our guest?** Open a ticket in <#${TICKETS_CHANNEL_ID}>.`,
+    `**Just looking around?** Read about us in <#${INFO_CHANNEL_ID}>.`,
     "",
     "Hope to be baking with you soon!",
   ].join("\n");
   return {
-    embeds: [new EmbedBuilder().setDescription(text).setColor(PANEL_COLOR)],
+    embeds: [new EmbedBuilder().setDescription(text).setColor(PANEL_COLOR).setImage("attachment://welcome.gif")],
+    files: [{ attachment: picture, name: "welcome.gif" }],
     allowedMentions: { parse: [], users: [userId] },
   };
 }
