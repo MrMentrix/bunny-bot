@@ -19,14 +19,15 @@ const INK = "#4a2c38";
 const SOFT = "#a58a80";
 const STEPS = 12;
 
-// Ten levels share a color family, and it gets deeper with every level: green, blue, purple, pink, red, orange, gold, mint, ...
-const HUES = [140, 208, 268, 330, 356, 24, 44, 172, 232, 300];
+// Ten levels share a color, and it gets deeper with every level: blue, purple, red, orange, green. From level 50 they start again in a slightly different tone.
+const HUES = [208, 268, 356, 26, 140];
 export function levelColors(level) {
-  const hue = HUES[Math.floor(level / 10) % HUES.length];
+  const hue = HUES[Math.floor(level / 10) % HUES.length] + Math.floor(level / 50) * 14;
   const step = level % 10;
+  const boost = Math.floor(level / 10) % HUES.length === 3 ? 18 : 0; // orange looks brown without more color
   return {
-    main: `hsl(${hue - 6 + step * 1.6}, ${62 + step * 2}%, ${76 - step * 2.6}%)`, // till, ring around the picture
-    strong: `hsl(${hue}, ${58 + step * 2}%, ${50 - step * 1.4}%)`, // writing on the paper
+    main: `hsl(${hue - 6 + step * 1.6}, ${62 + boost + step * 2}%, ${76 - step * 2.6}%)`, // till, ring around the picture
+    strong: `hsl(${hue}, ${58 + boost * 1.4 + step}%, ${50 - step * 1.4}%)`, // writing on the paper
     pale: `hsl(${hue}, 80%, 92%)`,
   };
 }
