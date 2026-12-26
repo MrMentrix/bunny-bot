@@ -1,5 +1,8 @@
-// Paused until the rank names are chosen: no counting, no roles, no /rank. When switched on again, the levels are taken over anew.
+// LEVELS_ON: count the chat points and post a receipt for every new level. Switched on once the old level bot is off;
+// the levels it announced are taken over then.
 export const LEVELS_ON = false;
+// RANKS_ON: rank roles and /rank. Paused until the names are chosen.
+export const RANKS_ON = false;
 
 // Chat ranks: from this level on a member has this rank (one role at a time). Change names or levels here;
 // every rank has a bunny in assets/rank-bunnies/<name>.png.

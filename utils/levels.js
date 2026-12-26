@@ -1,12 +1,10 @@
-// Chat levels: people collect points by chatting (at most once a minute) and get a bakery rank with its role.
-// data/levels.json: { importedAt, announce, roles: { first level of the rank: role id }, users: { id: { xp, last } } }
-// announce: false = count and give roles, but post nothing (while the old level bot is still switched on).
+// Chat levels: people collect points by chatting (at most once a minute) and a receipt for every new level, later also a bakery rank with its role.
+// data/levels.json: { importedAt, roles: { first level of the rank: role id }, users: { id: { xp, last } } }
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { EmbedBuilder } from "discord.js";
-import { LEVELS_ON, RANKS } from "../config/ranks.js";
-import { PANEL_COLOR } from "../config/theme.js";
+import { LEVELS_ON, RANKS, RANKS_ON } from "../config/ranks.js";
+import { renderReceipt } from "./levelReceipt.js";
 import { getTicket } from "./ticketStore.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -40,7 +38,7 @@ export const highestLevels = (messages) => {
   return found;
 };
 
-const load = () => (fs.existsSync(filePath) ? JSON.parse(fs.readFileSync(filePath, "utf8")) : { users: {}, roles: {}, announce: false });
+const load = () => (fs.existsSync(filePath) ? JSON.parse(fs.readFileSync(filePath, "utf8")) : { users: {}, roles: {} });
 let store = null;
 const data = () => (store ??= load());
 function save() {
@@ -61,22 +59,10 @@ export const bunnyFile = (rank) => {
   return { attachment: path.join(root, "assets", "rank-bunnies", name), name };
 };
 
-// newRank: the member has just reached a new rank, otherwise only a new level.
-export function levelCard(userId, level, newRank) {
-  const rank = rankOf(level);
-  const next = nextRank(level);
-  const embed = new EmbedBuilder()
-    .setColor(PANEL_COLOR)
-    .setTitle(newRank ? `${rank.emoji} Fresh out of the oven!` : `${rank?.emoji ?? "🐇"} Level ${level}!`)
-    .setDescription(
-      [
-        newRank ? `<@${userId}> just hopped to **level ${level}** and is now a **${rank.name}**!` : `<@${userId}> just hopped to **level ${level}**!`,
-        next ? `Next treat: **${next.name}** at level ${next.level}` : "That's the highest rank in the bakery!",
-      ].join("\n")
-    );
-  const file = rank && bunnyFile(rank);
-  if (file) embed.setThumbnail(`attachment://${file.name}`);
-  return { embeds: [embed], files: file ? [file] : [] };
+// The message for a new level: the name (as a tag) and the printed receipt.
+export async function levelMessage(member, level) {
+  const picture = await renderReceipt({ name: member.displayName, level, avatarUrl: member.displayAvatarURL({ extension: "png", forceStatic: true, size: 128 }) });
+  return { content: `<@${member.id}>`, files: [{ attachment: picture, name: `level-${level}.gif` }], allowedMentions: { parse: [], users: [member.id] } };
 }
 
 export function progressBar(xp) {
@@ -135,17 +121,16 @@ export async function handleLevelMessage(message) {
   if (level === before) return;
   try {
     const member = message.member ?? (await message.guild.members.fetch(message.author.id));
-    await syncRole(member);
-    if (!data().announce) return;
+    if (RANKS_ON) await syncRole(member);
     const channel = await message.client.channels.fetch(CHANNEL_ID);
-    await channel.send({ content: `<@${member.id}>`, ...levelCard(member.id, level, rankOf(level) !== rankOf(before)), allowedMentions: { parse: [], users: [member.id] } });
+    await channel.send(await levelMessage(member, level));
   } catch (error) {
     console.error("Level up failed:", error.message);
   }
 }
 
 // Members who come back get their rank again.
-export const handleLevelJoin = (member) => (member.user.bot || !LEVELS_ON ? null : syncRole(member).catch((error) => console.error("Chat rank failed:", error.message)));
+export const handleLevelJoin = (member) => (member.user.bot || !LEVELS_ON || !RANKS_ON ? null : syncRole(member).catch((error) => console.error("Chat rank failed:", error.message)));
 
 // --- setup ---
 // Once: takes over the levels that the old bot announced in the level channel.
@@ -172,15 +157,16 @@ async function removeRanks(guild) {
   if (!fs.existsSync(filePath)) return;
   const roles = await guild.roles.fetch();
   for (const id of Object.values(data().roles ?? {})) await roles.get(id)?.delete("Chat ranks are paused");
-  store = { users: {}, roles: {}, announce: false };
+  store = { users: {}, roles: {} };
   fs.renameSync(filePath, `${filePath}.paused`);
   console.log("Chat ranks are paused, their roles are removed.");
 }
 
 export async function setupLevels(guild) {
   if (!LEVELS_ON) return removeRanks(guild);
-  await ensureRoles(guild);
   if (!data().importedAt) await importLevels(guild);
+  if (!RANKS_ON) return;
+  await ensureRoles(guild);
   if (data().rolesGivenAt) return;
   for (const { userId } of ranking()) {
     const member = await guild.members.fetch(userId).catch(() => null);

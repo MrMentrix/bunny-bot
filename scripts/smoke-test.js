@@ -65,7 +65,11 @@ const { RANKS } = await import(pathToFileURL(path.join(root, "config/ranks.js"))
 for (let l = 0; l < 60; l++) if (levels.levelOf(levels.xpAt(l)) !== l || (l && levels.levelOf(levels.xpAt(l) - 1) !== l - 1)) { failed++; console.error("FAIL levelOf", l); }
 if (levels.xpAt(1) !== 100 || levels.xpAt(2) !== 255 || levels.rankOf(0) || levels.rankOf(24).name !== "Cinnamon Roll" || levels.nextRank(50) || JSON.stringify(levels.highestLevels(["<@1>, you just hopped to level 4!", "<@1>, you just hopped to level 24!", "hi"])) !== '{"1":24}') { failed++; console.error("FAIL chat ranks"); }
 if (levels.roleName(RANKS[1]) !== "Cookie · Level 3-4" || levels.roleName(RANKS.at(-1)) !== "Master Baker · Level 50+") { failed++; console.error("FAIL roleName"); }
-for (const r of RANKS) { levels.levelCard("1", r.level, true).embeds[0].toJSON(); if (!fs.existsSync(levels.bunnyFile(r).attachment)) { failed++; console.error("FAIL rank picture", r.name); } }
+for (const r of RANKS) { if (!fs.existsSync(levels.bunnyFile(r).attachment)) { failed++; console.error("FAIL rank picture", r.name); } }
+const receipt = await import(pathToFileURL(path.join(root, "utils/levelReceipt.js")).href);
+const gif = (await levels.levelMessage({ id: "1", displayName: "Bunny 🐰 | 46 | 12", displayAvatarURL: () => "/none.png" }, 12)).files[0].attachment;
+if (gif.subarray(0, 6).toString() !== "GIF89a" || gif.length > 2_000_000 || receipt.receiptName("🌸") !== "a bunny" || receipt.receiptName("Bunny 🐰 | 46 | 12") !== "Bunny") { failed++; console.error("FAIL level receipt"); }
+if (new Set(Array.from({ length: 60 }, (_, l) => receipt.levelColors(l + 1).main)).size !== 60) { failed++; console.error("FAIL level colors"); }
 const rankCmd = await import(pathToFileURL(path.join(root, "commands/rank.js")).href);
 rankCmd.buildList().toJSON(); rankCmd.buildTop().toJSON(); rankCmd.buildRank({ id: "0", displayAvatarURL: () => "https://x.y/a.png" }, "Test").embeds[0].toJSON();
 const welcome = (await import(pathToFileURL(path.join(root, "utils/welcome.js")).href)).buildWelcome("1");
