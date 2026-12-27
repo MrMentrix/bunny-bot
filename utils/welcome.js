@@ -10,14 +10,14 @@ const picture = fileURLToPath(new URL("../assets/welcome.gif", import.meta.url))
 
 export function buildWelcome(userId) {
   const text = [
-    `Hey <@${userId}>, something smells good in here... it must be you! 🐰`,
-    "",
     `**Want to join a neighbourhood or be our guest?** Open a ticket in <#${TICKETS_CHANNEL_ID}>.`,
     `**Just looking around?** Read about us in <#${INFO_CHANNEL_ID}>.`,
     "",
     "Hope to be baking with you soon!",
   ].join("\n");
   return {
+    // outside the box, because only names out here send a notification
+    content: `Hey <@${userId}>, something smells good in here... it must be you! 🐰`,
     embeds: [new EmbedBuilder().setDescription(text).setColor(PANEL_COLOR).setImage("attachment://welcome.gif")],
     files: [{ attachment: picture, name: "welcome.gif" }],
     allowedMentions: { parse: [], users: [userId] },
