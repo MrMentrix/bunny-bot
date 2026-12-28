@@ -65,6 +65,19 @@ export const TICKET_TYPES = {
     staffRoleSettings: ["supporter-role", "moderator-role"],
     logSetting: "ticket-log",
   },
+  // Invitation to another neighbourhood, opened by staff with /butterinvite; not on the ticket panel.
+  invite: {
+    label: "Neighbourhood Invitation",
+    tag: "Invitation",
+    emoji: "💌",
+    channelPrefix: "invite",
+    nameChannelAfterUser: true,
+    prefixUserName: true,
+    hidden: true,
+    ownCategory: { setting: "support-tickets-category", name: "・ 𝑺𝑼𝑷𝑷𝑶𝑹𝑻 𝑻𝑰𝑪𝑲𝑬𝑻𝑺 ・" },
+    staffRoleSettings: ["moderator-role"],
+    logSetting: "ticket-log",
+  },
   giveaway: {
     label: "Giveaway",
     tag: "Giveaway",

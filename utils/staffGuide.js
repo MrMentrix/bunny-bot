@@ -13,9 +13,10 @@ export const SECTIONS = [
   {
     title: "📌 Posting panels (admins)",
     lines: [
-      "Run these in the channel where the post should appear.",
+      "Run these where the post should appear.",
       "`/ticket panel` · ticket boxes (goes to the tickets channel)",
       "`/history` · a member's tickets and warnings",
+      "`/butterinvite member` · invite someone to ButterBunnies",
       "**I'll take this** in a ticket shows who takes care of it. All open tickets: open-tickets. Closed ones: ticket-logs",
       "`/questions` · in a member's ticket: starts the 3-question derby start quiz; the member answers with buttons and every answer stays in the ticket",
       "`/bunnytime panel` · bunny time ping roles",
@@ -35,15 +36,15 @@ export const SECTIONS = [
       "Winners get a claim thread. No reply in 24h: the host is reminded to reroll.",
       "Trade card in the thread: host presses **Items sent**; only the winner can press **I got everything** or **Something's missing**.",
       "Not sent 24h after the winner replied: host reminded (48h: noted in the log). Not confirmed 24h after sending: winner reminded (48h: host told to reroll).",
-      "Staff can follow every winner in the giveaway-log channel.",
+      "All winners: giveaway-log channel.",
     ],
   },
   {
     title: "🏇 Derby registration (staff)",
     lines: [
       "`/registration upcoming type photo` · type of the upcoming derby; the photo goes to upcoming events",
-      "`/tasklog check` · who opted in but has no task log image yet (declined members aren't counted). Use it before the derby ends; the final list with Warn buttons comes Monday 08:00 UTC",
-      "`/tasklog header type` · post the derby header (e.g. Chill Bunny Derby | 8 – 14 December) in all task logs. Bunny does it by itself Monday after the derby ends, if the type was set",
+      "`/tasklog check` · who opted in but has no task log image yet. Use it before the derby ends; the final list with Warn buttons comes Monday 08:00 UTC",
+      "`/tasklog header type` · post the derby header in all task logs. Happens by itself Monday after the derby, if the type was set",
       "`/registration missing` · who hasn't answered the registration for the next derby (only you see it)",
       "`/registration open` · post the registration for the next derby now",
       "`/reservation reset [neighborhood]` · after a derby: removes all reservations from the boards (fresh start)",
@@ -56,7 +57,7 @@ export const SECTIONS = [
     lines: [
       "Bunny never warns by itself; staff decide.",
       "In derby-checklist: at derby start a list of members who didn't answer; Monday 08:00 UTC a list of opted-in members with no task log image (check first).",
-      "**Warn** gives the Community Violation role, DMs the member and opens a private ticket. **Excuse** is for breaks arranged with staff.",
+      "**Warn** gives the Community Violation role, DMs the member and opens a private ticket. **Excuse**: break arranged with staff.",
       "`/derby warn member type reason` · manual Community or Derby warning",
       "`/derby unwarn member` · remove all their warnings and violation roles",
       "**Remove warning** in the ticket removes that one. Nothing is removed automatically.",

@@ -20,6 +20,7 @@ const LOOKS = {
   "support-services": { title: "💬 Support ticket closed", color: 0x8ec5ff, picture: "support-bunny.png" },
   "join-our-staff": { title: "⭐ Staff application closed", color: 0xffd166, picture: "staff-bunny.png" },
   violation: { title: "⚠️ Violation ticket closed", color: 0xf28b82, picture: "rules-bunny.png" },
+  invite: { title: "💌 Invitation closed", color: 0xf6d77a, picture: "welcome-bunny.png" },
   giveaway: { title: "🎁 Giveaway ticket closed", color: 0xc9a7ff, picture: "giveaway-bunny.png" },
 };
 

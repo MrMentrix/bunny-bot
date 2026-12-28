@@ -70,6 +70,10 @@ const receipt = await import(pathToFileURL(path.join(root, "utils/levelReceipt.j
 const gif = (await levels.levelMessage({ id: "1", displayName: "Bunny 🐰 | 46 | 12", displayAvatarURL: () => "/none.png" }, 12)).files[0].attachment;
 if (gif.subarray(0, 6).toString() !== "GIF89a" || gif.length > 2_000_000 || receipt.receiptName("🌸") !== "a bunny" || receipt.receiptName("Bunny 🐰 | 46 | 12") !== "Bunny") { failed++; console.error("FAIL level receipt"); }
 if (new Set(Array.from({ length: 99 }, (_, l) => receipt.levelColors(l + 1).main)).size !== 10 || receipt.levelColors(9).main === receipt.levelColors(10).main || !receipt.levelColors(250).main) { failed++; console.error("FAIL level colors"); }
+const inv = await import(pathToFileURL(path.join(root, "utils/hoodInvites.js")).href);
+const invite = inv.buildInvite("7", "Wood | 77");
+const answered = inv.buildList({ 1: { name: "A", channelId: "1", answer: "yes" }, 2: { name: "B", channelId: "2", answer: null } }).embeds[0].data.description;
+if (!invite.embeds[0].data.description.startsWith("Hey Wood! 🧈") || invite.components[0].components.length !== 3 || !answered.includes("I'm in!** (1)") || !answered.includes("No answer yet** (1)")) { failed++; console.error("FAIL invitation"); }
 const rankCmd = await import(pathToFileURL(path.join(root, "commands/rank.js")).href);
 rankCmd.buildList().toJSON(); rankCmd.buildTop().toJSON(); rankCmd.buildRank({ id: "0", displayAvatarURL: () => "https://x.y/a.png" }, "Test").embeds[0].toJSON();
 const welcome = (await import(pathToFileURL(path.join(root, "utils/welcome.js")).href)).buildWelcome("1");
@@ -319,7 +323,7 @@ if (emojis.MACHINES.length !== 50) { failed++; console.error("FAIL machine pictu
   check(log.logTitle("x".repeat(200), "guest").length <= 100 && log.logTitle("Anna", "support-services") === "Anna · Support", "logTitle");
   check(log.buildLogCard({ typeKey: "guest", typeLabel: "Guest", creatorName: "a_b", closedByName: "c", claimedBy: "5", openedAt: 0 }).data.description.includes("**Taken care of by:** <@5>"), "log card without accounts");
   const { LOG_TAGS } = await load("utils/ticketForum.js");
-  check(LOG_TAGS.length === 6 && LOG_TAGS.every((t) => t.name && t.name.length <= 20 && t.emoji.name), "log tags");
+  check(LOG_TAGS.length === 7 && LOG_TAGS.every((t) => t.name && t.name.length <= 20 && t.emoji.name), "log tags");
 
   const { boardEntry, buildBoard } = await load("utils/ticketBoard.js");
   const ticket = { type: "guest", creatorId: "1", createdAt: 1000 };

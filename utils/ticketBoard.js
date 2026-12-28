@@ -27,7 +27,7 @@ export function boardEntry(channelId, ticket, last) {
     type: ticket.type,
     creatorId: ticket.creatorId,
     claimedBy: ticket.claimedBy ?? null,
-    waitingFor: !last || last.authorId === ticket.creatorId ? "staff" : "member",
+    waitingFor: (last ? last.authorId === ticket.creatorId : ticket.type !== "invite") ? "staff" : "member",
     since: last?.at ?? opened,
   };
 }
