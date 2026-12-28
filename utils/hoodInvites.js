@@ -28,8 +28,8 @@ export const addInvite = (userId, invite) => change((d) => (d.invites[userId] = 
 export const setAnswer = (userId, answer) => change((d) => d.invites[userId] && Object.assign(d.invites[userId], { answer, at: Date.now() }));
 
 const INVITE_TEXT = [
-  "Now's a good time to start moving people over to ButterBunnies, and I'd love for you to be one of them!",
-  "Just so you know, we're in the Professional League right now and not in Champions anymore. That's only because I had to remake the hood: the name didn't match our other ones, and I wanted it to be perfect before bringing anyone over. I'd already won trophies in there all on my own, so I know we'll be back up quickly. Champions is only 2 weeks away!",
+  "We're so glad to see Bunny Bakers growing, and we're finally ready to start moving people over to our next level hood, ButterBunnies. I'd love for you to be one of them!",
+  "Just so you know, we're in the Novice League right now and not in Champions anymore. That's only because I had to remake the hood: the name didn't match our other ones, and I wanted it to be perfect before bringing anyone over. I'd already won trophies in there all on my own, so I know we'll be back up quickly. Champions is only about 3 derbies away!",
   "It's more for people who know their way around a derby, so not really a beginner hood. We wait 14 hours before taking tasks, so we can stack if we want to, or fill the board with easy ones and grab those.",
   "Would you want to join me? No pressure at all, if you're happy where you are, that's totally fine! And if you have any questions, just ask me here.",
 ];
