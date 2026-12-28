@@ -193,7 +193,7 @@ async function enterContest(interaction, pictures) {
     console.error("Contest review post failed:", error.message);
   }
   return interaction.editReply(
-    `Your entry is saved as **Entry #${entry.no}**${files.length > 1 ? ` with ${files.length} photos. We'll pick the right one for you` : ""}. Staff will check it before it appears in the voting. You can press the button again to replace it until entries close.`
+    `**Your entry is in!** 📸${files.length > 1 ? ` You sent ${files.length} photos, so we'll pick the right one for you.` : ""} Staff will check it before it appears in the voting. You can press the button again to replace it until entries close.`
   );
 }
 
