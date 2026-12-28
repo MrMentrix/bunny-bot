@@ -9,6 +9,15 @@ export const HOODS = [
     rulesChannelId: "1544218002000580648",
     taskLogChannel: "creambunnies-task-log", // part of the channel name
   },
+  {
+    key: "butter",
+    name: "ButterBunnies",
+    color: 0xa855f7,
+    roleId: "1544223178467835944",
+    registrationChannel: "butterbunnies-registration",
+    rulesChannelId: "1544218002000580648",
+    taskLogChannel: "butterbunnies-task-log",
+  },
 ];
 
 export const STAFF_CATEGORY_ID = "1548676088341856396";
