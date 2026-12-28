@@ -467,7 +467,8 @@ export async function handleButton(interaction) {
   const result = castVote(state, interaction.user.id, noText);
   if (result.error) return reply(interaction, result.error);
   saveContest(state);
-  return reply(interaction, "Your vote is saved (you can change it until voting closes).");
+  const farm = `**Farm #${shownNo(state.entries[noText])}**`;
+  return reply(interaction, `${result.moved ? `You changed your vote to ${farm}!` : `You voted for ${farm}!`} ❤️ You can change it until voting closes, just press **Vote** under another farm.`);
 }
 
 async function replacePicture(interaction, noText) {
