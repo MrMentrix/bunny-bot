@@ -360,23 +360,25 @@ export async function execute(interaction) {
   }
 
   if (sub === "vote") {
-    const result = startVoting(state, interaction.channelId);
+    // The farms always go to the public contest channel, also when the command is used in the review channel.
+    const channel = interaction.guild.channels.cache.get(state.entryChannelId) ?? interaction.channel;
+    const result = startVoting(state, channel.id);
     if (result.error) return reply(interaction, result.error);
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     saveContest(state);
-    await send(interaction.guild, interaction.channel, {
+    await send(interaction.guild, channel, {
       content: VOTE_WELCOME,
       embeds: [new EmbedBuilder().setColor(CONTEST_RED).setTitle("🗳️ Voting is open!").setDescription("Press **Vote** under your favourite. One vote per member (you can change it until voting closes). Votes are anonymous and counts stay hidden until the end.")],
     });
     for (const entry of approvedList(state)) {
-      const msg = await send(interaction.guild, interaction.channel, publicCard(entry));
+      const msg = await send(interaction.guild, channel, publicCard(entry));
       entry.cardMsgId = msg.id;
     }
     const fresh = loadContest(); // votes that came in meanwhile stay
     for (const { no, cardMsgId } of approvedList(state)) if (fresh.entries[no]) fresh.entries[no].cardMsgId = cardMsgId;
     saveContest(fresh);
     const waiting = result.pending;
-    return interaction.editReply(`Voting started with ${approvedList(state).length} entries.${waiting ? ` ${waiting} ${waiting === 1 ? "entry is" : "entries are"} still waiting for review and ${waiting === 1 ? "was" : "were"} not posted.` : ""}`);
+    return interaction.editReply(`Voting started in <#${channel.id}> with ${approvedList(state).length} entries.${waiting ? ` ${waiting} ${waiting === 1 ? "entry is" : "entries are"} still waiting for review and ${waiting === 1 ? "was" : "were"} not posted.` : ""}`);
   }
 
   if (sub === "close") {
