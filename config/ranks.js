@@ -1,6 +1,6 @@
-// LEVELS_ON: count the chat points and post a receipt for every new level. Switched on once the old level bot is off;
-// the levels it announced are taken over then.
-export const LEVELS_ON = false;
+// LEVELS_ON: count the chat points and post a receipt for every new level. When it is switched on,
+// the levels the old level bot announced are taken over once.
+export const LEVELS_ON = true;
 // RANKS_ON: rank roles and /rank. Paused until the names are chosen.
 export const RANKS_ON = false;
 
