@@ -56,7 +56,7 @@ import { setupRequestForum } from "./utils/requestForum.js";
 import { handleLevelJoin, handleLevelMessage, setupLevels } from "./utils/levels.js";
 import { setupLogForum } from "./utils/ticketForum.js";
 import { importOldLogs } from "./utils/ticketImport.js";
-import { addClaimButtons } from "./utils/ticketClaim.js";
+import { removeOldButtons } from "./utils/ticketButtons.js";
 import { handleTicketMessage, startTicketBoard } from "./utils/ticketBoard.js";
 import { lockRegistrationsOnce } from "./utils/registrationLock.js";
 import { lockHoodsOnce } from "./utils/hoodAccess.js";
@@ -177,7 +177,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   for (const guild of readyClient.guilds.cache.values()) {
     setupLevels(guild).catch((error) => console.error("Chat level setup failed:", error.message));
     setupLogForum(guild).catch((error) => console.error("Ticket log forum setup failed:", error.message));
-    addClaimButtons(guild).catch((error) => console.error("Failed to add the claim buttons:", error.message));
+    removeOldButtons(guild).catch((error) => console.error("Failed to remove the old ticket buttons:", error.message));
     startTicketBoard(guild);
     // Later than the other jobs that load all members, which Discord rate-limits.
     setTimeout(() => importOldLogs(readyClient, guild).catch((error) => console.error("Ticket log import stopped:", error.message)), 150_000);

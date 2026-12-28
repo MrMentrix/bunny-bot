@@ -22,7 +22,7 @@ import { getAutoMessage } from "../utils/autoMessageStore.js";
 import { createTicket, getTicket, deleteTicket, nextTicketNumber } from "../utils/ticketStore.js";
 import { postTicketLog } from "../utils/ticketLog.js";
 import { getLogForum } from "../utils/ticketForum.js";
-import { handleClaim, handleTakeover, ticketRow } from "../utils/ticketClaim.js";
+import { ticketRow } from "../utils/ticketButtons.js";
 import { refreshBoardSoon } from "../utils/ticketBoard.js";
 import { addHistory } from "../utils/ticketHistory.js";
 import { setFarmNickname } from "../utils/farmName.js";
@@ -514,7 +514,6 @@ async function handleClose(interaction) {
         openedAt: ticket.createdAt ?? null,
         closedAt: Date.now(),
         closedById: interaction.user.id,
-        claimedBy: getTicket(interaction.channelId)?.claimedBy ?? null,
         messages: log?.messages ?? null,
         logUrl: log?.url ?? null,
       });
@@ -588,8 +587,6 @@ export async function handleButton(interaction) {
   }
 
   if (action === "close") return handleClose(interaction);
-  if (action === "claim") return handleClaim(interaction);
-  if (action === "takeover") return handleTakeover(interaction);
 }
 
 export async function handleModalSubmit(interaction) {

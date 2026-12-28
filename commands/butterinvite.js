@@ -1,7 +1,7 @@
 // /butterinvite (staff): opens a private ticket that invites a member to ButterBunnies. The answers are collected in one staff list.
 import { MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
 import { ANSWERS, addInvite, buildInvite, getInvite, refreshList, setAnswer } from "../utils/hoodInvites.js";
-import { ticketRow } from "../utils/ticketClaim.js";
+import { ticketRow } from "../utils/ticketButtons.js";
 import { buildTagMessage } from "./hoodtag.js";
 import { openTicketChannel } from "./ticket.js";
 

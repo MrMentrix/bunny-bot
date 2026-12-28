@@ -26,14 +26,13 @@ export function boardEntry(channelId, ticket, last) {
     channelId,
     type: ticket.type,
     creatorId: ticket.creatorId,
-    claimedBy: ticket.claimedBy ?? null,
     waitingFor: (last ? last.authorId === ticket.creatorId : ticket.type !== "invite") ? "staff" : "member",
     since: last?.at ?? opened,
   };
 }
 
 const lineOf = (t) =>
-  `<#${t.channelId}> ${TICKET_TYPES[t.type]?.emoji ?? "🎫"} <@${t.creatorId}> · waiting since <t:${Math.floor(t.since / 1000)}:R>${t.claimedBy ? ` · taken by <@${t.claimedBy}>` : ""}`;
+  `<#${t.channelId}> ${TICKET_TYPES[t.type]?.emoji ?? "🎫"} <@${t.creatorId}> · waiting since <t:${Math.floor(t.since / 1000)}:R>`;
 
 export function buildBoard(entries) {
   const group = (who) => entries.filter((t) => t.waitingFor === who).sort((a, b) => a.since - b.since);

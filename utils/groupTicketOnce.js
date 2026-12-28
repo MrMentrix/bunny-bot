@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ChannelType, PermissionsBitField } from "discord.js";
 import { getGuildConfig } from "./configStore.js";
-import { ticketRow } from "./ticketClaim.js";
+import { ticketRow } from "./ticketButtons.js";
 import { createTicket } from "./ticketStore.js";
 
 const dataDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data");

@@ -103,7 +103,6 @@ async function importOne({ guild, forum, message, byName, onCreated }) {
     label: typeLabel,
     openedAt,
     closedAt,
-    claimedBy: null,
     messages: countPeople(messages),
     logUrl: thread.url,
     importedFrom: message.id,

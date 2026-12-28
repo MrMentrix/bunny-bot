@@ -17,7 +17,7 @@ export const SECTIONS = [
       "`/ticket panel` · ticket boxes (goes to the tickets channel)",
       "`/history` · a member's tickets and warnings",
       "`/butterinvite member` · invite someone to ButterBunnies",
-      "**I'll take this** in a ticket shows who takes care of it. All open tickets: open-tickets. Closed ones: ticket-logs",
+      "All open tickets: open-tickets. Closed ones: ticket-logs",
       "`/questions` · in a member's ticket: starts the 3-question derby start quiz; the member answers with buttons and every answer stays in the ticket",
       "`/bunnytime panel` · bunny time ping roles",
       "`/notifications panel` · events, announcements, news, freebies",

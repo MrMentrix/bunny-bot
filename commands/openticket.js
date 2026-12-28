@@ -2,7 +2,7 @@
 import { MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
 import { openTicketChannel } from "./ticket.js";
 import { TICKET_TYPES } from "../config/ticketTypes.js";
-import { ticketRow } from "../utils/ticketClaim.js";
+import { ticketRow } from "../utils/ticketButtons.js";
 
 // prefix: start of the channel name for violations; label: how the ticket is announced.
 const TYPES = {

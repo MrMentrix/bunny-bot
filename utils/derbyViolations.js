@@ -22,7 +22,7 @@ import {
   updateWarnings,
 } from "./derbyStore.js";
 import { buildViolationList, DAY, LIST_PAGE, stamp } from "./derbyViews.js";
-import { ticketRow } from "./ticketClaim.js";
+import { ticketRow } from "./ticketButtons.js";
 import { deleteTicket, getAllTickets } from "./ticketStore.js";
 
 const UNKNOWN_MEMBER = 10007;

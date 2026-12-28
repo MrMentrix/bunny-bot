@@ -311,7 +311,7 @@ if (cats.MENUS.length > 3 || cats.MENUS.some((m) => m.categories.length > 24) ||
 if (cats.categoryOfItem("Clay")?.group !== "Crops") { failed++; console.error("FAIL clay is a crop"); }
 if (emojis.MACHINES.length !== 50) { failed++; console.error("FAIL machine pictures"); }
 
-// --- tickets: old logs, board, history, claim button ---
+// --- tickets: old logs, board, history, buttons ---
 {
   const { parseTranscript, typeOfLabel, isOldLog } = await load("utils/ticketImport.js");
   const old = parseTranscript("[2026-12-01T10:00:00.000Z] anna: hi\nsecond: line\n\nend\n[2026-12-01T10:01:00.000Z] Bunny#1234: \n[2026-12-01T10:02:00.000Z] Bunny#1234: Closing ticket and saving transcript...");
@@ -321,7 +321,7 @@ if (emojis.MACHINES.length !== 50) { failed++; console.error("FAIL machine pictu
   const card = (title, id = "9") => ({ author: { id }, embeds: [{ title }] });
   check(isOldLog(card("Ticket closed: anna"), "9") && !isOldLog(card("Ticket closed: anna (EXAMPLE)"), "9") && !isOldLog(card("Ticket closed: anna"), "8") && !isOldLog({ author: { id: "9" }, embeds: [] }, "9"), "isOldLog");
   check(log.logTitle("x".repeat(200), "guest").length <= 100 && log.logTitle("Anna", "support-services") === "Anna · Support", "logTitle");
-  check(log.buildLogCard({ typeKey: "guest", typeLabel: "Guest", creatorName: "a_b", closedByName: "c", claimedBy: "5", openedAt: 0 }).data.description.includes("**Taken care of by:** <@5>"), "log card without accounts");
+  check(log.buildLogCard({ typeKey: "guest", typeLabel: "Guest", creatorName: "a_b", closedByName: "c", openedAt: 0 }).data.description.includes("**Closed by:** c"), "log card without accounts");
   const { LOG_TAGS } = await load("utils/ticketForum.js");
   check(LOG_TAGS.length === 7 && LOG_TAGS.every((t) => t.name && t.name.length <= 20 && t.emoji.name), "log tags");
 
@@ -330,10 +330,10 @@ if (emojis.MACHINES.length !== 50) { failed++; console.error("FAIL machine pictu
   check(boardEntry("5", ticket, null).waitingFor === "staff" && boardEntry("5", ticket, null).since === 1000, "board: nobody wrote");
   check(boardEntry("5", ticket, { authorId: "1", at: 7 }).waitingFor === "staff" && boardEntry("5", ticket, { authorId: "2", at: 7 }).waitingFor === "member", "board: who is next");
   const board = (list) => buildBoard(list).toJSON().description;
-  const three = board([boardEntry("51", ticket, { authorId: "1", at: 9000 }), boardEntry("52", { ...ticket, claimedBy: "3" }, null), boardEntry("53", ticket, { authorId: "2", at: 1 })]);
-  check(three.indexOf("<#52>") < three.indexOf("<#51>") && three.indexOf("<#51>") < three.indexOf("🟡") && three.indexOf("🟡") < three.indexOf("<#53>") && three.includes("taken by <@3>"), "board order");
+  const three = board([boardEntry("51", ticket, { authorId: "1", at: 9000 }), boardEntry("52", ticket, null), boardEntry("53", ticket, { authorId: "2", at: 1 })]);
+  check(three.indexOf("<#52>") < three.indexOf("<#51>") && three.indexOf("<#51>") < three.indexOf("🟡") && three.indexOf("🟡") < three.indexOf("<#53>"), "board order");
   const id = "1234567890123456789";
-  const many = (n, authorId) => Array.from({ length: n }, () => boardEntry(id, { ...ticket, type: "violation", creatorId: id, claimedBy: id, createdAt: 1798106643000 }, { authorId, at: 1798106643000 }));
+  const many = (n, authorId) => Array.from({ length: n }, () => boardEntry(id, { ...ticket, type: "violation", creatorId: id, createdAt: 1798106643000 }, { authorId, at: 1798106643000 }));
   for (const [a, b] of [[200, 0], [0, 200], [200, 200], [3, 200]]) {
     const text = board([...many(a, id), ...many(b, "2")]);
     check(text.length <= 4096 && /and \d+ more/.test(text), `board limit ${a}/${b}`);
@@ -351,16 +351,16 @@ if (emojis.MACHINES.length !== 50) { failed++; console.error("FAIL machine pictu
   const full = history({ open: Array(50).fill([id, ticket]), closed: Array(200).fill(record), warnings: Array(80).fill(warned).map((w, i) => ({ ...w, removed: i % 2 ? { at: 9 } : null })) });
   check(full.length <= 4096 && full.match(/and \d+ more/g).length === 4 && full.includes("Active warnings") && full.includes("Past warnings"), `history limits ${full.length}`);
 
-  const claim = await load("utils/ticketClaim.js");
+  const buttons = await load("utils/ticketButtons.js");
   const { ButtonBuilder } = await import("discord.js");
   const parts = (row) => row.toJSON().components;
   const extra = new ButtonBuilder().setCustomId("derby:unwarn:1").setLabel("Remove warning").setStyle(2);
-  check(parts(claim.ticketRow(extra)).map((c) => c.custom_id).join() === "ticket:close,ticket:claim,derby:unwarn:1", "ticket row");
-  const rowOf = (...buttons) => [{ components: buttons.map((c) => ({ customId: c.custom_id, toJSON: () => c })) }];
-  const [plain, , other] = parts(claim.ticketRow(extra));
-  const added = parts(claim.withClaimButton(rowOf(plain, other), claim.claimButton())[0]);
-  const taken = parts(claim.withClaimButton(rowOf(...added), claim.claimButton("n".repeat(100)))[0]);
-  check(added.map((c) => c.custom_id).join() === "ticket:close,ticket:claim,derby:unwarn:1" && taken.length === 3 && taken[1].label.startsWith("Taken by n") && taken[1].label.length <= 80, "claim button");
+  const [close, other] = parts(buttons.ticketRow(extra));
+  check(close.custom_id === "ticket:close" && other.custom_id === "derby:unwarn:1", "ticket row");
+  const oldButton = { ...close, custom_id: "ticket:claim" };
+  const rowOf = (...list) => ({ components: list.map((c) => ({ customId: c.custom_id, toJSON: () => c })) });
+  const cleaned = buttons.withoutOldButton([rowOf(close, oldButton, other), rowOf(oldButton)]);
+  check(cleaned.length === 1 && parts(cleaned[0]).map((c) => c.custom_id).join() === "ticket:close,derby:unwarn:1", "old ticket button is removed");
 }
 
 process.exit(failed ? 1 : 0);

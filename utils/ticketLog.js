@@ -35,7 +35,7 @@ export function openFor(ms) {
 // A mention, or just the name if the account is unknown (old logs).
 const person = (id, name) => (id ? `<@${id}>` : escapeMarkdown(name ?? "Unknown member"));
 
-export function buildLogCard({ typeKey, typeLabel, creator, creatorId, creatorName, closedById, closedByName, claimedBy, openedAt, closedAt = Date.now(), messages = 0 }) {
+export function buildLogCard({ typeKey, typeLabel, creator, creatorId, creatorName, closedById, closedByName, openedAt, closedAt = Date.now(), messages = 0 }) {
   const look = LOOKS[typeKey] ?? { title: "Ticket closed", color: BRAND_COLOR };
   const stamp = (ms) => `<t:${Math.floor(ms / 1000)}:d>`;
   const embed = new EmbedBuilder()
@@ -45,7 +45,6 @@ export function buildLogCard({ typeKey, typeLabel, creator, creatorId, creatorNa
       [
         `**Member:** ${person(creatorId, creatorName)}`,
         `**Ticket:** ${typeLabel}`,
-        ...(claimedBy ? [`**Taken care of by:** <@${claimedBy}>`] : []),
         `**Closed by:** ${person(closedById, closedByName)}`,
         `**Open:** ${stamp(openedAt)} to ${stamp(closedAt)} (${openFor(closedAt - openedAt)})`,
         `**Messages:** ${messages}`,
@@ -220,7 +219,6 @@ export async function postTicketLog({ forum, logChannel, channel, ticket, typeLa
       creatorId: ticket.creatorId,
       creatorName,
       closedById,
-      claimedBy: ticket.claimedBy,
       openedAt: ticket.createdAt ?? SnowflakeUtil.timestampFrom(channel.id),
       messages: countWritten(messages),
     }),
