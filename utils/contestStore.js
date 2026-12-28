@@ -96,11 +96,24 @@ export function useCrop(state, no, file) {
   return { ...result, oldCrop };
 }
 
+// In the gallery the farms are mixed and get new numbers, so nobody can tell who entered first.
+export const shownNo = (entry) => entry.shownNo ?? entry.no;
+export const galleryList = (state) => approvedList(state).sort((a, b) => shownNo(a) - shownNo(b));
+export function mixGallery(state, random = Math.random) {
+  const list = approvedList(state);
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+  list.forEach((entry, i) => (entry.shownNo = i + 1));
+}
+
 export function startVoting(state, voteChannelId) {
   if (state.phase !== "entries") return { error: "Voting can only start from the entries phase." };
   if (notYetOpen(state)) return { error: "Entries haven't even opened yet, so there is nothing to vote on." };
   const pending = pendingCount(state);
   if (!approvedList(state).length) return { error: `There are no approved entries yet.${pending ? ` ${pending} ${pending === 1 ? "entry is" : "entries are"} still waiting for review.` : ""}` };
+  mixGallery(state);
   state.phase = "voting";
   state.voteChannelId = voteChannelId;
   return { pending };

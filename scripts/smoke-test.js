@@ -291,6 +291,10 @@ check(two.mode === "cat" && contents(two) === "2 Indigo", "skip and pick");
   check(tie.revote?.join() === "1,2" && s.phase === "voting" && !Object.keys(s.votes).length, "contest tie starts a revote");
   check(store.castVote(s, "x", 3).error && store.castVote(s, "a", 1).error && !store.castVote(s, "a", 2).error, "contest revote votes");
   const end = store.closeVoting(s);
+  const mixed = { entries: Object.fromEntries(Array.from({ length: 10 }, (_, k) => [k + 1, { no: k + 1, status: "approved", file: "a.png" }])) };
+  store.mixGallery(mixed, () => 0);
+  const order = store.galleryList(mixed);
+  check(order.map((e) => e.shownNo).join() === "1,2,3,4,5,6,7,8,9,10" && order.some((e) => e.no !== e.shownNo) && new Set(order.map((e) => e.no)).size === 10, "contest gallery is mixed");
   check(!end.revote && s.phase === "closed" && end.result.winners.length === 1 && end.result.winners[0].no === 2, "contest revote ends");
 }
 {

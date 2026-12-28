@@ -16,7 +16,7 @@ import {
   FileUploadBuilder,
 } from "discord.js";
 import {
-  loadContest, saveContest, openContest, addEntry, approvedList, setEntryStatus, approvePhoto, useCrop, photosOf, allFilesOf, notYetOpen, parseCountdown, inRound, entriesOver, pendingCount, statusOfEntry, startVoting, castVote, closeVoting, statusOf, imageDir, imagePath,
+  loadContest, saveContest, openContest, addEntry, approvedList, setEntryStatus, approvePhoto, useCrop, photosOf, allFilesOf, notYetOpen, parseCountdown, inRound, entriesOver, pendingCount, statusOfEntry, startVoting, shownNo, galleryList, castVote, closeVoting, statusOf, imageDir, imagePath,
 } from "../utils/contestStore.js";
 
 const NO_PINGS = { parse: [] };
@@ -71,7 +71,7 @@ const send = async (guild, channel, payload) => {
 const fileOf = (entry) => ({ attachment: imagePath(entry.file), name: entry.file });
 const rawFile = (file) => ({ attachment: imagePath(file), name: file });
 // Public files get a neutral name so nothing about the owner can leak through the attachment URL.
-const publicFileOf = (entry) => ({ attachment: imagePath(entry.file), name: `entry-${entry.no}${path.extname(entry.file)}` });
+const publicFileOf = (entry) => ({ attachment: imagePath(entry.file), name: `farm-${shownNo(entry)}${path.extname(entry.file)}` });
 
 const CONTEST_RED = 0xc8102e; // festive red
 const STATUS_COLOR = { pending: CONTEST_RED, approved: 0x57f287, rejected: 0xed4245 };
@@ -136,9 +136,9 @@ export async function postReview(guild, channel, entry, replaced = false) {
   return { logMsgId: msg.id, split: true, extraMsgIds };
 }
 
-// Public voting card: only "Entry #N", the picture and the Vote button. No owner, no caption.
+// Public voting card: only "Farm #N" (the mixed number), the picture and the Vote button. No owner, no caption.
 export function publicCard(entry) {
-  const embed = new EmbedBuilder().setColor(CONTEST_RED).setTitle(`Entry #${entry.no}`).setImage(`attachment://entry-${entry.no}${path.extname(entry.file)}`);
+  const embed = new EmbedBuilder().setColor(CONTEST_RED).setTitle(`Farm #${shownNo(entry)}`).setImage(`attachment://farm-${shownNo(entry)}${path.extname(entry.file)}`);
   const row = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`contest:vote:${entry.no}`).setLabel("Vote").setEmoji("🗳️").setStyle(ButtonStyle.Success));
   return { embeds: [embed], files: [publicFileOf(entry)], components: [row] };
 }
@@ -370,7 +370,7 @@ export async function execute(interaction) {
       content: VOTE_WELCOME,
       embeds: [new EmbedBuilder().setColor(CONTEST_RED).setTitle("🗳️ Voting is open!").setDescription("Press **Vote** under your favourite. One vote per member (you can change it until voting closes). Votes are anonymous and counts stay hidden until the end.")],
     });
-    for (const entry of approvedList(state)) {
+    for (const entry of galleryList(state)) {
       const msg = await send(interaction.guild, channel, publicCard(entry));
       entry.cardMsgId = msg.id;
     }
@@ -398,17 +398,17 @@ export async function execute(interaction) {
         content: revoteCall(result.revote.length),
         embeds: [new EmbedBuilder().setColor(CONTEST_RED).setTitle("🗳️ Revote!").setDescription("Only the farms below are still in. Press **Vote** under your favourite, everyone gets one new vote (you can change it until voting closes). Votes are anonymous and counts stay hidden until the end.")],
       });
-      for (const entry of approvedList(state).filter((e) => inRound(state, e))) {
+      for (const entry of galleryList(state).filter((e) => inRound(state, e))) {
         const msg = await send(interaction.guild, channel, publicCard(entry));
         entry.cardMsgId = msg.id;
       }
       const fresh = loadContest();
       for (const no of result.revote) fresh.entries[no].cardMsgId = state.entries[no].cardMsgId;
       saveContest(fresh); // votes that came in meanwhile stay
-      return interaction.editReply(`It's a tie between ${result.revote.map((no) => `#${no}`).join(" and ")}, so I started a revote. Run /contest close again when it is over (share:True lets them all win).`);
+      return interaction.editReply(`It's a tie between ${result.revote.map((no) => `#${shownNo(state.entries[no])}`).join(" and ")}, so I started a revote. Run /contest close again when it is over (share:True lets them all win).`);
     }
     const medals = ["🥇", "🥈", "🥉"];
-    const lines = top.map((r) => `${medals[r.rank - 1]} **Entry #${r.no}** by ${r.name ? `**${escapeMarkdown(r.name)}**` : `<@${r.userId}>`} · ${r.votes} vote${r.votes === 1 ? "" : "s"}`);
+    const lines = top.map((r) => `${medals[r.rank - 1]} **Farm #${shownNo(r)}** by ${r.name ? `**${escapeMarkdown(r.name)}**` : `<@${r.userId}>`} · ${r.votes} vote${r.votes === 1 ? "" : "s"}`);
     const embed = new EmbedBuilder().setColor(CONTEST_RED).setTitle("🏆 Festive Farm Contest: the winner!");
     let content;
     const payload = { embeds: [embed], allowedMentions: NO_PINGS };
