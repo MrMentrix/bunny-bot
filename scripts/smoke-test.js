@@ -91,6 +91,7 @@ if (!store.approvePhoto(st, 1, 9).error) { failed++; console.error("FAIL approve
 if (store.useCrop(st, 1, "d.png").oldCrop !== null || store.useCrop(st, 1, "e.png").oldCrop !== "d.png" || entry.file !== "e.png" || store.allFilesOf(entry).join() !== "e.png,a.png,b.png,c.png") { failed++; console.error("FAIL useCrop"); }
 if (store.photosOf({ file: "old.png" }).join() !== "old.png") { failed++; console.error("FAIL photosOf"); }
 contest.reviewCard({ no: 1, userId: "7", file: "old.png", at: 1 }).embeds[0].toJSON();
+if (!contest.reviewCard({ no: 1, userId: "7", name: "Moni | 110", file: "old.png", at: 1 }).embeds[0].data.description.includes("Moni")) { failed++; console.error("FAIL contest review card name"); }
 const DAY = 86400000;
 if (store.parseCountdown("4d 3h 6m") !== 4 * DAY + 3 * 3600000 + 6 * 60000 || store.parseCountdown("4 days, 3 hours and 6 minutes") !== store.parseCountdown("4d3h6m") || store.parseCountdown("soon") !== null || store.parseCountdown("0m") !== null) { failed++; console.error("FAIL parseCountdown"); }
 const early = store.openContest(store.emptyContest(), { opensAt: Date.now() + DAY }).state;

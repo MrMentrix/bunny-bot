@@ -6,6 +6,7 @@ import {
   PermissionFlagsBits,
   MessageFlags,
   EmbedBuilder,
+  escapeMarkdown,
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
@@ -76,6 +77,9 @@ const CONTEST_RED = 0xc8102e; // festive red
 const STATUS_COLOR = { pending: CONTEST_RED, approved: 0x57f287, rejected: 0xed4245 };
 const STATUS_LABEL = { pending: "Waiting for review", approved: "Approved", rejected: "Rejected" };
 
+// The name as text: Discord shows only numbers for a mention when the app hasn't loaded that member yet.
+const whoOf = (entry) => (entry.name ? `**${escapeMarkdown(entry.name)}**${entry.username ? ` (${escapeMarkdown(entry.username)})` : ""}` : `<@${entry.userId}>`);
+
 // Private staff review card (log channel). Mentions the member, so it must never go to a public channel.
 // With several photos there is one Approve button per photo. entry.split: the photos are separate messages (too big for one).
 export function reviewCard(entry, { replaced = false } = {}) {
@@ -86,7 +90,7 @@ export function reviewCard(entry, { replaced = false } = {}) {
   const main = new EmbedBuilder()
     .setColor(STATUS_COLOR[status])
     .setTitle(`Entry #${entry.no}${replaced ? " (replaced)" : ""} · ${STATUS_LABEL[status]}`)
-    .setDescription(`<@${entry.userId}>${several && status === "pending" ? `\n${photos.length} photos: approve the right one, or upload a cropped picture.` : ""}`)
+    .setDescription(`${whoOf(entry)}${entry.name ? `\n<@${entry.userId}>` : ""}${several && status === "pending" ? `\n${photos.length} photos: approve the right one, or upload a cropped picture.` : ""}`)
     .setTimestamp(entry.at);
   const embeds = [main];
   const shown = [...(entry.crop ? [[entry.crop, "Cropped picture"]] : []), ...(entry.split ? [] : photos.map((file, i) => [file, several ? `Photo ${i + 1}` : "Original"]))];
@@ -165,10 +169,11 @@ async function enterContest(interaction, pictures) {
   const files = got.map((g) => newFileName(g.ext));
   const result = addEntry(state, { userId: interaction.user.id, files });
   if (result.error) return interaction.editReply(result.error);
+  const { entry, previous } = result;
+  Object.assign(entry, { name: interaction.member?.displayName ?? interaction.user.displayName, username: interaction.user.username });
   fs.mkdirSync(imageDir, { recursive: true });
   files.forEach((file, i) => fs.writeFileSync(imagePath(file), got[i].buffer));
   saveContest(state); // before anything slow, so entries sent at the same time never overwrite each other
-  const { entry, previous } = result;
   const logChannel = interaction.guild.channels.cache.get(state.logChannelId) ?? interaction.channel;
   if (previous) {
     try {
@@ -401,7 +406,7 @@ export async function execute(interaction) {
       return interaction.editReply(`It's a tie between ${result.revote.map((no) => `#${no}`).join(" and ")}, so I started a revote. Run /contest close again when it is over (share:True lets them all win).`);
     }
     const medals = ["🥇", "🥈", "🥉"];
-    const lines = top.map((r) => `${medals[r.rank - 1]} **Entry #${r.no}** by <@${r.userId}> · ${r.votes} vote${r.votes === 1 ? "" : "s"}`);
+    const lines = top.map((r) => `${medals[r.rank - 1]} **Entry #${r.no}** by ${r.name ? `**${escapeMarkdown(r.name)}**` : `<@${r.userId}>`} · ${r.votes} vote${r.votes === 1 ? "" : "s"}`);
     const embed = new EmbedBuilder().setColor(CONTEST_RED).setTitle("🏆 Festive Farm Contest: the winner!");
     let content;
     const payload = { embeds: [embed], allowedMentions: NO_PINGS };
