@@ -58,7 +58,6 @@ import { setupLogForum } from "./utils/ticketForum.js";
 import { importOldLogs } from "./utils/ticketImport.js";
 import { removeOldButtons } from "./utils/ticketButtons.js";
 import { handleTicketMessage, startTicketBoard } from "./utils/ticketBoard.js";
-import { startSudoku } from "./utils/sudokuGame.js";
 import { lockRegistrationsOnce } from "./utils/registrationLock.js";
 import { lockHoodsOnce } from "./utils/hoodAccess.js";
 import { changeChannelsOnce } from "./utils/channelOnce.js";
@@ -174,7 +173,6 @@ client.once(Events.ClientReady, async (readyClient) => {
   for (const guild of readyClient.guilds.cache.values()) {
     setupAcademy(guild).then(() => postAcademyOnce(guild)).catch((error) => console.error("Failed to set up the academy:", error.message));
   }
-  startSudoku(readyClient);
   for (const guild of readyClient.guilds.cache.values()) setupRequestForum(guild).catch((error) => console.error("Request forum setup failed:", error.message));
   for (const guild of readyClient.guilds.cache.values()) {
     setupLevels(guild).catch((error) => console.error("Chat level setup failed:", error.message));
