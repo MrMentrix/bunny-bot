@@ -58,11 +58,12 @@ export const ANSWERS = {
   ask: "Of course! Just write your question here and we'll answer as soon as we can. You can still press one of the other buttons afterwards.",
 };
 
-export function buildList(invites) {
+// isOpen: whether the ticket channel still exists.
+export function buildList(invites, isOpen = () => true) {
   const all = Object.entries(invites);
   const group = (title, answer) => {
     const list = all.filter(([, i]) => i.answer === answer);
-    return list.length ? [`**${title}** (${list.length})\n${list.map(([, i]) => `${escapeMarkdown(i.name)} · <#${i.channelId}>`).join("\n")}`] : [];
+    return list.length ? [`**${title}** (${list.length})\n${list.map(([, i]) => `${escapeMarkdown(i.name)} · ${isOpen(i.channelId) ? `<#${i.channelId}>` : "ticket closed"}`).join("\n")}`] : [];
   };
   const text = [...group("🧈 I'm in!", "yes"), ...group("🥛 Not this time", "no"), ...group("💬 Has a question", "ask"), ...group("⏳ No answer yet", null)].join("\n\n");
   return { embeds: [new EmbedBuilder().setTitle("ButterBunnies invitations").setColor(PANEL_COLOR).setDescription(text || "Nobody has been invited yet.")], allowedMentions: NO_PINGS };
@@ -74,9 +75,10 @@ export function refreshList(client) {
   queue = queue.then(async () => {
     const { listMessageId, invites } = load();
     const channel = await client.channels.fetch(LIST_CHANNEL_ID);
+    const list = buildList(invites, (id) => channel.guild.channels.cache.has(id));
     const old = listMessageId && (await channel.messages.fetch(listMessageId).catch(() => null));
-    if (old) return old.edit(buildList(invites));
-    const message = await channel.send(buildList(invites));
+    if (old) return old.edit(list);
+    const message = await channel.send(list);
     change((d) => (d.listMessageId = message.id));
   }).catch((error) => console.error("Invitation list failed:", error.message));
   return queue;
