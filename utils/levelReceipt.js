@@ -1,4 +1,4 @@
-// The level up card: a little till prints a receipt with the member's name and new level (animated). Every level has its own color.
+// The level up card: a little till prints a receipt with the member's name and new level (animated). A new color every ten levels.
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createCanvas, GifEncoder, GlobalFonts, loadImage } from "@napi-rs/canvas";
@@ -14,22 +14,27 @@ const TILL = 58; // lower edge of the till
 const PAPER_W = 440;
 const PAPER_H = 240;
 const BG = "#1a1a1e";
-const PAPER = "#fffaf2";
-const INK = "#4a2c38";
-const SOFT = "#a58a80";
+const PAPER = "#ffffff";
+const INK = "#33262d";
+const SOFT = "#9a8d94";
 const STEPS = 12;
 
-// Ten levels share a color, and it gets deeper with every level: blue, purple, red, orange, green. From level 50 they start again in a slightly different tone.
-const HUES = [208, 268, 356, 26, 140];
+// A new color every ten levels: [till and ring around the picture, writing on the paper, title on the till]. From level 100 they start again.
+const COLORS = [
+  ["#8b5e3c", "#6d4527", "#ffffff"], // brown, 1 to 9
+  ["#ff5d6c", "#e23b4e", BG], // red
+  ["#ff9340", "#e56f12", BG], // orange
+  ["#ffd23f", "#c99700", BG], // yellow
+  ["#7ed957", "#4aa323", BG], // green
+  ["#2ec4a6", "#14937a", BG], // teal
+  ["#4cc3ff", "#1789cc", BG], // light blue
+  ["#5b7cfa", "#3a57d6", BG], // blue
+  ["#9b6bf2", "#7443d6", BG], // purple
+  ["#f564b5", "#d43a90", BG], // pink, 90 to 99
+];
 export function levelColors(level) {
-  const hue = HUES[Math.floor(level / 10) % HUES.length] + Math.floor(level / 50) * 14;
-  const step = level % 10;
-  const boost = Math.floor(level / 10) % HUES.length === 3 ? 18 : 0; // orange looks brown without more color
-  return {
-    main: `hsl(${hue - 6 + step * 1.6}, ${62 + boost + step * 2}%, ${76 - step * 2.6}%)`, // till, ring around the picture
-    strong: `hsl(${hue}, ${58 + boost * 1.4 + step}%, ${50 - step * 1.4}%)`, // writing on the paper
-    pale: `hsl(${hue}, 80%, 92%)`,
-  };
+  const [main, strong, title] = COLORS[Math.floor(level / 10) % COLORS.length];
+  return { main, strong, title };
 }
 
 // "❣️ I'm GROOT ❣️ | 36" -> "I'm GROOT": without the farm levels and without signs the fonts don't have.
@@ -88,7 +93,7 @@ function drawPaper(name, level, colors, avatar) {
   x.beginPath();
   x.arc(cx, cy, r, 0, 7);
   x.clip();
-  x.fillStyle = colors.pale;
+  x.fillStyle = "#f3eef1"; // behind pictures with see-through parts
   x.fillRect(cx - r, cy - r, 2 * r, 2 * r);
   if (avatar) x.drawImage(avatar, cx - r, cy - r, 2 * r, 2 * r);
   x.restore();
@@ -133,7 +138,7 @@ function drawFrame(paper, colors, { shown = 1, fall = 0, shake = 0 }) {
   x.beginPath();
   x.roundRect(72, TILL - 14 + shake, W - 144, 9, 4.5);
   x.fill();
-  write(x, "Bunny Bakers", W / 2, 37 + shake, '27px "Shrikhand"', BG, "center");
+  write(x, "Bunny Bakers", W / 2, 37 + shake, '27px "Shrikhand"', colors.title, "center");
   return x.getImageData(0, 0, W, H).data;
 }
 

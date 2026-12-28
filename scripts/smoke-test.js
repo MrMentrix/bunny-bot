@@ -69,7 +69,7 @@ for (const r of RANKS) { if (!fs.existsSync(levels.bunnyFile(r).attachment)) { f
 const receipt = await import(pathToFileURL(path.join(root, "utils/levelReceipt.js")).href);
 const gif = (await levels.levelMessage({ id: "1", displayName: "Bunny 🐰 | 46 | 12", displayAvatarURL: () => "/none.png" }, 12)).files[0].attachment;
 if (gif.subarray(0, 6).toString() !== "GIF89a" || gif.length > 2_000_000 || receipt.receiptName("🌸") !== "a bunny" || receipt.receiptName("Bunny 🐰 | 46 | 12") !== "Bunny") { failed++; console.error("FAIL level receipt"); }
-if (new Set(Array.from({ length: 60 }, (_, l) => receipt.levelColors(l + 1).main)).size !== 60) { failed++; console.error("FAIL level colors"); }
+if (new Set(Array.from({ length: 99 }, (_, l) => receipt.levelColors(l + 1).main)).size !== 10 || receipt.levelColors(9).main === receipt.levelColors(10).main || !receipt.levelColors(250).main) { failed++; console.error("FAIL level colors"); }
 const rankCmd = await import(pathToFileURL(path.join(root, "commands/rank.js")).href);
 rankCmd.buildList().toJSON(); rankCmd.buildTop().toJSON(); rankCmd.buildRank({ id: "0", displayAvatarURL: () => "https://x.y/a.png" }, "Test").embeds[0].toJSON();
 const welcome = (await import(pathToFileURL(path.join(root, "utils/welcome.js")).href)).buildWelcome("1");
