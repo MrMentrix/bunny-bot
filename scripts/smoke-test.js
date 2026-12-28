@@ -315,6 +315,26 @@ if (cats.MENUS.length > 3 || cats.MENUS.some((m) => m.categories.length > 24) ||
 if (cats.categoryOfItem("Clay")?.group !== "Crops") { failed++; console.error("FAIL clay is a crop"); }
 if (emojis.MACHINES.length !== 50) { failed++; console.error("FAIL machine pictures"); }
 
+// --- sudoku ---
+{
+  const p = await load("utils/sudokuPuzzle.js");
+  const g = await load("utils/sudokuGame.js");
+  const { drawBoard } = await load("utils/sudokuBoard.js");
+  const first = p.puzzleFor("2027-01-05");
+  const again = p.puzzleFor("2027-01-05");
+  check(first.clues.join() === again.clues.join() && first.clues.join() !== p.puzzleFor("2027-01-06").clues.join(), "sudoku: same for everyone, new every day");
+  check(p.countSolutions(first.clues) === 1 && first.clues.every((v, k) => !v || v === first.solution[k]) && first.clues.filter(Boolean).length <= 11, "sudoku: one solution");
+  const rows = g.boardRows({ clues: first.clues, board: first.clues, selected: null }).map((r) => r.toJSON());
+  check(rows.length === 4 && rows.slice(0, 2).every((r) => r.components[0].options.length > 0 && r.components[0].options.length <= 25), "sudoku: controls");
+  const results = { "2027-01-04": { a: { name: "A", ms: 5000 }, b: { name: "B", ms: 4000 } }, "2027-01-05": { a: { name: "A", ms: 61000 } } };
+  const [lead, second] = g.weekScores(results, g.mondayOf("2027-01-07"));
+  check(lead.userId === "a" && lead.points === 7 && second.points === 4 && g.streakOf(results, "a", "2027-01-06") === 2 && g.streakOf(results, "b", "2027-01-06") === 0, "sudoku: scores and streaks");
+  check(g.duration(61000) === "1m 1s" && g.nextEmpty([...Array(35).fill(1), 0], 35) === 35, "sudoku: helpers");
+  g.buildPost("2027-01-11", results).embeds[0].toJSON();
+  check(g.buildPost("2027-01-11", results).embeds[0].data.fields.some((f) => f.value.startsWith("A with 7")), "sudoku: winner of the week");
+  check((await drawBoard({ clues: first.clues, selected: 3 })).length > 5000, "sudoku: picture");
+}
+
 // --- tickets: old logs, board, history, buttons ---
 {
   const { parseTranscript, typeOfLabel, isOldLog } = await load("utils/ticketImport.js");
