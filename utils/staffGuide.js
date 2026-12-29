@@ -118,7 +118,7 @@ export const SECTIONS = [
       "Birthday wishes in general chat",
       "A new zodiac season: its birthday people are announced in general chat",
       "Role counter channels update every 10 minutes",
-      "Requests: each helper gets 1 point per request. Every Monday (Sydney) last week's top helpers are posted in request-help",
+      "Requests: each helper gets 1 point per request. Every Monday (Sydney) last week's top helpers come in staff-duties, not publicly",
     ],
   },
 ];

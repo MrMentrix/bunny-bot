@@ -1,9 +1,10 @@
-// Every Monday (Sydney) posts last week's top helpers in the request forum, once per week.
+// Every Monday (Sydney) tells staff who helped the most last week, once per week. Never in a public channel.
 import { EmbedBuilder } from "discord.js";
 import { TOM_BROWN } from "../config/requestText.js";
-import { closeCompleted, postInForum } from "./requestForum.js";
+import { closeCompleted } from "./requestForum.js";
 import { getLastPostedWeek, leaderboard, previousWeekKey, setLastPostedWeek, weekKey } from "./supplyDonations.js";
 
+const STAFF_CHANNEL_ID = "1579961808658239599"; // staff-duties
 const CHECK_INTERVAL_MS = 5 * 60 * 1000;
 
 export const donationText = (n) => `${n} ${n === 1 ? "point" : "points"}`;
@@ -19,9 +20,11 @@ export async function checkWeeklyPost(client, now = Date.now()) {
       .setTitle("Top helpers of last week")
       .setDescription(leaderboardLines(rows).join("\n"))
       .setColor(TOM_BROWN);
-    await postInForum(client, "🏆 Top helpers of last week", {
-      content: `Top helper of last week: <@${rows[0].userId}> with ${donationText(rows[0].donations)}, who wins a BEM set (89 barn expansion materials)! 🏆 Thank you to everyone who helped!`,
+    const channel = await client.channels.fetch(STAFF_CHANNEL_ID);
+    await channel.send({
+      content: `🏆 **Request help, only for staff:** last week's top helper is <@${rows[0].userId}> with ${donationText(rows[0].donations)} and gets the BEM set (89 barn expansion materials). This isn't posted publicly, so please tell them yourselves.`,
       embeds: [embed],
+      allowedMentions: { parse: [] },
     });
   }
   setLastPostedWeek(lastWeek);

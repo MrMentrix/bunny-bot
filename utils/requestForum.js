@@ -183,14 +183,6 @@ export async function closeCompleted(client) {
   }
 }
 
-// A post by Tom in the forum (weekly winners).
-export async function postInForum(client, title, payload) {
-  const forum = await client.channels.fetch(requestForumId() ?? "0").catch(() => null);
-  if (!forum) throw new Error("The request forum is not set up.");
-  const hook = await getTomHook(forum);
-  return hook.send({ username: "Tom", threadName: title, allowedMentions: NO_PINGS, ...payload });
-}
-
 // Points the picture at the uploaded file again, so it stays on the card after an edit.
 const keepImage = (embed) => {
   const name = embed.data.image?.url?.split("?")[0].split("/").pop();
