@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { MessageFlags, escapeMarkdown } from "discord.js";
+import { ActionRowBuilder, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle, escapeMarkdown } from "discord.js";
 
 const filePath = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data", "farmTags.json");
 
@@ -45,6 +45,11 @@ export function saveFarm(userId, tag, name) {
   all[userId] = { ...all[userId], [tag]: name };
   fs.writeFileSync(`${namesPath}.tmp`, JSON.stringify(all, null, 2));
   fs.renameSync(`${namesPath}.tmp`, namesPath);
+}
+
+export function buildTagModal(customId = "request:tagform") {
+  const input = new TextInputBuilder().setCustomId("tag").setLabel("Farm tag (several farms: use spaces)").setPlaceholder("e.g. #ABC123XY").setStyle(TextInputStyle.Short).setMaxLength(150).setRequired(true);
+  return new ModalBuilder().setCustomId(customId).setTitle("🏷️ Your farm tag").addComponents(new ActionRowBuilder().addComponents(input));
 }
 
 // Answers only the person asking.

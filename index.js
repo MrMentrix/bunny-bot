@@ -53,6 +53,7 @@ import { startDerbyRegistration } from "./utils/derbyRegistration.js";
 import { startDerbyHeaders } from "./utils/derbyHeader.js";
 import { sendDemoOnce } from "./utils/demoOnce.js";
 import { setupRequestForum } from "./utils/requestForum.js";
+import { handleRequestChatMessage, setupRequestChat } from "./utils/requestChat.js";
 import { handleLevelJoin, handleLevelMessage, setupLevels } from "./utils/levels.js";
 import { setupLogForum } from "./utils/ticketForum.js";
 import { importOldLogs } from "./utils/ticketImport.js";
@@ -174,6 +175,7 @@ client.once(Events.ClientReady, async (readyClient) => {
     setupAcademy(guild).then(() => postAcademyOnce(guild)).catch((error) => console.error("Failed to set up the academy:", error.message));
   }
   for (const guild of readyClient.guilds.cache.values()) setupRequestForum(guild).catch((error) => console.error("Request forum setup failed:", error.message));
+  for (const guild of readyClient.guilds.cache.values()) setupRequestChat(guild).catch((error) => console.error("Request chat setup failed:", error.message));
   for (const guild of readyClient.guilds.cache.values()) {
     setupLevels(guild).catch((error) => console.error("Chat level setup failed:", error.message));
     setupLogForum(guild).catch((error) => console.error("Ticket log forum setup failed:", error.message));
@@ -244,6 +246,7 @@ client.on(Events.MessageCreate, handleThreadsOnlyMessage);
 client.on(Events.MessageCreate, handleBumpMessage);
 client.on(Events.MessageCreate, handleTicketMessage);
 client.on(Events.MessageCreate, handleLevelMessage);
+client.on(Events.MessageCreate, handleRequestChatMessage);
 client.on(Events.GuildMemberAdd, handleLevelJoin);
 client.on(Events.MessageUpdate, (_old, message) => handleBumpMessage(message));
 client.on(Events.GuildMemberAdd, handleMemberJoin);

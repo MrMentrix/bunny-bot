@@ -20,15 +20,16 @@ import {
 } from "discord.js";
 import { TOM_BROWN } from "../config/requestText.js";
 import { PANEL_COLOR } from "../config/theme.js";
-import { getFarms, getTags, parseTags, saveFarm, saveTags } from "../utils/farmTags.js";
+import { buildTagModal, getFarms, getTags, parseTags, saveFarm, saveTags } from "../utils/farmTags.js";
 import { ITEMS, findAlias, findClosest, findItem, findMatches, renderStrip } from "../utils/itemCatalog.js";
 import { clearItemEmojis, itemEmoji, loadItemEmojis } from "../utils/itemEmojis.js";
 import { CATEGORIES, MENUS, categoryOfItem, machineKey } from "../utils/requestCategories.js";
-import { parseList } from "../utils/requestList.js";
+import { MAX_AMOUNT, MAX_ITEMS, parseList } from "../utils/requestList.js";
 import { creditRequest, getRequest, leaderboard, weekKey } from "../utils/supplyDonations.js";
 import { editAny, sendAsTom } from "../utils/tomWebhook.js";
 import { leaderboardLines } from "../utils/supplyScheduler.js";
 import { handleForumButton, handleForumSelect, postRequest } from "../utils/requestForum.js";
+import { handleChatButton, handleChatModal, handleChatSelect } from "../utils/requestChat.js";
 
 const filePath = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data", "supplies.json");
 const DONE_COLOR = 0x57f287;
@@ -43,8 +44,7 @@ const button = (customId, label, emoji, style = ButtonStyle.Secondary) =>
   new ButtonBuilder().setCustomId(customId).setLabel(label).setEmoji(emoji).setStyle(style);
 
 // --- Picker: one ephemeral message per user, basket kept in memory for a while ---------------------------
-export const MAX_ITEMS = 5;
-export const MAX_AMOUNT = 999;
+export { MAX_AMOUNT, MAX_ITEMS };
 const MAX_OPTIONS = 25;
 const TTL_MS = 24 * 60 * 60 * 1000;
 const baskets = new Map(); // userId -> { items: Map(name -> amount), history, note, catId, mode (cat|items|search|browse|remove|edit|qty|unclear), from, query, pending, letter, editing, list, notice, expires }
@@ -483,10 +483,6 @@ export function buildFarmModal() {
   const tag = new TextInputBuilder().setCustomId("tag").setLabel("Farm tag").setPlaceholder("e.g. #ABC123XY").setStyle(TextInputStyle.Short).setMaxLength(20).setRequired(true);
   return new ModalBuilder().setCustomId("request:farmform").setTitle("🏡 Accepting on an alt farm").addComponents(new ActionRowBuilder().addComponents(name), new ActionRowBuilder().addComponents(tag));
 }
-export function buildTagModal() {
-  const input = new TextInputBuilder().setCustomId("tag").setLabel("Farm tag (several farms: use spaces)").setPlaceholder("e.g. #ABC123XY").setStyle(TextInputStyle.Short).setMaxLength(150).setRequired(true);
-  return new ModalBuilder().setCustomId("request:tagform").setTitle("🏷️ Your farm tag").addComponents(new ActionRowBuilder().addComponents(input));
-}
 
 const sumAmounts = (text) => Math.max(1, Math.min(99999, (String(text).match(/\d+/g) ?? []).reduce((a, n) => a + Number(n), 0)));
 
@@ -518,6 +514,7 @@ export async function execute(interaction) {
 
 export async function handleModalSubmit(interaction) {
   const [, kind] = interaction.customId.split(":");
+  if (kind === "chat") return handleChatModal(interaction);
   const basket = getBasket(interaction.user.id);
   dropNotice(basket);
   if (kind === "listform") {
@@ -607,6 +604,7 @@ const canClose = (interaction, requesterId) =>
 
 export async function handleButton(interaction) {
   const [, action, requesterId] = interaction.customId.split(":");
+  if (action === "chat") return handleChatButton(interaction);
   if (action === "ask" || action === "demoask") return openPicker(interaction);
   if (action.startsWith("demo")) return handleForumButton(interaction);
   const flags = MessageFlags.Ephemeral;
@@ -733,6 +731,7 @@ async function handlePickerButton(interaction, action) {
 
 export async function handleSelect(interaction) {
   const [, action, requesterId, messageId] = interaction.customId.split(":");
+  if (action === "chat") return handleChatSelect(interaction);
   if (action === "demopick") return handleForumSelect(interaction);
   if (action === "cat" || action === "letter" || action === "items" || action === "found" || action === "all" || action === "rmpick" || action === "listpick" || action === "farmpick") {
     const basket = getBasket(interaction.user.id);

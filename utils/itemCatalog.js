@@ -37,7 +37,9 @@ export const ITEMS = [
   ...NO_ICON_ITEMS.filter((name) => !manifest.some((m) => itemKey(m.name) === itemKey(name))).map((name) => ({ name, key: itemKey(name), file: null })),
 ]
   .sort((a, b) => a.name.localeCompare(b.name));
-const byKey = new Map(ITEMS.map((item) => [item.key, item]));
+// Known by name and picture, but not offered in the /request menus and its search; only the request chat accepts them.
+export const CHAT_ITEMS = manifest.filter((m) => m.name === "Fish fillet").map((m) => ({ name: m.name, key: itemKey(m.name), file: path.join(root, m.file) }));
+const byKey = new Map([...ITEMS, ...CHAT_ITEMS].map((item) => [item.key, item]));
 
 export const findItem = (name) => byKey.get(itemKey(name)) ?? null;
 

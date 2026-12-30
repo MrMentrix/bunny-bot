@@ -1,7 +1,8 @@
 // "Type my list": turns free text such as "5 bacon, 3 blueberry muffin, 10 goat milk" into catalogue items. Pure, no Discord calls.
 import { ITEMS, editDistance, findAlias, findClosest, findMatches, normalise, squash } from "./itemCatalog.js";
 
-const MAX_AMOUNT = 999;
+export const MAX_AMOUNT = 999;
+export const MAX_ITEMS = 5; // different items per request
 const MAX_CANDIDATES = 25;
 const FILLER = new Set(
   ("please pls plz plse i im id we need needs want wants would like love could can may get have give looking for some any a an the of my me us you " +
@@ -22,7 +23,7 @@ function stem(word) {
   w = w.replace(/ie$/, "y").replace(/che$/, "ch").replace(/she$/, "sh");
   return SPELLINGS[w] ?? w;
 }
-const stemAll = (words) => words.map((w) => stem(SPELLINGS[w] ?? w));
+export const stemAll = (words) => words.map((w) => stem(SPELLINGS[w] ?? w));
 const plain = (text) => normalise(String(text).replace(/['’‘`´]/g, ""));
 
 const CATALOGUE = ITEMS.map((item) => {
@@ -34,7 +35,8 @@ const byText = new Map(CATALOGUE.map((c) => [c.words.join(" "), c.name]));
 const byKey = new Map(CATALOGUE.map((c) => [c.key, c.name]));
 const bySquashed = new Map(CATALOGUE.map((c) => [c.squashed, c.name]));
 const VOCABULARY = new Set(CATALOGUE.flatMap((c) => c.words));
-const LONGEST = Math.max(...CATALOGUE.map((c) => c.words.length)) + 1; // one more for "pop corn"
+export const isItemWord = (word) => VOCABULARY.has(known(word));
+export const LONGEST = Math.max(...CATALOGUE.map((c) => c.words.length)) + 1; // one more for "pop corn"
 
 // Items with "and" in the name: words before and after it.
 const AND_ITEMS = CATALOGUE.filter((c) => c.words.includes("and")).flatMap((c) => {
@@ -44,7 +46,7 @@ const AND_ITEMS = CATALOGUE.filter((c) => c.words.includes("and")).flatMap((c) =
   return entry.after.length > 1 ? [entry, { ...entry, after: entry.after.slice(0, -1), short: true }] : [entry];
 });
 
-function exact(words) {
+export function exact(words) {
   const text = plain(words.join(" "));
   if (!text) return null;
   const key = stemAll(text.split(" ")).join("");
@@ -55,7 +57,7 @@ function exact(words) {
 const slack = (word) => (word.length >= 7 ? 2 : word.length >= 4 ? 1 : 0);
 
 // The one item whose whole name is a small typo away; null if there is none or more than one.
-function typo(words) {
+export function typo(words) {
   const text = words.join("");
   if (text.length < 4) return null;
   const key = stemAll(words).join("");
@@ -94,7 +96,7 @@ function split(words) {
 }
 
 // -> { names: [...] } (clear), { candidates: [...] } (unclear) or {} (nothing fits). `list`: amounts on both sides, so several items.
-function resolve(words, list = false) {
+export function resolve(words, list = false) {
   const name = exact(words);
   if (name) return { names: [name] };
   const query = words.map(known).join(" ");
@@ -118,7 +120,8 @@ function resolve(words, list = false) {
 }
 
 // --- text -> tokens: { word } | { n, side: "before" | "after" | null } | { sep: "and" | "hard" }
-function tokenise(text) {
+// keepFiller: small words stay in the list as { word, filler: true } (for whole sentences, see requestSentence.js).
+export function tokenise(text, { keepFiller = false } = {}) {
   let t = String(text ?? "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/['’‘`´]/g, "");
   // "1. bacon / 2. bread": numbers that only count the lines are not amounts.
   const lines = t.split(/[\r\n]+/).map((l) => l.trim()).filter(Boolean);
@@ -133,20 +136,22 @@ function tokenise(text) {
     else if (and || ["and", "n", "plus"].includes(word)) tokens.push({ sep: "and" });
     else if (NUMBER_WORDS[word]) tokens.push({ n: NUMBER_WORDS[word], side: null });
     else if (!FILLER.has(word)) tokens.push({ word });
+    else if (keepFiller) tokens.push({ word, filler: true });
   }
   return tokens;
 }
 
 // Turns "<words> and <words>" that is one item into a single { item } token.
-function joinAndItems(tokens) {
+export function joinAndItems(tokens) {
+  const isWord = (t) => t?.word && !t.filler;
   const same = (list, words) => list.length === words.length && list.every((t, i) => t.word && (stem(t.word) === stem(words[i]) || (words[i].length >= 4 && editDistance(t.word, words[i]) <= 1)));
   const out = [...tokens];
   for (let i = 0; i < out.length; i++) {
     if (out[i].sep !== "and") continue;
     let from = i;
-    while (out[from - 1]?.word) from--;
+    while (isWord(out[from - 1])) from--;
     let to = i + 1;
-    while (out[to]?.word) to++;
+    while (isWord(out[to])) to++;
     const wordsOf = (list) => list.map((t) => t.word);
     for (const { name, before, after, short } of AND_ITEMS) {
       const start = i - before.length;

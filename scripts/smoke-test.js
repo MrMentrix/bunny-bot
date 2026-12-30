@@ -367,4 +367,84 @@ if (emojis.MACHINES.length !== 50) { failed++; console.error("FAIL machine pictu
   check(cleaned.length === 1 && parts(cleaned[0]).map((c) => c.custom_id).join() === "ticket:close,derby:unwarn:1", "old ticket button is removed");
 }
 
+// --- Request chat: requests in normal sentences, cards, the list and posting again ---
+{
+  const { readRequest, tagIn } = await load("utils/requestSentence.js");
+  const chat = await load("utils/requestChat.js");
+  const read = (text) => {
+    const r = readRequest(text);
+    return r ? [...r.items.map((i) => `${i.amount} ${i.name}`), ...r.unclear.map((u) => `? ${u.amount} ${u.text}`), ...r.left.map((n) => `left ${n}`)].join(", ") : "";
+  };
+  const SENTENCES = {
+    "I need 3 cookies please": "3 Cookie",
+    "I need 3 cookies and 10 iron bars please": "3 Cookie, 10 Iron bar",
+    "can someone give me 6 fish fillets and 2 bacon": "6 Fish fillet, 2 Bacon",
+    "10x iron bar": "10 Iron bar",
+    "iron bar x10": "10 Iron bar",
+    "hey i'm looking for 5 blueberry muffins for my boat": "5 Blueberry muffin",
+    "does anyone have 4 blubery mufins?": "4 Blueberry muffin",
+    "i need 3 iorn bars": "3 Iron bar",
+    "Can I have a cheesecake please": "1 Cheesecake",
+    "could anyone spare two eggs, 3 milk and some bread?": "2 Egg, 3 Milk, 1 Bread",
+    "I have 2 farms and I need 5 bacon": "5 Bacon",
+    "I'm level 46 and need 3 apple pies": "3 Apple pie",
+    "I only have 2 bacon but need 5 more bacon": "5 Bacon",
+    "hi can i please have 6 brown sugar, i have 20 eggs to trade": "6 Brown sugar",
+    "need bacon x5 bread x3": "5 Bacon, 3 Bread",
+    "i need 5 bacon by 5pm": "5 Bacon",
+    "I need 10 eggs to make 3 cakes": "10 Egg",
+    "I need 10 eggs for 3 cakes": "10 Egg",
+    "anyone got 5 bacon for sale?": "5 Bacon",
+    "I need 5 bacon if anyone wants to help, thanks!": "5 Bacon",
+    "I need:\n3 cookies\n10 iron bars for my boat": "3 Cookie, 10 Iron bar",
+    "I need 5 bacon, send to #ABC123XY please": "5 Bacon",
+    "5 bacon would be great": "5 Bacon",
+    "any chance of 3 cherry pies?": "? 3 cherry pies",
+    "I need 5000 wheat": "999 Wheat",
+    "I need 1 bacon 2 bread 3 milk 4 eggs 5 corn 6 wheat": "1 Bacon, 2 Bread, 3 Milk, 4 Egg, 5 Corn, left Wheat",
+    "I want 5 cakes": "? 5 cakes",
+    "I need 2 bacon and 3 strawberry pie": "2 Bacon, ? 3 strawberry pie",
+  };
+  for (const [text, wanted] of Object.entries(SENTENCES)) check(read(text) === wanted, `request ${JSON.stringify(text)}: ${read(text)}`);
+  const CHAT = [
+    "come to my shop at 5", "I have 2 farms", "thanks 3 times", "in my shop!", "I'm level 46", "see you in 10 minutes", "I have 5 bacon for sale", "I can give you 3 cookies",
+    "I put 5 bacon in my shop", "does anyone need 5 bacon?", "who wants 10 eggs?", "want 5 bacon?", "thanks for the 3 cookies", "I don't need 5 bacon anymore", "I need a break", "I need a hand",
+    "can someone help me in 5 minutes", "I need 5 people for the derby", "I need cookies", "I need a few eggs please", "how many coins do I need for 5 bacon?", "I need to make 5 cookies for my boat",
+    "selling 5 bacon", "I'll put 10 iron bars in the shop", "please take 5 bacon from my shop", "if anyone needs 5 bacon I can help", "5 cookies are ready", "need 5 planks", "my tag is #ABC123XY",
+    "I just got 5 bacon, thank you", "5 cakes", "please don't take 5 bacon", "can you see my 3 cookies?", "just sent 3 cookies your way, please check", "<@123456789> can you help <#123456789>", "", "I need",
+  ];
+  for (const text of CHAT) check(read(text) === "", `no request ${JSON.stringify(text)}: ${read(text)}`);
+  check(readRequest("I want 5 cakes").unclear[0].candidates.length === 5, "request choices");
+  check(readRequest("5 bacon please #abc123xy").tag === "#ABC123XY" && !tagIn("I love #bunnies and <#123456789>") && !tagIn("we are #12345"), "tag in a message");
+
+  const longItems = ITEMS.filter((i) => i.name.length > 20).slice(0, 5).map(({ name }) => ({ name, amount: 999 }));
+  const req = (extra = {}) => ({ userId: "1", name: "Anna", tag: null, items: longItems, left: [], status: "open", at: 1000, cardId: "5", postedAt: 1000, bumps: 0, picture: true, helpers: [], ...extra });
+  const labels = (card) => card.components.flatMap((r) => r.toJSON().components.map((c) => c.label)).join("|");
+  const text = (card) => card.embeds[0].data.description;
+  const crowd = Array.from({ length: 60 }, (_, i) => ({ id: String(i), name: "*".repeat(40) }));
+  const big = chat.buildCard("9".repeat(20), req({ name: "_".repeat(40), helpers: crowd, left: Array(20).fill("x".repeat(40)) }));
+  checkView(big, "request chat card");
+  check(labels(big) === "It's in my shop!|Got it, thanks!|Add my farm tag" && text(big).includes("and 45 more"), "request chat card buttons");
+  check(labels(chat.buildCard("9", req(), "#ABC123")) === "It's in my shop!|Got it, thanks!" && text(chat.buildCard("9", req(), "#ABC123")).includes("**Farm tag:** `#ABC123`"), "request chat card with a tag");
+  check(text(chat.buildCard("9", req({ tag: "#ALT123" }), "#ABC123")).includes("**Send to:** `#ALT123`"), "tag in the message goes first");
+  const doneCard = chat.buildCard("9", req({ status: "done", helpers: crowd.slice(0, 1).map((h) => ({ ...h, name: "Tom" })) }));
+  check(!doneCard.components.length && doneCard.embeds[0].data.title === "✅ Anna got everything" && text(doneCard).includes("**Thanks to:** Tom"), "finished request chat card");
+  check(chat.cleanName("Bunny <@1> | 46 | 12") === "Bunny 1" && chat.cleanName("@") === "Someone", "request chat names");
+  const ask = chat.buildAsk("9".repeat(20), { unclear: readRequest("I want 5 cakes").unclear });
+  const menu = ask.components[0].toJSON().components[0];
+  check(menu.options.length === 6 && menu.custom_id.length <= 100 && ask.content.includes("did you mean"), "request chat question");
+  const url = `https://discord.com/channels/${"9".repeat(20)}/${"9".repeat(20)}`;
+  const listOf = (list) => chat.buildList(list, url).embeds[0].toJSON().description;
+  const many = listOf(Array.from({ length: 70 }, (_, i) => req({ at: i, name: "_".repeat(40), cardId: "9".repeat(20), helpers: crowd.slice(0, 2) })));
+  check(many.length <= 4096 && Number(many.match(/and (\d+) more$/)[1]) + many.split("\n").length - 1 === 70, `request list limits ${many.length}`);
+  const short = listOf([...Array(24)].map((_, i) => req({ at: 100 - i, name: `N${i}`, items: [{ name: "Egg", amount: 1 }] }))).split("\n");
+  check(short.length === 21 && short[0].startsWith("• [N23](") && short[20] === "and 4 more", "request list order");
+  check(listOf([]) === "Nothing right now, everyone is happy! 🐰", "empty request list");
+  const HOUR = 3600000;
+  const bumpAt = (extra, newer = 5, now = 1000 + 3 * HOUR) => chat.shouldBump(req(extra), newer, now);
+  check(bumpAt({}) && bumpAt({ bumps: 1 }) && bumpAt({}, null), "request is posted again");
+  check(!bumpAt({}, 4) && !bumpAt({}, 5, 3 * HOUR) && !bumpAt({ bumps: 2 }) && !bumpAt({ helpers: crowd }) && !bumpAt({ status: "done" }) && !bumpAt({ cardId: null }), "request is not posted again");
+  chat.buildIntro().embeds[0].toJSON();
+}
+
 process.exit(failed ? 1 : 0);
