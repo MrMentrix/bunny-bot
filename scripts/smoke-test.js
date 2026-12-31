@@ -447,4 +447,28 @@ if (emojis.MACHINES.length !== 50) { failed++; console.error("FAIL machine pictu
   chat.buildIntro().embeds[0].toJSON();
 }
 
+{
+  const wc = await import(pathToFileURL(path.join(root, "utils/wordChain.js")).href);
+  const check = (ok, name) => { if (!ok) { failed++; console.error("FAIL word chain:", name); } };
+  const s = wc.newState();
+  const go = (userId, word) => wc.play(s, { word, userId, id: `${userId}-${word}` });
+  check(wc.wordIn(" Lush! ") === "lush" && wc.wordIn("don't") === "dont" && wc.wordIn("Café") === "cafe", "wordIn");
+  check(["two words", "<:a:123>", "https://x.y/z", "😂", "a", "72", ""].every((t) => wc.wordIn(t) === null), "chat is ignored");
+  check(go("1", "lush").ok && go("2", "honey").farm && go("1", "yearn").ok && s.points["2"] === 2 && s.letter === "n", "good words");
+  check(go("1", "net").reason.includes("twice") && !s.words.length && s.letter === "n" && s.shame["1"] === 1, "twice in a row");
+  check(go("1", "net").ok && go("2", "apple").reason.includes("start with **T**"), "wrong letter");
+  check(go("1", "tent").ok && go("2", "test").ok && go("1", "tent").reason.includes("already used"), "used word");
+  check(go("1", "tent").ok && go("2", "tractor").ok, "again after a break");
+  const bad = go("1", "rzzk");
+  check(bad.unknown && bad.length === 2, "unknown word");
+  const card = wc.buildBreak(s, { ...bad, userId: "1", id: "9".repeat(20), word: "z".repeat(45) }, 0.99);
+  check(card.components[0].toJSON().components[0].custom_id.length <= 100, "button id");
+  check(wc.accept(s, "rzzk", "1-rzzk") && s.words.length === 3 && s.letter === "k" && s.lastUser === "1" && s.extra.includes("rzzk"), "staff brings the chain back");
+  check(!wc.accept(s, "qqqq", "old") && s.words.length === 3, "old button only adds the word");
+  s.high = 3;
+  check(go("2", "kite").record && !go("1", "eternal").record && s.high === 5, "high score once per chain");
+  check(["enamoured", "sauce", "egypt", "yokels", "colour", "color"].every((w) => wc.play({ ...wc.newState(), letter: w[0] }, { word: w, userId: "1", id: "1" }).ok), "dictionary");
+  wc.buildScores(s).embeds[0].toJSON(); wc.buildScores(wc.newState()).embeds[0].toJSON(); wc.buildIntro(s).embeds[0].toJSON();
+}
+
 process.exit(failed ? 1 : 0);

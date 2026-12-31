@@ -57,6 +57,7 @@ import { handleRequestChatMessage, setupRequestChat } from "./utils/requestChat.
 import { handleLevelJoin, handleLevelMessage, setupLevels } from "./utils/levels.js";
 import { setupLogForum } from "./utils/ticketForum.js";
 import { importOldLogs } from "./utils/ticketImport.js";
+import { handleWordChainChannel, handleWordChainDelete, handleWordChainEdit, handleWordChainLeave, handleWordChainMessage, startWordChain } from "./utils/wordChain.js";
 import { removeOldButtons } from "./utils/ticketButtons.js";
 import { handleTicketMessage, startTicketBoard } from "./utils/ticketBoard.js";
 import { lockRegistrationsOnce } from "./utils/registrationLock.js";
@@ -175,6 +176,7 @@ client.once(Events.ClientReady, async (readyClient) => {
     setupAcademy(guild).then(() => postAcademyOnce(guild)).catch((error) => console.error("Failed to set up the academy:", error.message));
   }
   for (const guild of readyClient.guilds.cache.values()) setupRequestForum(guild).catch((error) => console.error("Request forum setup failed:", error.message));
+  for (const guild of readyClient.guilds.cache.values()) startWordChain(guild).catch((error) => console.error("Word chain start failed:", error.message));
   for (const guild of readyClient.guilds.cache.values()) setupRequestChat(guild).catch((error) => console.error("Request chat setup failed:", error.message));
   for (const guild of readyClient.guilds.cache.values()) {
     setupLevels(guild).catch((error) => console.error("Chat level setup failed:", error.message));
@@ -247,6 +249,11 @@ client.on(Events.MessageCreate, handleBumpMessage);
 client.on(Events.MessageCreate, handleTicketMessage);
 client.on(Events.MessageCreate, handleLevelMessage);
 client.on(Events.MessageCreate, handleRequestChatMessage);
+client.on(Events.MessageCreate, handleWordChainMessage);
+client.on(Events.MessageUpdate, (_old, message) => handleWordChainEdit(message));
+client.on(Events.MessageDelete, handleWordChainDelete);
+client.on(Events.GuildMemberRemove, handleWordChainLeave);
+client.on(Events.ChannelUpdate, (_old, channel) => handleWordChainChannel(channel));
 client.on(Events.GuildMemberAdd, handleLevelJoin);
 client.on(Events.MessageUpdate, (_old, message) => handleBumpMessage(message));
 client.on(Events.GuildMemberAdd, handleMemberJoin);
