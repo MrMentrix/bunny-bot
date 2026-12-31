@@ -8,7 +8,7 @@ const isStaff = (interaction) => interaction.memberPermissions?.has(PermissionFl
 export const data = new SlashCommandBuilder()
   .setName("wordchain")
   .setDescription("The word chain game")
-  .addSubcommand((s) => s.setName("scores").setDescription("See the high score, the top players and the hall of shame"))
+  .addSubcommand((s) => s.setName("scores").setDescription("See the high score, the top players and who made the most mistakes"))
   .addSubcommand((s) =>
     s.setName("add").setDescription("Staff only: add a word that's missing from the dictionary")
       .addStringOption((o) => o.setName("word").setDescription("The missing word").setRequired(true).setMaxLength(45)),

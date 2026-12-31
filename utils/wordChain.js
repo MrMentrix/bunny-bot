@@ -37,7 +37,7 @@ export function wordIn(content) {
 export const isFarmWord = (word) => FARM_WORDS.has(word);
 const isWord = (state, word) => DICTIONARY.has(word) || FARM_WORDS.has(word) || state.extra.includes(word);
 
-// Plays a word and changes the state. Returns { ok, farm, record } or { ok: false, reason: a key of SHAME, length, unknown }.
+// Plays a word and changes the state. Returns { ok, farm, record } or { ok: false, reason: a key of MISTAKES, length, unknown }.
 export function play(state, { word, userId, id }) {
   const unknown = !isWord(state, word);
   const reason =
@@ -76,19 +76,18 @@ export function accept(state, word, id = null) {
 }
 
 const bold = (word) => `**${word[0].toUpperCase()}${word.slice(1)}**`;
-const SHAME = {
+const MISTAKES = {
   used: (who, word) => `${bold(word)} was already used. Were you listening in class, ${who}?`,
   unknown: (who, word) => `${bold(word)} isn't a word, ${who}. See me after class.`,
   twice: (who) => `${who}, let the other students have a turn.`,
   letter: (who, word, letter) => `We needed a word with **${letter.toUpperCase()}**, ${who}. Back to kindergarten!`,
 };
-export const editShame = ({ userId, word, letter }) =>
-  `🔔 **Shame!** <@${userId}>, you can't edit your word, that's cheating! It said ${bold(word)} before, and that's what counts.\nThe next word starts with **${letter.toUpperCase()}**.`;
-const TITLES = ["🔔 Shame! 🔔", "🚨 Chain breaker! 🚨", "💔 And it's gone…", "🐰 The bunnies are judging you", "🍞 That one got burnt"];
-export function buildBreak(state, { userId, reason, length, unknown, id, word }, pick = Math.random()) {
+export const editNotice = ({ userId, word, letter }) =>
+  `❌ **Incorrect!** <@${userId}>, you can't edit your word, that's cheating! It said ${bold(word)} before, and that's what counts.\nThe next word starts with **${letter.toUpperCase()}**.`;
+export function buildBreak(state, { userId, reason, length, unknown, id, word }) {
   const embed = new EmbedBuilder()
-    .setTitle(TITLES[Math.floor(pick * TITLES.length)])
-    .setDescription(`${SHAME[reason](`<@${userId}>`, word, state.letter)}\nThe chain ended at **${length} ${length === 1 ? "word" : "words"}**.\n\n**Start again with a word beginning with ${state.letter.toUpperCase()}.** High score: **${state.high}**`)
+    .setTitle("❌ Incorrect!")
+    .setDescription(`${MISTAKES[reason](`<@${userId}>`, word, state.letter)}\nThe chain ended at **${length} ${length === 1 ? "word" : "words"}**.\n\n**Start again with a word beginning with ${state.letter.toUpperCase()}.** High score: **${state.high}**`)
     .setColor(0xed4245);
   const components = unknown
     ? [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`wordchain:real:${id}:${word}`).setLabel("It's a real word (staff)").setStyle(ButtonStyle.Secondary))]
@@ -104,7 +103,7 @@ export function buildScores(state) {
     .setDescription(`Chain: **${state.words.length}** · High score: **${state.high}**\nNext word starts with **${state.letter.toUpperCase()}**`)
     .addFields(
       { name: "🏆 Top players", value: ranking(state.points, "point") || "Nobody yet" },
-      { name: "🔔 Hall of shame", value: ranking(state.shame, "time") || "Nobody yet 🐰" },
+      { name: "❌ Most mistakes", value: ranking(state.shame, "mistake") || "Nobody yet 🐰" },
     )
     .setColor(PANEL_COLOR);
   return { embeds: [embed], allowedMentions: NO_PINGS };
@@ -125,7 +124,7 @@ export const buildIntro = (state) => ({
           "• a word that doesn't exist",
           "",
           "No editing your word! I'll tell everyone what it was 👀",
-          "Hay Day words get a 🐰 and 2 points instead of 1. Messages with more than one word don't count, so you can still chat.",
+          "Hay Day words also get a 🐰 and 2 points instead of 1. Messages with more than one word don't count, so you can still chat.",
           "",
           `High score to beat: **${state.high}**\nFirst word starts with **${state.letter.toUpperCase()}**. Use \`/wordchain scores\` to see who's winning.`,
         ].join("\n"),
@@ -189,7 +188,8 @@ export async function handleWordChainMessage(message) {
     const turn = { word, userId: message.author.id, id: message.id };
     const { state, result } = change((state) => ({ state, result: play(state, turn) }));
     if (result.ok) {
-      await message.react(result.farm ? "🐰" : "✅");
+      await message.react("✅");
+      if (result.farm) await message.react("🐰");
       if (result.record) await say(message.channel, { content: `🎉 **New high score!** The chain is at **${state.words.length}** now, keep going!`, allowedMentions: NO_PINGS });
       return;
     }
@@ -214,7 +214,7 @@ export async function handleWordChainEdit(message) {
     });
     if (!original) return;
     await say(message.channel, {
-      content: editShame(original),
+      content: editNotice(original),
       allowedMentions: NO_PINGS,
     });
   } catch (error) {
