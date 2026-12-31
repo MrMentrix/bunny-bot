@@ -83,10 +83,10 @@ const MISTAKES = {
   letter: (who, word, letter) => `We needed a word with **${letter.toUpperCase()}**, ${who}. Back to kindergarten!`,
 };
 export const editNotice = ({ userId, word, letter }) =>
-  `❌ **Incorrect!** <@${userId}>, you can't edit your word, that's cheating! It said ${bold(word)} before, and that's what counts.\nThe next word starts with **${letter.toUpperCase()}**.`;
+  `❌ **Incorrect!** ❌ <@${userId}>, you can't edit your word, that's cheating! It said ${bold(word)} before, and that's what counts.\nThe next word starts with **${letter.toUpperCase()}**.`;
 export function buildBreak(state, { userId, reason, length, unknown, id, word }) {
   const embed = new EmbedBuilder()
-    .setTitle("❌ Incorrect!")
+    .setTitle("❌ Incorrect! ❌")
     .setDescription(`${MISTAKES[reason](`<@${userId}>`, word, state.letter)}\nThe chain ended at **${length} ${length === 1 ? "word" : "words"}**.\n\n**Start again with a word beginning with ${state.letter.toUpperCase()}.** High score: **${state.high}**`)
     .setColor(0xed4245);
   const components = unknown
@@ -188,7 +188,7 @@ export async function handleWordChainMessage(message) {
     const turn = { word, userId: message.author.id, id: message.id };
     const { state, result } = change((state) => ({ state, result: play(state, turn) }));
     if (result.ok) {
-      await message.react("✅");
+      await message.react("✔️");
       if (result.farm) await message.react("🐰");
       if (result.record) await say(message.channel, { content: `🎉 **New high score!** The chain is at **${state.words.length}** now, keep going!`, allowedMentions: NO_PINGS });
       return;
