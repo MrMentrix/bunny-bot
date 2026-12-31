@@ -1,6 +1,6 @@
 // The word chain game runs in its own channel (utils/wordChain.js). This shows the scores and lets staff add missing words.
 import { MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
-import { accept, buildScores, change, load, wordIn } from "../utils/wordChain.js";
+import { accept, buildScores, change, load, say, wordIn } from "../utils/wordChain.js";
 
 const flags = MessageFlags.Ephemeral;
 const isStaff = (interaction) => interaction.memberPermissions?.has(PermissionFlagsBits.ManageMessages);
@@ -28,7 +28,7 @@ export async function handleButton(interaction) {
   const [, , id, word] = interaction.customId.split(":");
   const { back, state } = change((state) => ({ back: accept(state, word, id), state }));
   await interaction.update({ components: [] });
-  await interaction.followUp({
+  await say(interaction.channel, {
     content: back
       ? `**${word}** is a real word, so the chain is back at **${state.words.length}**! The next word starts with **${state.letter.toUpperCase()}**.`
       : `**${word}** counts as a word from now on.`,

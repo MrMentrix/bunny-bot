@@ -8,6 +8,7 @@ import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, PermissionFlagsBits } from "discord.js";
 import { PANEL_COLOR } from "../config/theme.js";
+import { teacherWebhook } from "./academy.js";
 import { ITEMS } from "./itemCatalog.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -137,6 +138,19 @@ export function change(edit) {
 }
 
 // --- Discord ---
+// The Teacher runs the game. If the webhook fails, the bot posts itself, so the game never stops.
+let teacher = null;
+export async function say(channel, payload) {
+  try {
+    teacher ??= await teacherWebhook(channel.guild, channel);
+    return await teacher.hook.send({ ...payload, ...teacher.as });
+  } catch (error) {
+    teacher = null;
+    console.error("Word chain: could not post as the Teacher:", error.message);
+    return channel.send(payload);
+  }
+}
+
 async function oldBotWrites(channel) {
   try {
     const member = await channel.guild.members.fetch({ user: OLD_BOT_ID, force: true });
@@ -151,7 +165,7 @@ export async function startWordChain(guild) {
   const channel = guild.channels.cache.get(CHANNEL_ID);
   if (!channel || load().started || (await oldBotWrites(channel))) return;
   if (!change((state) => !state.started && (state.started = true))) return;
-  await channel.send(buildIntro(load()));
+  await say(channel, buildIntro(load()));
   console.log("Word chain started.");
 }
 export const handleWordChainLeave = (member) => member.id === OLD_BOT_ID && tryStart(member.guild);
@@ -167,11 +181,11 @@ export async function handleWordChainMessage(message) {
     const { state, result } = change((state) => ({ state, result: play(state, turn) }));
     if (result.ok) {
       await message.react(result.farm ? "🐰" : "✅");
-      if (result.record) await message.reply({ content: `🎉 **New high score!** The chain is at **${state.words.length}** now, keep going!`, allowedMentions: NO_PINGS });
+      if (result.record) await say(message.channel, { content: `🎉 **New high score!** The chain is at **${state.words.length}** now, keep going!`, allowedMentions: NO_PINGS });
       return;
     }
     await message.react("❌").catch(() => null);
-    await message.channel.send(buildBreak(state, { ...turn, ...result }));
+    await say(message.channel, buildBreak(state, { ...turn, ...result }));
   } catch (error) {
     console.error("Word chain failed:", error.message);
   }
@@ -190,7 +204,7 @@ export async function handleWordChainEdit(message) {
       return { ...entry, letter: state.letter };
     });
     if (!original) return;
-    await message.channel.send({
+    await say(message.channel, {
       content: `👀 <@${original.userId}> edited their word! Shame! It was **${original.word}**, and that's what counts. The next word starts with **${original.letter.toUpperCase()}**.`,
       allowedMentions: NO_PINGS,
     });
@@ -206,7 +220,7 @@ export async function handleWordChainDelete(message) {
     const state = load();
     const last = state.words.at(-1);
     if (!state.started || last?.id !== message.id) return;
-    await message.channel.send({ content: `👀 The last word was deleted. It was **${last.word}**, so the next word starts with **${state.letter.toUpperCase()}**.`, allowedMentions: NO_PINGS });
+    await say(message.channel, { content: `👀 The last word was deleted. It was **${last.word}**, so the next word starts with **${state.letter.toUpperCase()}**.`, allowedMentions: NO_PINGS });
   } catch (error) {
     console.error("Word chain delete failed:", error.message);
   }
