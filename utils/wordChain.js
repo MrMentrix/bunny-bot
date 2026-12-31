@@ -37,14 +37,14 @@ export function wordIn(content) {
 export const isFarmWord = (word) => FARM_WORDS.has(word);
 const isWord = (state, word) => DICTIONARY.has(word) || FARM_WORDS.has(word) || state.extra.includes(word);
 
-// Plays a word and changes the state. Returns { ok, farm, record } or { ok: false, reason, length, unknown }.
+// Plays a word and changes the state. Returns { ok, farm, record } or { ok: false, reason: a key of SHAME, length, unknown }.
 export function play(state, { word, userId, id }) {
   const unknown = !isWord(state, word);
   const reason =
-    state.lastUser === userId ? "You can't go twice in a row."
-    : state.letter && word[0] !== state.letter ? `**${word}** doesn't start with **${state.letter.toUpperCase()}**.`
-    : unknown ? `**${word}** isn't in the dictionary.`
-    : state.words.some((w) => w.word === word) ? `**${word}** was already used in this chain.`
+    state.lastUser === userId ? "twice"
+    : state.letter && word[0] !== state.letter ? "letter"
+    : unknown ? "unknown"
+    : state.words.some((w) => w.word === word) ? "used"
     : null;
   if (reason) {
     const length = state.words.length;
@@ -52,7 +52,7 @@ export function play(state, { word, userId, id }) {
     state.broken = { id, word, userId, before: { words, letter, lastUser, beaten } };
     state.shame[userId] = (state.shame[userId] ?? 0) + 1;
     Object.assign(state, { words: [], lastUser: null, beaten: false });
-    return { ok: false, reason, length, unknown: unknown && reason.includes("dictionary") };
+    return { ok: false, reason, length, unknown: reason === "unknown" };
   }
   const farm = isFarmWord(word);
   state.words.push({ word, userId, id });
@@ -75,11 +75,20 @@ export function accept(state, word, id = null) {
   return play(state, { word, userId: broken.userId, id }).ok;
 }
 
+const bold = (word) => `**${word[0].toUpperCase()}${word.slice(1)}**`;
+const SHAME = {
+  used: (who, word) => `${bold(word)} was already used. Were you listening in class, ${who}?`,
+  unknown: (who, word) => `${bold(word)} isn't a word, ${who}. See me after class.`,
+  twice: (who) => `${who}, let the other students have a turn.`,
+  letter: (who, word, letter) => `We needed a word with **${letter.toUpperCase()}**, ${who}. Back to kindergarten!`,
+};
+export const editShame = ({ userId, word, letter }) =>
+  `🔔 **Shame!** <@${userId}>, you can't edit your word, that's cheating! It said ${bold(word)} before, and that's what counts.\nThe next word starts with **${letter.toUpperCase()}**.`;
 const TITLES = ["🔔 Shame! 🔔", "🚨 Chain breaker! 🚨", "💔 And it's gone…", "🐰 The bunnies are judging you", "🍞 That one got burnt"];
 export function buildBreak(state, { userId, reason, length, unknown, id, word }, pick = Math.random()) {
   const embed = new EmbedBuilder()
     .setTitle(TITLES[Math.floor(pick * TITLES.length)])
-    .setDescription(`<@${userId}> broke the chain at **${length} ${length === 1 ? "word" : "words"}**.\n${reason}\n\nStart again with a word beginning with **${state.letter.toUpperCase()}**. High score: **${state.high}**`)
+    .setDescription(`${SHAME[reason](`<@${userId}>`, word, state.letter)}\nThe chain ended at **${length} ${length === 1 ? "word" : "words"}**.\n\n**Start again with a word beginning with ${state.letter.toUpperCase()}.** High score: **${state.high}**`)
     .setColor(0xed4245);
   const components = unknown
     ? [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`wordchain:real:${id}:${word}`).setLabel("It's a real word (staff)").setStyle(ButtonStyle.Secondary))]
@@ -115,7 +124,7 @@ export const buildIntro = (state) => ({
           "• a word that was already used",
           "• a word that doesn't exist",
           "",
-          "Edit your word and everyone gets to see what it was 👀",
+          "No editing your word! I'll tell everyone what it was 👀",
           "Hay Day words get a 🐰 and 2 points instead of 1. Messages with more than one word don't count, so you can still chat.",
           "",
           `High score to beat: **${state.high}**\nFirst word starts with **${state.letter.toUpperCase()}**. Use \`/wordchain scores\` to see who's winning.`,
@@ -205,7 +214,7 @@ export async function handleWordChainEdit(message) {
     });
     if (!original) return;
     await say(message.channel, {
-      content: `👀 <@${original.userId}> edited their word! Shame! It was **${original.word}**, and that's what counts. The next word starts with **${original.letter.toUpperCase()}**.`,
+      content: editShame(original),
       allowedMentions: NO_PINGS,
     });
   } catch (error) {

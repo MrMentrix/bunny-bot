@@ -455,13 +455,18 @@ if (emojis.MACHINES.length !== 50) { failed++; console.error("FAIL machine pictu
   check(wc.wordIn(" Lush! ") === "lush" && wc.wordIn("don't") === "dont" && wc.wordIn("Café") === "cafe", "wordIn");
   check(["two words", "<:a:123>", "https://x.y/z", "😂", "a", "72", ""].every((t) => wc.wordIn(t) === null), "chat is ignored");
   check(go("1", "lush").ok && go("2", "honey").farm && go("1", "yearn").ok && s.points["2"] === 2 && s.letter === "n", "good words");
-  check(go("1", "net").reason.includes("twice") && !s.words.length && s.letter === "n" && s.shame["1"] === 1, "twice in a row");
-  check(go("1", "net").ok && go("2", "apple").reason.includes("start with **T**"), "wrong letter");
-  check(go("1", "tent").ok && go("2", "test").ok && go("1", "tent").reason.includes("already used"), "used word");
+  check(go("1", "net").reason === "twice" && !s.words.length && s.letter === "n" && s.shame["1"] === 1, "twice in a row");
+  check(go("1", "net").ok && go("2", "apple").reason === "letter", "wrong letter");
+  check(go("1", "tent").ok && go("2", "test").ok && go("1", "tent").reason === "used", "used word");
   check(go("1", "tent").ok && go("2", "tractor").ok, "again after a break");
   const bad = go("1", "rzzk");
   check(bad.unknown && bad.length === 2, "unknown word");
   const card = wc.buildBreak(s, { ...bad, userId: "1", id: "9".repeat(20), word: "z".repeat(45) }, 0.99);
+  for (const reason of ["used", "unknown", "twice", "letter"]) {
+    const text = wc.buildBreak(s, { reason, length: 1, userId: "1", id: "1", word: "yellow" }, 0).embeds[0].data.description;
+    check(text.includes("<@1>") && text.includes("Start again with a word beginning with") && !text.includes("undefined"), `shame ${reason}`);
+  }
+  check(wc.editShame({ userId: "1", word: "sauce", letter: "e" }).includes("**Sauce**"), "edit shame");
   check(card.components[0].toJSON().components[0].custom_id.length <= 100, "button id");
   check(wc.accept(s, "rzzk", "1-rzzk") && s.words.length === 3 && s.letter === "k" && s.lastUser === "1" && s.extra.includes("rzzk"), "staff brings the chain back");
   check(!wc.accept(s, "qqqq", "old") && s.words.length === 3, "old button only adds the word");
