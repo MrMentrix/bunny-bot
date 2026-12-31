@@ -1,5 +1,6 @@
 // One-off giveaway posted on the founder's behalf. Spec in data/giveaway-once.json:
-// { "id", "channelId", "hostId", "prize", "message", "roleIds", "winnerCount", "hours" or "endsAt" (ms), "anonymous" }. Each id is posted once.
+// { "id", "channelId", "hostId", "prize", "message", "roleIds", "winnerCount", "hours" or "endsAt" (ms), "anonymous", "note", "noteRoleIds" }. Each id is posted once.
+// note: a text below the tags that may ping noteRoleIds, who cannot enter yet.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -44,8 +45,8 @@ export async function postGiveawayOnce(client) {
   fs.writeFileSync(donePath, JSON.stringify([...done, spec.id]));
   const message = await channel.send({
     ...buildGiveawayMessage(client, giveaway),
-    content: spec.roleIds.map((id) => `<@&${id}>`).join(" "),
-    allowedMentions: { parse: [], roles: spec.roleIds },
+    content: [spec.roleIds.map((id) => `<@&${id}>`).join(" "), spec.note].filter(Boolean).join("\n\n"),
+    allowedMentions: { parse: [], roles: [...spec.roleIds, ...(spec.noteRoleIds ?? [])] },
   });
   saveGiveaway(message.id, giveaway);
   console.log(`Posted the giveaway ${spec.id} as ${message.id}.`);
