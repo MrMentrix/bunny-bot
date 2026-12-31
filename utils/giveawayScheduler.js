@@ -16,6 +16,9 @@ export const ENTRY_ROLES = [
   { label: "Guests", id: "1556457667218907216" },
 ];
 export const ELIGIBLE_ROLE_IDS = ENTRY_ROLES.map((role) => role.id);
+// Highest neighbourhood first, guests last. Unknown roles go to the end.
+const rankOfRole = (id) => (ELIGIBLE_ROLE_IDS.indexOf(id) + 1 || 99);
+export const byRank = (roleIds) => [...roleIds].sort((a, b) => rankOfRole(a) - rankOfRole(b));
 const CLAIM_CHANNEL_ID = "1549587512379310080";
 const CHECK_INTERVAL_MS = 15 * 1000;
 const MAX_RETRY_DELAY_MS = 10 * 60 * 1000;
@@ -42,7 +45,7 @@ export function buildGiveawayEmbed(giveaway, thumbnailUrl) {
   const ended = giveaway.status === "ended";
   const lines = [
     `**Winners:** ${giveaway.winnerCount}`,
-    `**Open to:** ${(giveaway.roleIds ?? ELIGIBLE_ROLE_IDS).map((id) => `<@&${id}>`).join(", ")}`,
+    `**Open to:** ${byRank(giveaway.roleIds ?? ELIGIBLE_ROLE_IDS).map((id) => `<@&${id}>`).join(", ")}`,
     `**${ended ? "Ended" : "Ends"}:** <t:${time}:F> (<t:${time}:R>)`,
     `**Hosted by:** ${hostLabel(giveaway)}`,
   ];

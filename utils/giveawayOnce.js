@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildGiveawayMessage } from "./giveawayScheduler.js";
+import { buildGiveawayMessage, byRank } from "./giveawayScheduler.js";
 import { getGiveaway, saveGiveaway } from "./giveawayStore.js";
 
 const dataDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data");
@@ -45,7 +45,7 @@ export async function postGiveawayOnce(client) {
   fs.writeFileSync(donePath, JSON.stringify([...done, spec.id]));
   const message = await channel.send({
     ...buildGiveawayMessage(client, giveaway),
-    content: [spec.roleIds.map((id) => `<@&${id}>`).join(" "), spec.note].filter(Boolean).join("\n\n"),
+    content: [byRank(spec.roleIds).map((id) => `<@&${id}>`).join(" "), spec.note].filter(Boolean).join("\n\n"),
     allowedMentions: { parse: [], roles: [...spec.roleIds, ...(spec.noteRoleIds ?? [])] },
   });
   saveGiveaway(message.id, giveaway);

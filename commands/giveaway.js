@@ -14,6 +14,7 @@ import {
   isEligible,
   ENTRY_ROLES,
   buildGiveawayMessage,
+  byRank,
   buildGiveawayButtons,
   endGiveaway,
   rerollGiveaway,
@@ -139,7 +140,7 @@ export async function handleModalSubmit(interaction) {
   const prize = interaction.fields.getTextInputValue("prize").trim();
   const duration = DURATIONS.find((d) => d.value === interaction.fields.getStringSelectValues("duration")[0]);
   const winnerCount = Number(interaction.fields.getStringSelectValues("winners")[0]);
-  const roleIds = [...interaction.fields.getStringSelectValues("participants")];
+  const roleIds = byRank(interaction.fields.getStringSelectValues("participants"));
   const message = interaction.fields.getTextInputValue("message").trim();
   if (!prize) return interaction.reply(ephemeral("Please enter a prize."));
 

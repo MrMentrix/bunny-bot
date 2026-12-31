@@ -476,4 +476,10 @@ if (emojis.MACHINES.length !== 50) { failed++; console.error("FAIL machine pictu
   wc.buildScores(s).embeds[0].toJSON(); wc.buildScores(wc.newState()).embeds[0].toJSON(); wc.buildIntro(s).embeds[0].toJSON();
 }
 
+{
+  const g = await import(pathToFileURL(path.join(root, "utils/giveawayScheduler.js")).href);
+  const [sugar, , , butter, cream, guest] = g.ELIGIBLE_ROLE_IDS;
+  if (g.byRank([guest, cream, "1", butter, sugar]).join() !== [sugar, butter, cream, guest, "1"].join()) { failed++; console.error("FAIL giveaway role order"); }
+}
+
 process.exit(failed ? 1 : 0);
