@@ -44,6 +44,7 @@ export const data = new SlashCommandBuilder()
     sub
       .setName("close")
       .setDescription("Staff: end voting and reveal the winner (a tie starts a revote)")
+      .addBooleanOption((o) => o.setName("show_votes").setDescription("Post the number of votes too (default: no, only you see them)"))
       .addBooleanOption((o) => o.setName("share").setDescription("Tie: let them all win instead of a revote"))
   )
   .addSubcommand((sub) => sub.setName("status").setDescription("Staff: phase, entries and votes so far"));
@@ -408,7 +409,9 @@ export async function execute(interaction) {
       return interaction.editReply(`It's a tie between ${result.revote.map((no) => `#${shownNo(state.entries[no])}`).join(" and ")}, so I started a revote. Run /contest close again when it is over (share:True lets them all win).`);
     }
     const medals = ["🥇", "🥈", "🥉"];
-    const lines = top.map((r) => `${medals[r.rank - 1]} **Farm #${shownNo(r)}** by ${r.name ? `**${escapeMarkdown(r.name)}**` : `<@${r.userId}>`} · ${r.votes} vote${r.votes === 1 ? "" : "s"}`);
+    const votesOf = (r) => `${r.votes} vote${r.votes === 1 ? "" : "s"}`;
+    const showVotes = interaction.options.getBoolean("show_votes") ?? false;
+    const lines = top.map((r) => `${medals[r.rank - 1]} **Farm #${shownNo(r)}** by ${r.name ? `**${escapeMarkdown(r.name)}**` : `<@${r.userId}>`}${showVotes ? ` · ${votesOf(r)}` : ""}`);
     const embed = new EmbedBuilder().setColor(CONTEST_RED).setTitle("🏆 Festive Farm Contest: the winner!");
     let content;
     const payload = { embeds: [embed], allowedMentions: NO_PINGS };
@@ -424,7 +427,9 @@ export async function execute(interaction) {
     }
     if (content) payload.content = content;
     await send(interaction.guild, channel, payload);
-    return interaction.editReply("Voting closed and the result is posted.");
+    // Everyone's votes per farm, only for the person who closed it. Who voted for what stays secret.
+    const all = rows.map((r) => `Farm #${shownNo(r)}${r.name ? ` by ${escapeMarkdown(r.name)}` : ""}: **${votesOf(r)}**`).join("\n");
+    return interaction.editReply({ content: `Voting closed and the winner is posted${showVotes ? "" : " without the number of votes"}. Only you can see this:\n${all}`.slice(0, 2000), allowedMentions: NO_PINGS });
   }
 }
 
