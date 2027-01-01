@@ -483,6 +483,17 @@ if (emojis.MACHINES.length !== 50) { failed++; console.error("FAIL machine pictu
   for (const [color] of pic.COLORS) for (const kind of ["bem", "sem", "land", "mix"]) if (!fs.existsSync(pic.pictureFile(`${kind}-${color}.gif`).attachment)) { failed++; console.error("FAIL giveaway picture", kind, color); }
   const pics = [["1 BEM set", [guest, cream, butter], "bem-butter"], ["2 SEM sets", [cream], "sem-cream"], ["3 land deeds", [guest], "land-guest"], ["20 sugar", [sugar, guest], "mix-sugar"], ["1 BEM set and 1 SEM set", [cream], "mix-cream"]];
   for (const [prize, ids, name] of pics) if (pic.pictureFor(prize, ids) !== `${name}.gif`) { failed++; console.error("FAIL pictureFor", prize); }
+  const { itemsFor } = await import(pathToFileURL(path.join(root, "utils/giveawayItems.js")).href);
+  const names = (prize) => (itemsFor(prize) ?? []).map((file) => path.basename(file, ".png")).join();
+  const prizes = [["20 assorted sugar", "white-sugar,brown-sugar,syrup"], ["50 shovels", "shovel"], ["20 axes", "axe"], ["20 bread", "bread"], ["Surprise", ""], ["30 blackberry muffins and cookies", "blackberry-muffin,cookie"], ["20 mussel meat", "mussel"]];
+  for (const [prize, want] of prizes) if (names(prize) !== want) { failed++; console.error("FAIL giveaway items", prize, names(prize)); }
+  for (const prize of ["pies", "types of cakes", "ice cream", "mining tools", "tools", "types of bread", "BEM, SEM and LEM", "coins, diamonds and saws"]) {
+    const files = itemsFor(prize) ?? [];
+    if (files.length < 3 || !files.every((file) => fs.existsSync(file))) { failed++; console.error("FAIL giveaway items", prize, files.length); }
+  }
+  if (pic.drawnItems("1 BEM set") || pic.drawnItems("Surprise") || !pic.drawnItems("1 BEM set and 5 pies")) { failed++; console.error("FAIL drawnItems"); }
+  const drawn = (await pic.makePicture("20 apple pies", [cream])).file.attachment;
+  if (!Buffer.isBuffer(drawn) || drawn.subarray(0, 6).toString() !== "GIF89a" || drawn.length > 5_000_000) { failed++; console.error("FAIL drawn giveaway picture"); }
   if (g.byRank([guest, cream, "1", butter, sugar]).join() !== [sugar, butter, cream, guest, "1"].join()) { failed++; console.error("FAIL giveaway role order"); }
 }
 

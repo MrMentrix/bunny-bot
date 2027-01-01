@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { pictureFor } from "./giveawayPicture.js";
+import { makePicture } from "./giveawayPicture.js";
 import { buildGiveawayMessage, byRank } from "./giveawayScheduler.js";
 import { getGiveaway, saveGiveaway } from "./giveawayStore.js";
 
@@ -20,22 +20,25 @@ export async function postGiveawayOnce(client) {
   const channel = await client.channels.fetch(spec.channelId);
   // "edit": message id of an existing giveaway that gets a new text ("message", optional) and the picture; nobody is pinged.
   if (spec.edit) {
-    const giveaway = getGiveaway(spec.edit);
-    if (!giveaway) return console.error(`Giveaway ${spec.edit} not found, ${spec.id} skipped.`);
+    const old = getGiveaway(spec.edit);
+    if (!old) return console.error(`Giveaway ${spec.edit} not found, ${spec.id} skipped.`);
+    const picture = await makePicture(old.prize, old.roleIds);
+    const giveaway = getGiveaway(spec.edit); // read again: members may have entered while the picture was drawn
     giveaway.message = spec.message ?? giveaway.message;
-    giveaway.picture = pictureFor(giveaway.prize, giveaway.roleIds);
+    giveaway.picture = picture.name;
     saveGiveaway(spec.edit, giveaway);
-    await (await channel.messages.fetch(spec.edit)).edit({ ...buildGiveawayMessage(client, giveaway, true), attachments: [] });
+    await (await channel.messages.fetch(spec.edit)).edit({ ...buildGiveawayMessage(client, giveaway, picture.file), attachments: [] });
     fs.writeFileSync(donePath, JSON.stringify([...done, spec.id]));
     return console.log(`Edited the giveaway ${spec.edit} (${spec.id}).`);
   }
+  const picture = await makePicture(spec.prize, spec.roleIds);
   const giveaway = {
     guildId: channel.guildId,
     channelId: channel.id,
     hostId: spec.hostId,
     prize: spec.prize,
     message: spec.message,
-    picture: pictureFor(spec.prize, spec.roleIds),
+    picture: picture.name,
     roleIds: spec.roleIds,
     winnerCount: spec.winnerCount,
     anonymous: spec.anonymous || undefined,
@@ -47,7 +50,7 @@ export async function postGiveawayOnce(client) {
   // Marked first: a crash must never post (and ping) twice.
   fs.writeFileSync(donePath, JSON.stringify([...done, spec.id]));
   const message = await channel.send({
-    ...buildGiveawayMessage(client, giveaway, true),
+    ...buildGiveawayMessage(client, giveaway, picture.file),
     content: [byRank(spec.roleIds).map((id) => `<@&${id}>`).join(" "), spec.note].filter(Boolean).join("\n\n"),
     allowedMentions: { parse: [], roles: [...spec.roleIds, ...(spec.noteRoleIds ?? [])] },
   });
