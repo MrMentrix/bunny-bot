@@ -479,6 +479,10 @@ if (emojis.MACHINES.length !== 50) { failed++; console.error("FAIL machine pictu
 {
   const g = await import(pathToFileURL(path.join(root, "utils/giveawayScheduler.js")).href);
   const [sugar, , , butter, cream, guest] = g.ELIGIBLE_ROLE_IDS;
+  const pic = await import(pathToFileURL(path.join(root, "utils/giveawayPicture.js")).href);
+  for (const [color] of pic.COLORS) for (const kind of ["bem", "sem", "land", "mix"]) if (!fs.existsSync(pic.pictureFile(`${kind}-${color}.gif`).attachment)) { failed++; console.error("FAIL giveaway picture", kind, color); }
+  const pics = [["1 BEM set", [guest, cream, butter], "bem-butter"], ["2 SEM sets", [cream], "sem-cream"], ["3 land deeds", [guest], "land-guest"], ["20 sugar", [sugar, guest], "mix-sugar"], ["1 BEM set and 1 SEM set", [cream], "mix-cream"]];
+  for (const [prize, ids, name] of pics) if (pic.pictureFor(prize, ids) !== `${name}.gif`) { failed++; console.error("FAIL pictureFor", prize); }
   if (g.byRank([guest, cream, "1", butter, sugar]).join() !== [sugar, butter, cream, guest, "1"].join()) { failed++; console.error("FAIL giveaway role order"); }
 }
 

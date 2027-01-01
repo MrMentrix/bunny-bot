@@ -35,6 +35,7 @@ export function isEligible(member, roleIds = ELIGIBLE_ROLE_IDS) {
   return roleIds.some((roleId) => member?.roles?.cache?.has(roleId));
 }
 
+import { pictureFile } from "./giveawayPicture.js";
 import { explain } from "../config/giveawayTerms.js";
 // Who is named as the host in public texts; an anonymous giveaway never shows a name.
 export const hostLabel = (giveaway) => (giveaway.anonymous ? "an anonymous member" : `<@${giveaway.hostId}>`);
@@ -57,6 +58,7 @@ export function buildGiveawayEmbed(giveaway, thumbnailUrl) {
     .setTitle(giveaway.prize)
     .setDescription([...(giveaway.message ? [giveaway.message, ""] : []), ...explain(giveaway.prize).flatMap((t) => [t, ""]), ...lines].join("\n"))
     .setThumbnail(thumbnailUrl)
+    .setImage(giveaway.picture ? `attachment://${giveaway.picture}` : null)
     .setColor(PANEL_COLOR);
 }
 
@@ -72,8 +74,10 @@ export function buildGiveawayButtons(giveaway) {
   );
 }
 
-export function buildGiveawayMessage(client, giveaway) {
+// withPicture: upload the picture (a new post); later edits keep the uploaded one.
+export function buildGiveawayMessage(client, giveaway, withPicture = false) {
   return {
+    ...(withPicture && giveaway.picture ? { files: [pictureFile(giveaway.picture)] } : {}),
     embeds: [buildGiveawayEmbed(giveaway, client.user.displayAvatarURL({ size: 256 }))],
     components: [buildGiveawayButtons(giveaway)],
     allowedMentions: NO_PINGS,

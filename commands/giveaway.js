@@ -20,6 +20,7 @@ import {
   rerollGiveaway,
   tradeAction,
 } from "../utils/giveawayScheduler.js";
+import { pictureFor } from "../utils/giveawayPicture.js";
 import { refusal } from "../utils/giveawayTrade.js";
 
 const ALLOWED_USER_IDS = ["1229714525859872778"];
@@ -163,6 +164,7 @@ async function postGiveaway(interaction, setup, roleIds) {
     anonymous: setup.anonymous || undefined,
     prize: setup.prize,
     message: setup.message || undefined,
+    picture: pictureFor(setup.prize, roleIds),
     roleIds,
     winnerCount: setup.winnerCount,
     endsAt: Date.now() + setup.duration,
@@ -172,7 +174,7 @@ async function postGiveaway(interaction, setup, roleIds) {
   };
   // The only ping of the post: the neighbourhoods that can enter.
   const message = await channel.send({
-    ...buildGiveawayMessage(interaction.client, giveaway),
+    ...buildGiveawayMessage(interaction.client, giveaway, true),
     content: roleIds.map((id) => `<@&${id}>`).join(" "),
     allowedMentions: { parse: [], roles: roleIds },
   });
