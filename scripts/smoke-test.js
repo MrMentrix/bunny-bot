@@ -21,8 +21,9 @@ for (const dir of ["config", "utils", "commands"]) {
   }
 }
 
-const { threadNameFor } = await import(pathToFileURL(path.join(root, "utils/threadsOnly.js")).href);
+const { threadNameFor, workshopThreadName } = await import(pathToFileURL(path.join(root, "utils/threadsOnly.js")).href);
 const fakeMsg = { member: { displayName: "Anna" }, author: { username: "anna" }, content: "x".repeat(300) };
+if (workshopThreadName("Can we\nadd this https://x.y/z") !== "Can we add this" || workshopThreadName("") !== "New idea" || workshopThreadName("x".repeat(99)).length !== 60) { failed++; console.error("FAIL workshopThreadName"); }
 if (threadNameFor(fakeMsg).length > 100) { failed++; console.error("FAIL threadNameFor too long"); }
 
 const { requestTitle, withState } = await import(pathToFileURL(path.join(root, "utils/requestForum.js")).href);

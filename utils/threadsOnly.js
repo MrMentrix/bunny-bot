@@ -5,7 +5,14 @@ import { getGuildConfig } from "./configStore.js";
 // Override per guild with the config key "threads-only-channel"; the default is the giveaway-claim channel.
 const DEFAULT_THREADS_ONLY_CHANNEL_IDS = ["1549587512379310080"];
 
+// The workshop: a message opens a thread named after its text. Off until the texts that open a thread are read, not only those inside.
+const WORKSHOP_CHANNEL_ID = "1546650810090262581";
+const WORKSHOP_THREADS = false;
+const isWorkshop = (message) => WORKSHOP_THREADS && message.channelId === WORKSHOP_CHANNEL_ID;
+export const workshopThreadName = (content) => String(content ?? "").replace(/<[^>]*>|https?:\/\/\S+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "New idea";
+
 function isThreadsOnlyChannel(message) {
+  if (isWorkshop(message)) return true;
   const configured = getGuildConfig(message.guildId)["threads-only-channel"];
   const ids = configured ? [configured] : DEFAULT_THREADS_ONLY_CHANNEL_IDS;
   return ids.includes(message.channelId);
@@ -25,8 +32,8 @@ export async function handleThreadsOnlyMessage(message) {
 
   try {
     await message.startThread({
-      name: threadNameFor(message),
-      autoArchiveDuration: 1440,
+      name: isWorkshop(message) ? workshopThreadName(message.content) : threadNameFor(message),
+      autoArchiveDuration: isWorkshop(message) ? 10080 : 1440,
       reason: "Threads-only channel: one thread per message",
     });
   } catch (error) {
