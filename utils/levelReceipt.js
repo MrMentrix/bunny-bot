@@ -19,22 +19,20 @@ const INK = "#33262d";
 const SOFT = "#9a8d94";
 const STEPS = 12;
 
-// A new color every ten levels: [till and ring around the picture, writing on the paper, title on the till]. From level 100 they start again.
-const COLORS = [
-  ["#8b5e3c", "#6d4527", "#ffffff"], // brown, 1 to 9
-  ["#ff5d6c", "#e23b4e", BG], // red
-  ["#ff9340", "#e56f12", BG], // orange
-  ["#ffd23f", "#c99700", BG], // yellow
-  ["#7ed957", "#4aa323", BG], // green
-  ["#2ec4a6", "#14937a", BG], // teal
-  ["#4cc3ff", "#1789cc", BG], // light blue
-  ["#5b7cfa", "#3a57d6", BG], // blue
-  ["#9b6bf2", "#7443d6", BG], // purple
-  ["#f564b5", "#d43a90", BG], // pink, 90 to 99
-];
+// From level 100 the colours start again.
+const COLORS = ["#8b5e3c", "#ff5d6c", "#ff9340", "#ffc928", "#6ccb45", "#2ec4a6", "#4cc3ff", "#5b7cfa", "#9b6bf2", "#f564b5"]; // brown (1 to 9), red, orange, yellow, green, teal, light blue, blue, purple, pink
+const channels = (color) => color.match(/\w\w/g).map((v) => parseInt(v, 16));
+const mix = (color, other, share) => `#${channels(color).map((v, i) => Math.round(v + (channels(other)[i] - v) * share).toString(16).padStart(2, "0")).join("")}`;
+const brightness = (color) => { const [r, g, b] = channels(color).map((v) => (v / 255) ** 2.2); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+// main: till and ring around the picture, strong: writing on the paper, title: name on the till.
+// A new colour every 10 levels, and within it a shade per level: light at x0, dark at x9.
 export function levelColors(level) {
-  const [main, strong, title] = COLORS[Math.floor(level / 10) % COLORS.length];
-  return { main, strong, title };
+  const base = COLORS[Math.floor(level / 10) % COLORS.length];
+  const step = (level % 10) / 9;
+  const main = step < 0.5 ? mix(base, "#ffffff", 0.5 * (1 - step * 2)) : mix(base, "#140a12", 0.55 * (step * 2 - 1));
+  let strong = mix(step < 0.5 ? mix(base, main, 0.25) : main, "#140a12", 0.15); // text on the white paper
+  while (brightness(strong) > 0.3) strong = mix(strong, "#140a12", 0.1);
+  return { main, strong, title: brightness(main) > 0.25 ? BG : "#ffffff" };
 }
 
 // "❣️ I'm GROOT ❣️ | 36" -> "I'm GROOT": without the farm levels and without signs the fonts don't have.
