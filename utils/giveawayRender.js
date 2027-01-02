@@ -44,13 +44,16 @@ async function loadPrize(source) {
     left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
   }
   const [w0, h0] = [right - left + 1, bottom - top + 1];
+  // Where the upper half sits: the lower half disappears in the present when the bunny holds it.
+  let [from, to] = [right, left];
+  for (let y = top; y < top + h0 * 0.5; y++) for (let x = left; x <= right; x++) if (data[(y * full.width + x) * 4 + 3] >= 40) { from = Math.min(from, x); to = Math.max(to, x); }
   const scale = SIZE / Math.max(w0, h0), [w, h] = [w0 * scale, h0 * scale], Z = 3, pad = 12;
   const [out, x] = canvas((w + pad * 2) * Z, (h + pad * 2) * Z);
   x.imageSmoothingQuality = "high";
   x.scale(Z, Z);
   x.shadowColor = "rgba(20,12,22,.55)"; x.shadowBlur = 7 * Z; x.shadowOffsetY = 2 * Z;
   x.drawImage(full, left, top, w0, h0, pad, pad, w, h);
-  return { w, h, cover: filled * scale * scale, draw: (ctx) => { ctx.imageSmoothingQuality = "high"; ctx.drawImage(out, -w / 2 - pad, -h / 2 - pad, w + pad * 2, h + pad * 2); } };
+  return { w, h, upper: { width: (to - from + 1) * scale, off: ((from + to) / 2 - (left + right) / 2) * scale }, cover: filled * scale * scale, draw: (ctx) => { ctx.imageSmoothingQuality = "high"; ctx.drawImage(out, -w / 2 - pad, -h / 2 - pad, w + pad * 2, h + pad * 2); } };
 }
 
 // The bunny of the ticket pictures in the wanted colour, without its sign (402x512, drawn 4x).
@@ -89,17 +92,22 @@ async function draw({ color, files }) {
   // The bunny holds the prize that hides the most of its chest.
   const best = prizes.reduce((a, b) => (b.cover > a.cover ? b : a));
   const thin = best.cover < SIZE * SIZE * 0.3; // a shovel or a saw: it holds three of them
-  const size = thin ? 1.3 : Math.min(1.6, Math.max(1.2, 150 / best.w));
+  const size = thin ? 1.3 : Math.min(1.6, Math.max(1.2, 150 / best.upper.width));
   const bunny = await loadBunny(rgb);
   const [heldBig, h] = canvas(1608, 2048);
   h.scale(4, 4);
+  // The sign covered the chest, so it is drawn here: the body and the top of the apron with its seam.
+  h.lineJoin = h.lineCap = "round";
   h.fillStyle = MAIN;
-  for (const shape of [[[131, 346], [153, 346], [158, 262], [136, 266]], [[236, 336], [248, 334], [256, 285], [232, 285]]]) {
-    h.beginPath(); shape.forEach((p) => h.lineTo(...p)); h.fill();
-  }
+  h.beginPath(); h.moveTo(131, 346); h.bezierCurveTo(134, 310, 134, 285, 140, 262); h.lineTo(250, 262); h.bezierCurveTo(254, 290, 250, 315, 248, 336); h.lineTo(236, 346); h.fill();
+  h.fillStyle = BG;
+  h.beginPath(); h.moveTo(152, 350); h.lineTo(158, 292); h.quadraticCurveTo(160, 282, 170, 282); h.lineTo(218, 282); h.quadraticCurveTo(227, 282, 229, 292); h.lineTo(236, 350); h.fill();
+  h.strokeStyle = MAIN; h.lineWidth = 5; h.setLineDash([9, 9]);
+  h.beginPath(); h.moveTo(160, 340); h.lineTo(167, 298); h.quadraticCurveTo(168, 292, 174, 292); h.lineTo(213, 292); h.quadraticCurveTo(219, 292, 220, 298); h.lineTo(227, 334); h.stroke();
+  h.setLineDash([]);
   h.drawImage(bunny, 0, 0, 402, 512);
   h.save();
-  h.translate(209, Math.max(300, 246 + (best.h * size) / 2)); // its top edge stays below the mouth
+  h.translate(209 - best.upper.off * size, Math.max(300, 246 + (best.h * size) / 2)); // its top edge stays below the mouth
   h.scale(size, size);
   const copies = thin ? [[-34, 0], [34, 0], [0, 0]] : best.h * size < 110 ? [[0, best.h * 0.6], [0, 0]] : [[0, 0]]; // flat ones are stacked
   for (const [dx, dy] of copies) { h.save(); h.translate(dx, dy); best.draw(h); h.restore(); }
